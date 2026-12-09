@@ -387,3 +387,4 @@ var 9AAB key_left_flipper ; key_state byte index (low) and bit mask (high); defa
 var 9AAD key_right_flipper ; default right shift
 var 9AAF key_nudge ; default space
 var 9AB1 key_plunger ; default cursor down (extended scancodes have bit 7 set)
+var 89D0 plunger_exit_x ; the ball is in play once its screen x is left of this
