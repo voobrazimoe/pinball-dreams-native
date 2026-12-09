@@ -22,6 +22,14 @@ type Ball struct {
 	c  *x86.CPU
 	ds uint16
 	v  vars
+
+	names map[string]uint16
+}
+
+// call runs a routine of the program that is not ported yet.
+func (b *Ball) call(name string) {
+	b.c.Push(0)
+	b.c.Call(b.names[name])
 }
 
 // vars are the data segment offsets of the state, by hints name.
@@ -29,16 +37,23 @@ type vars struct {
 	ballX, ballY, ballDX, ballDY uint16
 	stepX, stepY, dirX, dirY     uint16 // pixels to cross and their direction
 	stepsLeft, walk              uint16
+
+	flippersOff, keyState, keyLeft, keyRight uint16
+	leftFlipper, rightFlipper                uint16 // speed, angle, frame, drawn frame
+	leftDrawn, rightDrawn                    uint16
+	gravityX, gravityY, spin                 uint16
+	effectRequest, flipperPressed            uint16
+	divCount                                 uint16
 }
 
 // Routines are the names of the routines this package replaces.
-var Routines = []string{"ball_step_deltas"}
+var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16"}
 
 // Install replaces the routines of the program bound to c. names and
 // vars are the program's tables from its hints file; ds is its data
 // segment.
 func Install(c *x86.CPU, names, vars map[string]uint16, ds uint16) (*Ball, error) {
-	b := &Ball{c: c, ds: ds}
+	b := &Ball{c: c, ds: ds, names: names}
 	if err := b.v.load(vars); err != nil {
 		return nil, err
 	}
@@ -46,7 +61,11 @@ func Install(c *x86.CPU, names, vars map[string]uint16, ds uint16) (*Ball, error
 		c.Ports = map[uint16]func(){}
 	}
 	ports := map[string]func(){
-		"ball_step_deltas": b.stepDeltas,
+		"ball_step_deltas":     b.stepDeltas,
+		"flippers_and_gravity": b.flippersAndGravity,
+		"flipper_update":       func() { b.flipperUpdate(c.BX, !c.ZF) },
+		"udiv16":               b.udiv16,
+		"sdiv16":               b.sdiv16,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -72,6 +91,13 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.stepX, "step_x"}, {&v.stepY, "step_y"},
 		{&v.dirX, "dir_x"}, {&v.dirY, "dir_y"},
 		{&v.stepsLeft, "steps_left"}, {&v.walk, "walk_balance"},
+		{&v.flippersOff, "flippers_off"}, {&v.keyState, "key_state"},
+		{&v.keyLeft, "key_left_flipper"}, {&v.keyRight, "key_right_flipper"},
+		{&v.leftFlipper, "left_flipper"}, {&v.rightFlipper, "right_flipper"},
+		{&v.leftDrawn, "left_flipper_drawn"}, {&v.rightDrawn, "right_flipper_drawn"},
+		{&v.gravityX, "gravity_x"}, {&v.gravityY, "gravity_y"}, {&v.spin, "ball_spin"},
+		{&v.effectRequest, "effect_request"}, {&v.flipperPressed, "flipper_pressed"},
+		{&v.divCount, "div_count"},
 	} {
 		a, ok := m[f.name]
 		if !ok {

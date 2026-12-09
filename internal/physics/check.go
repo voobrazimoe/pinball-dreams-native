@@ -9,7 +9,11 @@ import (
 // flagsOut are the flags a routine's callers test after it returns; the
 // others are not compared by Check.
 var flagsOut = map[string]string{
-	"ball_step_deltas": "",
+	"ball_step_deltas":     "",
+	"flippers_and_gravity": "",
+	"flipper_update":       "",
+	"udiv16":               "",
+	"sdiv16":               "",
 }
 
 // Check runs every port and its translated twin side by side: each call
@@ -39,10 +43,16 @@ func (b *Ball) Check(names map[string]uint16, report func(routine, what string))
 			for _, d := range diffCPU(&got, c, live) {
 				report(name, d)
 			}
-			if d := diffMem(gotDS, region(c, b.ds), "ds"); d != "" {
+			// the stack below SP is free memory: what calls left there is
+			// not part of a routine's result
+			free := func(seg uint16, off int) bool {
+				p := int(seg)*16 + off
+				return p >= int(c.SS)*16 && p < int(c.SS)*16+int(min(c.SP, got.SP))
+			}
+			if d := diffMem(gotDS, region(c, b.ds), "ds", b.ds, free); d != "" {
 				report(name, d)
 			}
-			if d := diffMem(gotSS, region(c, c.SS), "ss"); d != "" {
+			if d := diffMem(gotSS, region(c, c.SS), "ss", c.SS, free); d != "" {
 				report(name, d)
 			}
 		}
@@ -56,9 +66,9 @@ func region(c *x86.CPU, seg uint16) []byte {
 
 func restore(c *x86.CPU, seg uint16, b []byte) { copy(c.Mem[int(seg)*16:], b) }
 
-func diffMem(got, want []byte, seg string) string {
+func diffMem(got, want []byte, seg string, at uint16, free func(uint16, int) bool) string {
 	for i := range got {
-		if got[i] != want[i] {
+		if got[i] != want[i] && !free(at, i) {
 			return fmt.Sprintf("%s:%04X port %02X translation %02X", seg, i, got[i], want[i])
 		}
 	}

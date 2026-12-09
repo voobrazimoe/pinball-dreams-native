@@ -424,3 +424,4 @@ var 9780 dir_x ; +1 or -1
 var 9781 dir_y ; +1 or -1
 var 9782 steps_left ; pixel steps left in this substep
 var 9783 walk_balance ; Bresenham balance between the x and y steps
+var 9784 div_count ; loop counter of udiv16 (1 after every division)
