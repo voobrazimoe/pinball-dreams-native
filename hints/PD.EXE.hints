@@ -142,3 +142,20 @@ var 8453 music_request ; pending music request (0FFh = none)
 var 8454 effect_request ; pending sound effect request (0FFh = none)
 var 8455 music_track_request ; pending music track request (0FFh = none)
 ; no mouse support: PD.EXE makes no int 33h calls
+
+; ---- data files ----
+name 0000:0691 load_table_files ; builds the table file names and loads TBLDETLO, TBLDETHI and TABLE2M
+name 0000:108F init_playfield ; sets the video mode, unpacks TABLE2M and loads FLIPPERS.SPR
+name 0000:159E expand_table2m ; unpacks the interleaved TABLE2M planes to A000:0780
+name 0000:1A68 build_collision_index ; builds the 12A6:0 row index from TBLDETLO
+name 0000:1A8D scan_collision_run ; counts one collision run up to its high-bit terminator
+name 0000:1B8F collision_lookup ; walks the collision index for one cell
+name 0000:275E save_hiscores ; copies the hiscore table and calls save_file
+name 0000:277E load_hiscores ; loads HISCORES.PD1 into the hiscore table, defaults on error
+name 0000:4816 build_flipper_sprites ; reads the FLIPPERS.SPR headers and blits the ten flippers
+name 0000:4863 blit_masked_sprite ; expands one masked sprite from the TABLE2M planes
+var 9A90 flippers_segment ; segment of the allocated FLIPPERS.SPR buffer
+var 9A94 table2m_segment ; segment of the allocated TABLE2M buffer
+var 83B0 hiscore_table ; 4 tables x 4 records x 9 bytes
+var 9A96 options ; 13-byte DDPCOPTN.BIN options block
+var 8CEA table_palette_offset ; offset of the table palette in segment 0570
