@@ -18,8 +18,8 @@ func TestEngineRunsEveryTable(t *testing.T) {
 		t.Skip("PD_GAME_DIR not set")
 	}
 	progs := Programs{
-		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars},
-		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars},
+		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment},
+		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment},
 	}
 	// a host clock far from zero, like mach_absolute_time
 	const epoch = 123456789 * int64(1e9)

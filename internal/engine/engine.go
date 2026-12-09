@@ -7,9 +7,11 @@ package engine
 import (
 	"errors"
 	"image"
+	"os"
 
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/gamedata"
+	"pinballdreams/internal/physics"
 )
 
 type Action uint32
@@ -106,6 +108,12 @@ func (e *Engine) SetTable(table int, ns int64) error {
 		return err
 	}
 	m.Sound = dos.NewSound()
+	// the hand-written physics; PD_PHYSICS=translated keeps the translation
+	if prog.DataSeg != 0 && os.Getenv("PD_PHYSICS") != "translated" {
+		if _, err := physics.Install(m.C, prog.Names, prog.Vars, prog.DataSeg); err != nil {
+			return err
+		}
+	}
 	e.table, e.m, e.ended = table, m, false
 	e.run, e.done = make(chan bool), make(chan bool)
 	m.OnFrame = func(*dos.Machine) bool {

@@ -31,6 +31,8 @@ type Program struct {
 	New   func(c *x86.CPU) // binds the routines to c
 	Names map[string]uint16
 	Vars  map[string]uint16
+	// DataSeg is the program's data segment as loaded (its DataSegment).
+	DataSeg uint16
 }
 
 type file struct {

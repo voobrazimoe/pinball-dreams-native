@@ -20,6 +20,7 @@ import (
 	"pinballdreams/build/gen/pd"
 	"pinballdreams/build/gen/pd2"
 	"pinballdreams/internal/dos"
+	"pinballdreams/internal/physics"
 	"pinballdreams/internal/x86"
 )
 
@@ -37,10 +38,11 @@ func main() {
 	dump := flag.String("dump", "", "JSON lines output")
 	shots := flag.String("shots", "", "frames to save as build/shot_FRAME.png")
 	wav := flag.String("wav", "", "also play the sound driver and write it as a 48 kHz WAV")
+	ported := flag.Bool("physics", false, "run the hand-written physics instead of the translated routines")
 	flag.Parse()
-	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars}
+	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment}
 	if strings.HasSuffix(strings.ToUpper(*exe), "PD2.EXE") {
-		prog = dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars}
+		prog = dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment}
 	}
 	var ks []key
 	for _, k := range strings.Split(*keys, ",") {
@@ -98,6 +100,12 @@ func main() {
 	for _, f := range strings.Split(*shots, ",") {
 		if n, err := strconv.Atoi(f); err == nil {
 			want[n] = true
+		}
+	}
+	if *ported {
+		if _, err := physics.Install(m.C, prog.Names, prog.Vars, prog.DataSeg); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
 		}
 	}
 	var pcm []byte
