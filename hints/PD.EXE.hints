@@ -107,6 +107,7 @@ name 0000:4A30 set_vga_plane ; selects the VGA write mask and read plane (3C4/3C
 name 0000:4A47 wait_frames ; waits for AX vertical retraces
 name 0000:4A55 wait_vsync ; waits for vertical retrace (3DA bit 3) or the sound tick
 name 0000:4A82 set_vga_write_mode_0 ; 3CE index 5: selects VGA write mode 0
+name 0000:4A8E set_vga_write_mode_1 ; 3CE index 5: selects VGA write mode 1 on all planes
 name 0000:4B21 video_display_off ; int 10h AX=1201h BL=36h: turns the video display off
 name 0000:4B2D video_display_on ; int 10h AX=1200h BL=36h: turns the video display on
 name 0000:4B39 set_palette ; writes a palette from ES:SI to the VGA registers 3C8/3C9
