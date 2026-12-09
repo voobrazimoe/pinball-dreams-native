@@ -115,7 +115,9 @@ operates on 80-byte rows: the row copy at `0000:4552` copies 80 bytes per
 row into `DS:BB10`. The exact nibble recombination inside those drawing
 routines is not fully traced and is marked unconfirmed here; the packed
 render in `tools/pdfiles.py` is confirmed against the table art and the
-collision overlay.
+collision overlay. The regular vertical striping in the PNGs is the art's
+16-colour dither, not an interleave artifact: text and table features are
+readable in the packed render.
 
 The palette is selected per table by the setup routines. The source
 palette is at segment `0570`, offset `table_palette_offset`, with
