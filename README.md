@@ -38,6 +38,7 @@ generated source uses them and still rebuilds byte for byte.
 - `docs/formats.md`: the game's data files (`tools/pdfiles.py`).
 - `docs/mechanics.md`: ball physics, flippers, special cells, objects.
 - `docs/oracle.md`: the original game run headless as the reference for the port.
+- `docs/recomp.md`: the game translated into Go from your copy, the scaffold the hand-written port replaces.
 - `docs/menu.md`: the Deluxe menu, intro and FLI player programs.
 - `docs/table-scripts.md`: how the tables' rules are stored and run
   (`tools/pdtables.py` prints them from your copy into `build/`).

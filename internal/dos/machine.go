@@ -1,0 +1,310 @@
+// Package dos runs a program translated by tools/x86go.py: it loads the
+// player's EXE image into the x86 machine like DOS does and answers the
+// interrupts the game uses (files, memory, vectors). It is the Go
+// counterpart of tools/oracle.py and behaves the same way, so a frame here
+// is a frame there.
+package dos
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+
+	"pinballdreams/internal/x86"
+)
+
+const (
+	PSP     = 0x0100
+	LoadSeg = PSP + 0x10
+	memTop  = 0xA000
+)
+
+// Program is what a generated package provides.
+type Program struct {
+	New   func(c *x86.CPU) // binds the routines to c
+	Names map[string]uint16
+	Vars  map[string]uint16
+}
+
+type file struct {
+	r    io.ReadSeeker
+	c    io.Closer
+	keep bool
+}
+
+type stop struct{ why string }
+
+// Machine is one run of the program.
+type Machine struct {
+	C       *x86.CPU
+	Prog    Program
+	Dir     string // folder of the EXE
+	Root    string // folder above it (c:\deluxe\...)
+	DataSeg uint16
+	Frame   int
+
+	// OnFrame runs after every game frame; returning false stops Run.
+	OnFrame func(m *Machine) bool
+
+	entry      uint16
+	files      map[uint16]*file
+	nextHandle uint16
+	allocNext  uint16
+	retrace    uint8
+	tickLoop   uint16
+}
+
+// Load reads the EXE and prepares the machine to run it with the command
+// tail " <table>".
+func Load(exe string, prog Program, table int) (*Machine, error) {
+	d, err := os.ReadFile(exe)
+	if err != nil {
+		return nil, err
+	}
+	if len(d) < 0x1C || d[0] != 'M' || d[1] != 'Z' {
+		return nil, errors.New("not an MZ executable")
+	}
+	h := func(i int) uint16 { return binary.LittleEndian.Uint16(d[2+2*i:]) }
+	lastp, pages, nrel, hdr, minx := h(0), h(1), h(2), h(3), h(4)
+	ss, sp, ip, cs, relo := h(6), h(7), h(9), h(10), h(11)
+	size := int(pages) * 512
+	if lastp != 0 {
+		size -= 512 - int(lastp)
+	}
+	img := d[int(hdr)*16 : size]
+	c := x86.New()
+	copy(c.Mem[LoadSeg*16:], img)
+	for i := 0; i < int(nrel); i++ {
+		o := binary.LittleEndian.Uint16(d[int(relo)+4*i:])
+		s := binary.LittleEndian.Uint16(d[int(relo)+4*i+2:])
+		a := int(LoadSeg+s)*16 + int(o)
+		v := binary.LittleEndian.Uint16(c.Mem[a:]) + LoadSeg
+		binary.LittleEndian.PutUint16(c.Mem[a:], v)
+	}
+	end := LoadSeg + uint16((len(img)+15)/16) + minx
+	tail := fmt.Sprintf(" %d\r", table)
+	psp := c.Mem[PSP*16 : PSP*16+256]
+	psp[0], psp[1] = 0xCD, 0x20
+	binary.LittleEndian.PutUint16(psp[2:], memTop)
+	psp[0x80] = byte(len(tail) - 1)
+	copy(psp[0x81:], tail)
+	c.CS, c.SS, c.SP, c.DS, c.ES = LoadSeg+cs, LoadSeg+ss, sp, PSP, PSP
+	dir := filepath.Dir(exe)
+	m := &Machine{C: c, Prog: prog, Dir: dir, Root: filepath.Dir(dir), entry: ip,
+		files: map[uint16]*file{}, nextHandle: 5, allocNext: end}
+	c.Int = m.interrupt
+	c.In = m.in
+	c.Out = func(uint16, uint8) {}
+	c.Hook = m.hook
+	m.tickLoop = prog.Names["wait_vsync"] + 0x13
+	prog.New(c)
+	return m, nil
+}
+
+// Run runs the program until OnFrame says stop or the program exits.
+func (m *Machine) Run() (why string, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			if s, ok := r.(stop); ok {
+				why = s.why
+				return
+			}
+			if os.Getenv("PD_STACK") != "" {
+				os.Stderr.Write(debug.Stack())
+			}
+			err = fmt.Errorf("%v (frame %d)", r, m.Frame)
+		}
+	}()
+	m.C.Call(m.entry)
+	return "returned", nil
+}
+
+func (m *Machine) DataByte(v string) uint8 { return m.C.RB(m.DataSeg, m.Prog.Vars[v]) }
+
+func (m *Machine) hook(addr uint16) {
+	c := m.C
+	switch addr {
+	case m.Prog.Names["wait_vsync"]:
+		if m.DataByte("sound_driver_active") == 0 {
+			m.frame()
+		}
+	case m.tickLoop:
+		if m.DataByte("sound_tick") != 0 {
+			return
+		}
+		// the driver's timer would run the callback now; it ends in retf.
+		// The frame is counted first, as the oracle does.
+		m.frame()
+		c.Push(c.CS)
+		c.Push(m.tickLoop)
+		c.Call(m.Prog.Names["sound_timer_callback"])
+	}
+}
+
+func (m *Machine) frame() {
+	m.Frame++
+	if m.OnFrame != nil && !m.OnFrame(m) {
+		panic(stop{"frames"})
+	}
+}
+
+// SetKey sets or clears a scancode in the game's key_state bitmap.
+func (m *Machine) SetKey(code uint8, down bool) {
+	a := m.Prog.Vars["key_state"] + uint16(code>>3)
+	b := m.C.RB(m.DataSeg, a)
+	bit := uint8(1) << (code & 7)
+	if down {
+		b |= bit
+	} else {
+		b &^= bit
+	}
+	m.C.WB(m.DataSeg, a, b)
+}
+
+func (m *Machine) in(port uint16) uint8 {
+	if port == 0x3DA {
+		m.retrace ^= 8
+		return m.retrace
+	}
+	return 0
+}
+
+func (m *Machine) interrupt(n byte) {
+	c := m.C
+	switch n {
+	case 0x21:
+		m.int21()
+	case 0x10:
+	case 0x66:
+		c.AX = 0
+	case 0x20:
+		panic(stop{"int 20h"})
+	default:
+		panic(stop{fmt.Sprintf("int %02Xh", n)})
+	}
+}
+
+func (m *Machine) path(seg, off uint16) string {
+	a := int(seg)*16 + int(off)
+	b := m.C.Mem[a : a+128]
+	if i := bytes.IndexByte(b, 0); i >= 0 {
+		b = b[:i]
+	}
+	name := strings.ReplaceAll(string(b), "\\", "/")
+	if i := strings.IndexByte(name, ':'); i >= 0 {
+		name = name[i+1:]
+	}
+	var parts []string
+	for _, p := range strings.Split(name, "/") {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	cur := m.Dir
+	if len(parts) > 0 && strings.EqualFold(parts[0], "deluxe") {
+		cur = m.Root
+	}
+	for _, p := range parts {
+		next := filepath.Join(cur, p)
+		if ents, err := os.ReadDir(cur); err == nil {
+			for _, e := range ents {
+				if strings.EqualFold(e.Name(), p) {
+					next = filepath.Join(cur, e.Name())
+					break
+				}
+			}
+		}
+		cur = next
+	}
+	return cur
+}
+
+func (m *Machine) int21() {
+	c := m.C
+	ah := c.AH()
+	switch ah {
+	case 0x62:
+		c.BX = PSP
+		m.DataSeg = c.DS
+	case 0x4A, 0x49:
+		c.CF = false
+	case 0x48:
+		if uint32(m.allocNext)+uint32(c.BX) > memTop {
+			c.AX, c.BX, c.CF = 8, memTop-m.allocNext, true
+		} else {
+			c.AX = m.allocNext
+			m.allocNext += c.BX
+			c.CF = false
+		}
+	case 0x25:
+	case 0x35:
+		c.ES, c.BX = 0xF000, 0x1000+uint16(c.AL())
+	case 0x0E:
+		c.SetAL(26)
+	case 0x3B, 0x47:
+		if ah == 0x47 {
+			c.WB(c.DS, c.SI, 0)
+		}
+		c.CF = false
+	case 0x19:
+		c.SetAL(2)
+	case 0x3D:
+		p := m.path(c.DS, c.DX)
+		var f *file
+		if r, err := os.Open(p); err == nil {
+			f = &file{r: r, c: r}
+		} else if strings.EqualFold(filepath.Base(p), "SOUND.CFG") {
+			// written by SETSOUND.EXE; stand in for "no sound card"
+			f = &file{r: bytes.NewReader([]byte("NOSOUND.SDR\x00\x00\x00"))}
+		} else {
+			c.AX, c.CF = 2, true
+			return
+		}
+		m.open(f)
+	case 0x3C:
+		// writes are dropped: the player's folder is never changed
+		m.open(&file{r: bytes.NewReader(nil)})
+	case 0x3F:
+		f := m.files[c.BX]
+		buf := make([]byte, c.CX)
+		n, _ := io.ReadFull(f.r, buf)
+		a := int(c.DS)*16 + int(c.DX)
+		copy(c.Mem[a:a+n], buf[:n])
+		c.AX, c.CF = uint16(n), false
+	case 0x40:
+		c.AX, c.CF = c.CX, false
+	case 0x3E:
+		if f := m.files[c.BX]; f != nil {
+			if f.c != nil {
+				f.c.Close()
+			}
+			delete(m.files, c.BX)
+		}
+		c.CF = false
+	case 0x42:
+		f := m.files[c.BX]
+		pos, _ := f.r.Seek(int64(uint32(c.CX)<<16|uint32(c.DX)), int(c.AL()))
+		c.AX, c.DX, c.CF = uint16(pos), uint16(pos>>16), false
+	case 0x09:
+	case 0x4C:
+		panic(stop{fmt.Sprintf("exit %d", c.AL())})
+	case 0x4B:
+		// the sound driver: report it loaded; int 66h then does nothing
+		c.CF = false
+	default:
+		panic(stop{fmt.Sprintf("int 21h ah=%02Xh", ah)})
+	}
+}
+
+func (m *Machine) open(f *file) {
+	h := m.nextHandle
+	m.nextHandle++
+	m.files[h] = f
+	m.C.AX, m.C.CF = h, false
+}

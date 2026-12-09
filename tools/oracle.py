@@ -122,6 +122,22 @@ class Dos:
         a = self.cs * 16 + self.tick_loop
         self.uc.hook_add(UC_HOOK_CODE, self.on_tick_wait, None, a, a)
 
+    def itrace(self, out):
+        """Every instruction of the program: address and registers."""
+        self.itrace_out = open(out, 'wb')
+        regs = [UC_X86_REG_AX, UC_X86_REG_BX, UC_X86_REG_CX, UC_X86_REG_DX,
+                UC_X86_REG_SI, UC_X86_REG_DI, UC_X86_REG_BP, UC_X86_REG_SP,
+                UC_X86_REG_DS, UC_X86_REG_ES]
+        cs = self.cs
+
+        def hook(uc, addr, size, _):
+            if uc.reg_read(UC_X86_REG_CS) != cs:
+                return
+            v = [addr - cs * 16] + [uc.reg_read(r) for r in regs]
+            v.append(uc.reg_read(UC_X86_REG_FLAGS) & 0x8C1)
+            self.itrace_out.write(struct.pack('<12H', *v))
+        self.uc.hook_add(UC_HOOK_CODE, hook, None, cs * 16, cs * 16 + 0xFFFF)
+
     def trace_routine(self, name, out):
         self.trace_out = gzip.open(out, 'wb', compresslevel=3)
         self.trace_returns = set()
@@ -371,11 +387,22 @@ def main():
         i = args.index('--trace')
         trace = args[i + 1].split(':', 1)
         del args[i:i + 2]
+    itrace = None
+    if '--itrace' in args:
+        i = args.index('--itrace')
+        itrace = args[i + 1]
+        del args[i:i + 2]
     exe, table, frames = args[0], int(args[1]), int(args[2])
     dos = Dos(exe, table, keys, dump, trace)
+    if itrace:
+        dos.itrace(itrace)
     why = dos.run(frames)
     if trace:
         dos.trace_out.close()
+    if itrace:
+        dos.itrace_out.close()
+    if dump:
+        dump.close()
     print('stopped after %d frames: %s' % (dos.frame, why))
 
 
