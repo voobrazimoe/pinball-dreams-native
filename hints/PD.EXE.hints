@@ -143,6 +143,22 @@ var 8454 effect_request ; pending sound effect request (0FFh = none)
 var 8455 music_track_request ; pending music track request (0FFh = none)
 ; no mouse support: PD.EXE makes no int 33h calls
 
+; ---- data files ----
+name 0000:0691 load_table_files ; builds the table file names and loads TBLDETLO, TBLDETHI and TABLE2M
+name 0000:108F init_playfield ; sets the video mode, copies TABLE2M to VGA memory and loads FLIPPERS.SPR
+name 0000:159E split_table2m_planes ; copies the 320x512 TABLE2M picture to unchained VGA memory at A000:0780 (byte i to plane i mod 4)
+name 0000:1A68 build_collision_index ; builds the 12A6:0 row index of the current collision layer (TBLDETLO or TBLDETHI)
+name 0000:1A8D scan_collision_run ; counts the cells of one collision list (last value byte has bit 7 set, 0FFh = empty)
+name 0000:1B8F collision_lookup ; finds the cell at row DX, x CX; carry set, AL = value, DH = second byte
+name 0000:275E save_hiscores ; copies the hiscore table and calls save_file
+name 0000:277E load_hiscores ; loads HISCORES.PD1 into the hiscore table, defaults on error
+name 0000:4816 build_flipper_sprites ; reads the FLIPPERS.SPR headers and blits the ten flippers
+name 0000:4863 blit_masked_sprite ; expands one masked sprite from the TABLE2M planes
+var 9A90 flippers_segment ; segment of the allocated FLIPPERS.SPR buffer
+var 9A94 table2m_segment ; segment of the allocated TABLE2M buffer
+var 83B0 hiscore_table ; 4 tables x 4 records x 9 bytes
+var 9A96 options ; 13-byte DDPCOPTN.BIN options block
+var 8CEA table_palette_offset ; offset of the table palette in segment 0570
 ; game states: main_loop calls state_table[game_state & 0Fh]
 var 8188 state_table ; 16 near pointers, one handler per game state
 name 0000:4F39 state_quit ; state 0: saves the high scores and goes to state 0Ah (exit_program)
