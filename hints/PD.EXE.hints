@@ -96,6 +96,7 @@ name 0000:2B73 wait_for_key ; waits until a key changes the key state buffer
 var 82AA old_int9_offset ; saved int 9 handler offset
 var 82AC old_int9_segment ; saved int 9 handler segment
 var 96BC key_state ; key state bits updated by keyboard_interrupt_handler
+; no timer handler: PD.EXE does not hook int 8 or program the PIT (ports 40h/43h)
 
 name 0000:41E9 copy_palette_entry ; copies one 3-byte color from graphics data into palette_buffer
 name 0000:421A flush_palette ; writes palette_buffer to the VGA palette at index 40h
@@ -140,3 +141,4 @@ var 8450 sound_volume ; current music volume (0 to 1FFh)
 var 8453 music_request ; pending music request (0FFh = none)
 var 8454 effect_request ; pending sound effect request (0FFh = none)
 var 8455 music_track_request ; pending music track request (0FFh = none)
+; no mouse support: PD.EXE makes no int 33h calls
