@@ -163,7 +163,7 @@ Nightmare; the record offset for table `t` is `t*36`.
 
 Record layout:
 
-    00h  3 bytes  name/initials, space padded
+    00h  3 bytes  table tag or name, space padded
     03h  byte     flag (zero in the shipped file)
     04h  5 bytes  score as ten packed BCD digits, most significant first
 
@@ -174,8 +174,8 @@ Examples from the shipped file:
     02: "IGN" score 1000000
     03: "IGN" score  500000
 
-A name of three spaces means that slot has no name; the score can still be
-non-zero. `load_hiscores` loads the file into `hiscore_table` and falls
+A tag of three spaces means that slot has no name; the score can still
+be non-zero. `load_hiscores` loads the file into `hiscore_table` and falls
 back to the built-in table at `DS:82FD` when the file is missing.
 `save_hiscores` writes all 144 bytes back.
 
