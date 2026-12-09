@@ -7,7 +7,9 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
+	"time"
 
 	"pinballdreams/build/gen/pd"
 	"pinballdreams/build/gen/pd2"
@@ -64,19 +66,31 @@ func play(m *dos.Machine, seed int64) {
 	}
 }
 
+// games per table
+func games() int {
+	if testing.Short() {
+		return 1
+	}
+	return 3
+}
+
 func frames() int {
+	if n, err := strconv.Atoi(os.Getenv("PD_FRAMES")); err == nil {
+		return n
+	}
 	if testing.Short() {
 		return 3000
 	}
-	return 12000
+	return 20000
 }
 
 // TestPortsMatchTranslation runs every table with the ports checked call
 // by call against the translated routines.
 func TestPortsMatchTranslation(t *testing.T) {
 	for _, p := range programs(t) {
-		for table := 0; table < 4; table++ {
-			t.Run(fmt.Sprintf("%s-%d", p.label, table), func(t *testing.T) {
+		for i := 0; i < 4*games(); i++ {
+			table, seed := i%4, int64(i)
+			t.Run(fmt.Sprintf("%s-%d-game%d", p.label, table, i/4), func(t *testing.T) {
 				m, err := dos.Load(p.exe, p.prog, table)
 				if err != nil {
 					t.Fatal(err)
@@ -93,10 +107,26 @@ func TestPortsMatchTranslation(t *testing.T) {
 					}
 				})
 				b.Count(p.prog.Names, calls)
-				play(m, int64(table))
+				play(m, seed)
 				n := frames()
 				inner := m.OnFrame
-				m.OnFrame = func(m *dos.Machine) bool { inner(m); return m.Frame < n && bad < 10 }
+				start := time.Now()
+				var last uint8
+				lost := 0
+				m.OnFrame = func(m *dos.Machine) bool {
+					inner(m)
+					if m.Frame%1000 == 0 && os.Getenv("PD_PROGRESS") != "" {
+						t.Logf("frame %d %v", m.Frame, time.Since(start))
+					}
+					// stop at the third lost ball: the high score entry
+					// after the game waits for keys outside the frame loop
+					st := m.DataByte("game_state") & 0x0F
+					if st == 6 && last != 6 {
+						lost++
+					}
+					last = st
+					return m.Frame < n && bad < 10 && lost < 3
+				}
 				m.Run()
 				t.Logf("calls %v", calls)
 				for _, r := range Routines {

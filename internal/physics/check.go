@@ -1,6 +1,7 @@
 package physics
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
 
@@ -32,19 +33,31 @@ var regsDead = map[string]string{
 // translation's result.
 func (b *Ball) Check(names map[string]uint16, report func(routine, what string)) {
 	c := b.c
+	var bufs [][4][]byte
+	depth := 0
 	for _, n := range Routines {
 		a := names[n]
 		port, orig := c.Ports[a], c.Orig[a]
 		live := flagsOut[n]
 		name := n
 		c.Ports[a] = func() {
+			if depth == len(bufs) {
+				bufs = append(bufs, [4][]byte{})
+				for i := range bufs[depth] {
+					bufs[depth][i] = make([]byte, 0x10000)
+				}
+			}
+			buf := &bufs[depth]
+			depth++
+			defer func() { depth-- }()
 			save := *c
-			ds := region(c, b.ds)
-			ss := region(c, c.SS)
+			ds, ss, gotDS, gotSS := buf[0], buf[1], buf[2], buf[3]
+			region(c, b.ds, ds)
+			region(c, c.SS, ss)
 			port()
 			got := *c
-			gotDS := region(c, b.ds)
-			gotSS := region(c, c.SS)
+			region(c, b.ds, gotDS)
+			region(c, c.SS, gotSS)
 			*c = save
 			restore(c, b.ds, ds)
 			restore(c, c.SS, ss)
@@ -58,24 +71,24 @@ func (b *Ball) Check(names map[string]uint16, report func(routine, what string))
 				p := int(seg)*16 + off
 				return p >= int(c.SS)*16 && p < int(c.SS)*16+int(min(c.SP, got.SP))
 			}
-			if d := diffMem(gotDS, region(c, b.ds), "ds", b.ds, free); d != "" {
+			if d := diffMem(gotDS, c.Mem[int(b.ds)*16:int(b.ds)*16+0x10000], "ds", b.ds, free); d != "" {
 				report(name, d)
 			}
-			if d := diffMem(gotSS, region(c, c.SS), "ss", c.SS, free); d != "" {
+			if d := diffMem(gotSS, c.Mem[int(c.SS)*16:int(c.SS)*16+0x10000], "ss", c.SS, free); d != "" {
 				report(name, d)
 			}
 		}
 	}
 }
 
-func region(c *x86.CPU, seg uint16) []byte {
-	a := int(seg) * 16
-	return append([]byte(nil), c.Mem[a:a+0x10000]...)
-}
+func region(c *x86.CPU, seg uint16, into []byte) { copy(into, c.Mem[int(seg)*16:]) }
 
 func restore(c *x86.CPU, seg uint16, b []byte) { copy(c.Mem[int(seg)*16:], b) }
 
 func diffMem(got, want []byte, seg string, at uint16, free func(uint16, int) bool) string {
+	if bytes.Equal(got, want) {
+		return ""
+	}
 	for i := range got {
 		if got[i] != want[i] && !free(at, i) {
 			return fmt.Sprintf("%s:%04X port %02X translation %02X", seg, i, got[i], want[i])
