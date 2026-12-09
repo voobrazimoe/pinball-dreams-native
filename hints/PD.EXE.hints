@@ -175,7 +175,7 @@ name 0000:4C91 state_unused_0C ; state 0Ch: not set by any instruction found; sh
 name 0000:1A2D state_reload ; states 0Bh, 0Dh-0Fh: back to state 1, the table is loaded again
 name 0000:1164 ball_frame ; one frame of the ball: state 8 if the pause key is down, three ball_substep calls, then the ball sprite record and its playfield position from the physics state; ball_lost when the ball is below the table
 name 0000:1233 check_tilt ; the nudge key: counts nudges and runs the table shake (nudge_phase); state 9 after more than three nudges inside the tilt window
-name 0000:413F check_hole_capture ; state 4 when the ball is caught by a hole or lock
+name 0000:413F check_hole_capture ; mode routine: if a lock is ready (8A8E), holds the ball and goes to state 4
 name 0000:17C0 serve_next_ball ; prepares the next ball and goes to state 3
 name 0000:17CA next_player_or_game_over ; advances to the next player; state 7 after the last ball of the last player
 var 8ABF ball_lost ; set when the ball leaves the table; state_play then goes to state 6
@@ -244,8 +244,8 @@ name 0000:3938 update_score_panel ; writes ball and player digits into the panel
 name 0000:2BD9 mode_timers ; counts down the timers of running modes and switches their lights off when they run out
 name 0000:2C27 hold_award ; awards points while the ball is held in a hole, and its end
 name 0000:3030 find_target_hit ; looks the hit point up in the target rectangles (target_rects): first a group rectangle, then the targets in it; skips targets already lit for this player
-name 0000:30F3 find_zone_a_hit ; hit point in the zone_a rectangles (sound 2); marks the record as a kicker hit unless tilted
-name 0000:30EB find_zone_b_hit ; hit point in the zone_b rectangles (sound 6), same as find_zone_a_hit
+name 0000:30F3 find_bumper_hit ; hit point in the bumper rectangles (sound 2); marks the record as a kicker hit unless tilted
+name 0000:30EB find_slingshot_hit ; same for the slingshot rectangles (sound 6)
 name 0000:30F9 find_zone_hit ; shared body: rectangle list in SI, sound in CL
 name 0000:313F light_linked ; lights the record that the hit record links to, for the current player
 name 0000:315A light_target ; target types 1 and 8 light for the current player, type 7 starts a 14h frame timer
@@ -255,7 +255,6 @@ name 0000:3308 light_random ; lights a random entry of the random-light list
 name 0000:3334 random_light_flash ; flashes the random lights and awards the lit one
 name 0000:3385 mode_queue_update ; runs queued mode records: sounds, lights, score, timers and their per-mode routine
 name 0000:34C7 count_mode_progress ; counts loops and similar progress in the player's record
-name 0000:3A0E show_panel_message ; puts a message record on the score panel (probably)
 name 0000:423C add_record_score ; adds a record's two BCD scores to the player's score and bonus
 name 0000:4258 bcd_add ; adds a packed BCD number at BP to the one at DI
 name 0000:2B8E clear_hit_state ; forgets the last hit when the ball is free
@@ -292,9 +291,70 @@ var 9787 hit_y
 var 89BE tilted
 var 6520 player_bit ; bit of the current player in light masks
 var 651E player_record
-var 6531 target_rects
-var 6533 zone_a_rects
-var 6535 zone_b_rects
+var 6531 target_rects ; current layer
+var 6533 bumper_rects ; current layer
+var 6535 slingshot_rects ; current layer
 var 7D01 detail_layer ; 80h = TBLDETLO, FFh = TBLDETHI
 var 8A90 hold_award_interval
 var 8A96 hold_award_steps
+
+# --- table rules ---
+name 0000:0710 table_setup ; sets sprites and calls the setup of the selected table (971A)
+name 0000:0788 table_setup_0
+name 0000:08EC table_setup_1
+name 0000:0A50 table_setup_2
+name 0000:0BBA table_setup_3
+var 971A table_number
+var 84A0 target_rects_lo
+var 84A2 target_rects_hi
+var 84A4 bumper_rects_lo
+var 84A6 bumper_rects_hi
+var 84A8 slingshot_rects_lo
+var 84AA slingshot_rects_hi
+var 8494 attract_messages ; message records shown in turn while nothing else is on the panel
+name 0000:3A0E fire_award_trigger ; runs the trigger of an award record (its +14h)
+name 0000:3A25 fire_trigger ; runs a trigger: "*" lists queue every entry, other types queue the entry at the player's step counter and move the counter; entries are modes to start (bit 15), modes to finish, or nested triggers (bit 14)
+name 0000:3BD3 mode_step_and_light ; mode routine: moves the mode's step counter (+28h) on, lights the next unlit light of its chain (+2Ah) and reloads its timer (+2Ch)
+name 0000:3C40 award_extra_ball ; mode routine: lights the extra ball light and counts the extra ball
+name 0000:3C4D mode_routine_none
+name 0000:3C51 collect_lock_jackpot ; mode routine: pays the jackpot once per locked ball and ends the lock
+name 0000:3CD8 set_bonus_multiplier_2
+name 0000:3CDE set_bonus_multiplier_3
+name 0000:3CE4 set_bonus_multiplier_4
+name 0000:3CEA set_bonus_multiplier_5
+name 0000:3CF0 set_bonus_multiplier_6
+name 0000:3CF6 set_bonus_multiplier_7
+name 0000:3CFC set_bonus_multiplier_8
+name 0000:3D02 set_bonus_multiplier_9
+name 0000:3D08 set_bonus_multiplier_10
+name 0000:3D0E add_hold_pool ; mode routine: adds the pool that grows while the ball is held to the score
+name 0000:3D93 double_score ; mode routine
+name 0000:3DAE double_bonus ; mode routine
+name 0000:3DD1 show_progress_message ; mode routine: shows the message for the mode's count from the list at 84C8
+name 0000:3DEC collect_jackpot ; mode routine: adds the jackpot to the score and resets it
+name 0000:3E23 raise_jackpot ; mode routine: adds the jackpot step to the jackpot
+name 0000:3E47 spin_roulette ; mode routine: runs a slowing light chase over the roulette list and fires the trigger of the entry it stops on
+name 0000:3F29 tally_bonus ; mode routine: counts the bonus into the score on the panel, frame by frame (probably)
+name 0000:2C84 panel_messages ; shows the current message, or the attract messages in turn when none is set
+name 0000:2D13 play_message ; one step of a message record
+var 654D jackpot
+var 6555 jackpot_start
+var 6545 jackpot_step
+var 656D hold_pool
+var 8A9C bonus_multiplier
+var 8A99 extra_balls
+var 65A1 queue_end ; end of the trigger queue (pairs: flag, mode)
+var 8AD3 trigger_queue
+var 8CED current_message
+var 8ABB current_message_prio
+var 651C player_number
+var 84BE timed_modes
+var 84DE roulette_list
+var 84B0 extra_ball_light
+name 0000:3C4E mode_routine_none_2
+name 0000:3C4F mode_routine_none_3
+name 0000:3C50 mode_routine_none_4
+name 0000:3D79 mode_routine_none_5
+name 0000:3DCB set_flag_8A9A ; mode routine: sets 8A9A (use not known yet)
+name 0000:4162 check_hole_capture_2 ; same, and marks the second hole (9789)
+name 0000:418B check_hole_capture_3 ; same, and marks the third hole (978B)
