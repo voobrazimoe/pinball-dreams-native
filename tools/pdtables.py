@@ -302,15 +302,15 @@ def show_table(d, ptrs, vars_, names):
             else:
                 print('  group %s, first light %s' % (w.ref('A', v), w.ref('L', d.w(v))))
             p += 2
-    p = by_name.get('attract_messages')
-    print('-- attract messages')
+    p = by_name.get('idle_messages')
+    print('-- idle messages')
     while p and d.w(p) < 0x8000:
         print('  ' + w.ref('S', d.w(p)))
         p += 2
     print('-- other pointers')
     for o, v in ptrs:
         nm = vars_.get(o, '')
-        if nm and nm not in [r[0] for r in ROOTS + LISTS] + ['attract_messages']:
+        if nm and nm not in [r[0] for r in ROOTS + LISTS] + ['idle_messages']:
             print('  %04X %-22s = %04X' % (o, nm, v))
         elif not nm:
             print('  %04X %-22s = %04X' % (o, '?', v))

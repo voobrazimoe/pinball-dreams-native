@@ -45,7 +45,8 @@ Target (chained from a group award)
 Bumper or slingshot: +0 type, +2 light, +4 award.
 
 Event (`event_list` entries)
-- +0 type: 14h and 15h plain (the difference is not known yet), 6 lock hole, 5 hole
+- +0 type: 14h scores and fires the award trigger, 15h only scores, 6 lock
+  hole, 5 hole
   that holds the ball and pays out in steps
 - +2 light, +4 award
 - for holes: +6 frames per step, +8 steps, +A/+C kick-out speed,
@@ -73,7 +74,7 @@ Mode
 
 Message (8 bytes): +2 speed, +3 style, +4 text, 20 characters per page with
 FFh between pages. The highest priority message wins the panel
-(`current_message`); with none, `attract_messages` cycle.
+(`current_message`); with none, `idle_messages` cycle.
 
 Light
 - +0 flags: 2 forced (shows +3, used for flashing), 4 always shows the blink
@@ -111,7 +112,9 @@ Light
 - `modes_per_ball`, `triggers_per_ball`: started bits and step counters put
   back at every new ball (`reset_modes_for_ball`, `reset_triggers_for_ball`)
   and at a new game.
-- `attract_lights_a/b`: light patterns of the attract show.
+- `attract_messages`: the attract mode's messages. `attract_tour` (table 0
+  of PD.EXE): message, light list and scroll position per entry; the attract
+  mode scrolls to that part of the table, lights it and explains it.
 - `loop_mode`, `loop_award_mode`, `count_mode_b`: modes whose finishes are
   counted in the player record (`count_mode_progress`); `progress_messages`
   are shown for each count.
@@ -125,13 +128,14 @@ Light
 
 Shared code that modes call on finish: `mode_step_and_light`,
 `award_extra_ball`, the bonus multiplier setters, `double_score`,
-`double_bonus`, `raise_jackpot`, `collect_jackpot`, `collect_lock_jackpot`,
+`double_bonus`, `hold_bonus` (`bonus_held`: the next ball keeps the
+bonus), `raise_jackpot`, `collect_jackpot`, `collect_lock_jackpot`,
 `add_hold_pool`, `spin_roulette`, `tally_bonus`, `show_progress_message`,
 `check_hole_capture` (three variants), and a few empty ones. PD.EXE and
 PD2.EXE share the routine set; each table picks the routines it uses.
 
-## Not yet known
+## Other setup values
 
-- what `set_flag_8A9A` enables, and the difference of event types 14h/15h;
-- the attract light pattern format and the sprite and panel values of the
-  setup.
+`ball_start_x/y` (24-bit position in the plunger lane), `plunger_exit_x`
+(the ball counts as launched left of it), `loops_for_award`,
+`msg_count_width`, `mirror_width`, the palette offsets and `sprite_frames`.
