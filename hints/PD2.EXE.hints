@@ -383,3 +383,7 @@ var 8CF6 ball_start_y ;
 var 845D loops_for_award ; loop count that fires the loop award mode
 var 89C6 msg_count_width ; 
 var 7DF4 sprite_frames ; 
+var 9AAB key_left_flipper ; key_state byte index (low) and bit mask (high); default left shift
+var 9AAD key_right_flipper ; default right shift
+var 9AAF key_nudge ; default space
+var 9AB1 key_plunger ; default cursor down (extended scancodes have bit 7 set)

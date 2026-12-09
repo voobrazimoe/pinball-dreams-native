@@ -22,7 +22,7 @@ Names are in `hints/DDPCMAIN.EXE.hints`.
    - 1-8, a table: fade out, stop the music, `play_table_fli` runs
      `ddfliply.exe` with the digit (the table's FLI animation), then
      `run_game` changes to `..\DREAMS1` or `..\DREAMS2` and runs `PD.EXE` or
-     `PD2.EXE` with the table digit 1-4 on the command line. Back in the menu
+     `PD2.EXE` with the table digit 0-3 on the command line. Back in the menu
      it reloads the screen and the hiscores.
    - 9: `language_screen` (probably).
    - 10: `other_screen`, a screen with its own data segment (probably the
@@ -39,5 +39,5 @@ the vertical retrace.
 
 The port does not need the menu's code: it needs its behaviour. A table
 choice of 1-8 maps to program (`game_programs`), folder (`game_folders`) and
-table number 0-3 (`table_number` in the games); the table FLI and the intro
+table digit 0-3 (`table_number` in the games); the table FLI and the intro
 are optional extras.
