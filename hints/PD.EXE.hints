@@ -173,8 +173,8 @@ name 0000:1338 state_pause ; state 8: pause; sets the music volume through int 6
 name 0000:12CD state_tilt ; state 9: tilt, entered from check_tilt (what it disables is not traced yet)
 name 0000:4C91 state_unused_0C ; state 0Ch: not set by any instruction found; shows a message, unloads the sound driver and goes to state 0Bh
 name 0000:1A2D state_reload ; states 0Bh, 0Dh-0Fh: back to state 1, the table is loaded again
-name 0000:1164 check_pause_key ; state 8 when the pause key is down
-name 0000:1233 check_tilt ; state 9 after more than three nudges inside the tilt window
+name 0000:1164 ball_frame ; one frame of the ball: state 8 if the pause key is down, three ball_substep calls, then the ball sprite record and its playfield position from the physics state; ball_lost when the ball is below the table
+name 0000:1233 check_tilt ; the nudge key: counts nudges and runs the table shake (nudge_phase); state 9 after more than three nudges inside the tilt window
 name 0000:413F check_hole_capture ; state 4 when the ball is caught by a hole or lock
 name 0000:17C0 serve_next_ball ; prepares the next ball and goes to state 3
 name 0000:17CA next_player_or_game_over ; advances to the next player; state 7 after the last ball of the last player
@@ -182,3 +182,34 @@ var 8ABF ball_lost ; set when the ball leaves the table; state_play then goes to
 var 9737 tilt_window ; frames left in the current nudge counting window (46h each)
 var 9738 nudge_count ; nudges counted in the current window
 var 971C balls_played ; balls played so far in this game
+
+; the ball and the scrolling playfield
+name 0000:1F02 ball_substep ; moves the ball along its velocity pixel by pixel for one substep, testing the collision map at each step; nothing while ball_held is set
+name 0000:1EB8 ball_step_deltas ; whole pixels the ball crosses in x and y this substep, with their directions (977Eh/9780h for x, 977Fh/9781h for y)
+name 0000:1BF4 ball_probe ; collision test for one pixel step of the ball, through collision_lookup
+name 0000:141B scroll_follow_ball ; sets scroll_speed so that the ball stays in a band around screen row 37h
+name 0000:1467 scroll_update ; adds scroll_speed to scroll_pos, clamps it to the table (the limit depends on the video mode), adds the shake offset and sets screen_start
+name 0000:15DD set_screen_start ; writes screen_start to the CRTC start address (3D4h, 0Ch/0Dh) and waits for the retrace
+name 0000:1387 plunger_update ; the plunger key pulls the plunger for up to 20h frames; on release sound 7 and, with the ball at its start position in the lane, the pull is taken off its y speed
+var 9761 ball_x ; 24 bits, 1/1024 pixel (pixel x = ball_x >> 10)
+var 9764 ball_y ; 24 bits, 1/1024 pixel
+var 9769 ball_dx ; x speed per substep, 1/1024 pixel
+var 976B ball_dy ; y speed per substep, 1/1024 pixel (negative is up)
+var 8D3C ball_sprite ; the ball's sprite record: x at +2/+4, y at +6/+8, speeds at +12h-+18h
+var 7D02 ball_screen_x ; ball x in playfield pixels for drawing
+var 7D04 ball_screen_y ; ball y in playfield pixels for drawing and scrolling
+var 8A98 ball_held ; nonzero while the ball is held (no physics): in a hole, before the serve, after a tilt
+var 96EB scroll_pos ; 32 bits; the top playfield row is (scroll_pos << 3) >> 16
+var 96EF scroll_speed ; 32 bits, added to scroll_pos every frame
+var 96E5 screen_start ; VGA start address of the visible part of the playfield
+var 9767 plunger_pull ; frames the plunger key has been held (up to 20h)
+var 9771 nudge_phase ; table shake: 0 none, 1 down, 2 back
+var 8D62 plunger_sprite ; the plunger's sprite record
+name 0000:2471 flippers_and_gravity ; moves both flippers with their keys (not while flippers_off is set) and adds the gravity vector to the ball speed
+name 0000:24CE flipper_update ; moves one flipper (its record at BX) up or down
+name 0000:20C9 ball_bounce ; turns the ball speed off the surface the collision test found (the rotation through 9728h-972Ch is not traced in detail)
+var 973A left_flipper ; left flipper record (key at 9A9Ah)
+var 9742 right_flipper ; right flipper record (key at 9A9Ch)
+var 974A gravity_x ; added to ball_dx every substep
+var 974C gravity_y ; added to ball_dy every substep; table events set it to 10h or 9
+var 8AC0 flippers_off ; 0FFh while the flippers do not answer the keys (tilt, lost ball)
