@@ -36,6 +36,7 @@ func main() {
 	keys := flag.String("keys", "", "FRAME:SCANCODE:1|0,...")
 	dump := flag.String("dump", "", "JSON lines output")
 	shots := flag.String("shots", "", "frames to save as build/shot_FRAME.png")
+	wav := flag.String("wav", "", "also play the sound driver and write it as a 48 kHz WAV")
 	flag.Parse()
 	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars}
 	if strings.HasSuffix(strings.ToUpper(*exe), "PD2.EXE") {
@@ -99,7 +100,16 @@ func main() {
 			want[n] = true
 		}
 	}
+	var pcm []byte
+	if *wav != "" {
+		m.Sound = dos.NewSound()
+		defer func() { writeWAV(*wav, pcm) }()
+	}
 	m.OnFrame = func(m *dos.Machine) bool {
+		if m.Sound != nil {
+			due := int(float64(m.Frame+1) * 48000 / 70.086)
+			pcm = append(pcm, m.Sound.Render(due-len(pcm)/4)...)
+		}
 		if want[m.Frame] {
 			img := image.NewRGBA(image.Rect(0, 0, 320, m.VGA.Scanlines()))
 			m.VGA.Render(img)
@@ -129,4 +139,20 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Printf("stopped after %d frames: %s\n", m.Frame, why)
+}
+
+func writeWAV(path string, pcm []byte) {
+	h := make([]byte, 44)
+	copy(h, "RIFF")
+	le := func(o int, v uint32) { h[o], h[o+1], h[o+2], h[o+3] = byte(v), byte(v>>8), byte(v>>16), byte(v>>24) }
+	le(4, uint32(36+len(pcm)))
+	copy(h[8:], "WAVEfmt ")
+	le(16, 16)
+	h[20], h[22] = 1, 2
+	le(24, 48000)
+	le(28, 48000*4)
+	h[32], h[34] = 4, 16
+	copy(h[36:], "data")
+	le(40, uint32(len(pcm)))
+	os.WriteFile(path, append(h, pcm...), 0o644)
 }

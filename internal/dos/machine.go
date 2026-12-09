@@ -53,6 +53,8 @@ type Machine struct {
 
 	// OnFrame runs after every game frame; returning false stops Run.
 	OnFrame func(m *Machine) bool
+	// Sound, when set, plays what the game asks of its sound driver.
+	Sound *Sound
 
 	entry      uint16
 	files      map[uint16]*file
@@ -193,7 +195,11 @@ func (m *Machine) interrupt(n byte) {
 			m.VGA.Mode13()
 		}
 	case 0x66:
-		c.AX = 0
+		if m.Sound != nil {
+			m.Sound.int66(m)
+		} else {
+			c.AX = 0
+		}
 	case 0x20:
 		panic(stop{"int 20h"})
 	default:
