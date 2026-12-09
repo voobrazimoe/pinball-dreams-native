@@ -1,0 +1,31 @@
+# pinball-dreams-native
+
+Pinball Dreams Deluxe (DOS, CD-ROM 1994) taken apart, with the aim of a
+native reimplementation that runs with the game files of the player's own
+copy, in the same way as
+[pinball-fantasies-native](https://github.com/voobrazimoe/pinball-fantasies-native).
+
+No game files go into this repository, and no bytes of them. The assembly
+source is made from the player's own copy each time, into `build/`.
+
+## Stage 1: source from the programs
+
+`tools/dis16.py` turns a 16-bit DOS program into NASM source that
+assembles back to the same bytes; `tools/build16.py` assembles it, puts the
+MZ header back and compares the result with the original.
+
+    python3 tools/dis16.py game/DREAMS1/PD.EXE build
+    python3 tools/build16.py build/PD game/DREAMS1/PD.EXE
+    python3 tools/dis16.py game/DREAMS2/PD2.EXE build
+    python3 tools/build16.py build/PD2 game/DREAMS2/PD2.EXE
+
+Needs Python 3 with `capstone` (`pip install capstone`) and NASM.
+
+`game/` is the unpacked CD (`python3 tools/isox.py game.gog game`): the
+GOG release's `game.gog` is an ISO 9660
+image (MODE2/2352).
+
+State: PD.EXE and PD2.EXE rebuild byte for byte. Code is found by following
+control flow from the entry point and through jump tables; about 80 % of the
+code segment is reached so far. The rest is called through pointer tables
+and gets entry points in `hints/`.
