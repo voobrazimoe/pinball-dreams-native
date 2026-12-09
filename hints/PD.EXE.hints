@@ -67,3 +67,78 @@ entry 0000:54EF
 name 0000:0000 start ; program entry: memory, video mode 13h, main loop
 name 0000:0089 main_loop ; calls the handler of the current game state
 var 8A8A game_state ; index into the state handler table at DS:8188
+
+name 0000:0FA3 fatal_error_exit ; stops sound, switches to text mode and exits with an error
+name 0000:0FBF print_string_at ; sets the text cursor column from CX and prints the DS:DX string
+name 0000:0FD0 set_text_cursor ; int 10h AH=2: sets the text cursor row, column and page
+name 0000:0FE1 get_text_cursor ; int 10h AH=3: reads the text cursor row and column
+name 0000:1A34 exit_program ; restores the keyboard handler, clears video and terminates
+name 0000:27AC save_file ; int 21h 3Ch/40h/3Eh: creates and writes a file
+name 0000:4BE5 check_environment ; checksums BIOS, disk and vector 41h to detect a changed environment
+name 0000:4C26 compute_environment_checksum ; int 21h 19h/36h: sums BIOS, drive, free space and vector 41h
+name 0000:4CEE parse_command_line_digit ; reads the first digit from the PSP command line
+name 0000:4D1B dos_alloc_memory ; int 21h AH=48h: allocates a paragraph block
+name 0000:4D28 dos_free_memory ; int 21h AH=49h: frees a paragraph block
+name 0000:4D33 dos_resize_memory ; int 21h AH=4Ah: resizes a paragraph block
+name 0000:4D9F load_options ; loads DDPCOPTN.BIN into the options block, defaults on error
+name 0000:4E23 load_file ; int 21h 3Dh/3Fh/3Eh: loads a whole file in 32 KiB chunks
+var 96E1 file_handle ; open file handle used by save_file
+var 96E3 file_write_size ; number of bytes save_file writes
+var 83A9 checksum_low ; low word of the environment checksum
+var 83AB checksum_high ; high word of the environment checksum
+var 8440 saved_checksum ; last environment checksum
+
+name 0000:2AC0 install_keyboard_handler ; saves the int 9 vector and points it at keyboard_interrupt_handler
+name 0000:2AE5 restore_keyboard_handler ; int 21h AH=25h: restores the saved int 9 vector
+name 0000:2AFB keyboard_interrupt_handler ; int 9 handler: reads port 60h, updates key_state and sends EOI
+name 0000:2B58 clear_keyboard_state ; zeroes the key state buffer
+name 0000:2B73 wait_for_key ; waits until a key changes the key state buffer
+var 82AA old_int9_offset ; saved int 9 handler offset
+var 82AC old_int9_segment ; saved int 9 handler segment
+var 96BC key_state ; key state bits updated by keyboard_interrupt_handler
+; no timer handler: PD.EXE does not hook int 8 or program the PIT (ports 40h/43h)
+
+name 0000:41E9 copy_palette_entry ; copies one 3-byte color from graphics data into palette_buffer
+name 0000:421A flush_palette ; writes palette_buffer to the VGA palette at index 40h
+name 0000:4968 set_video_mode_13h ; int 10h mode 13h, planar setup, clears video memory
+name 0000:49B1 fill_palette ; writes one color value to CX palette bytes through 3C8/3C9
+name 0000:49C7 set_crtc_line_compare ; sets the CRTC line-compare split from the video mode
+name 0000:4A10 clear_video_memory ; clears all four VGA planes at A000:0
+name 0000:4A30 set_vga_plane ; selects the VGA write mask and read plane (3C4/3CE)
+name 0000:4A47 wait_frames ; waits for AX vertical retraces
+name 0000:4A55 wait_vsync ; waits for vertical retrace (3DA bit 3) or the sound tick
+name 0000:4A82 set_vga_write_mode_0 ; 3CE index 5: selects VGA write mode 0
+name 0000:4A8E set_vga_write_mode_1 ; 3CE index 5: selects VGA write mode 1 on all planes
+name 0000:4B21 video_display_off ; int 10h AX=1201h BL=36h: turns the video display off
+name 0000:4B2D video_display_on ; int 10h AX=1200h BL=36h: turns the video display on
+name 0000:4B39 set_palette ; writes a palette from ES:SI to the VGA registers 3C8/3C9
+name 0000:4E57 set_video_mode_320x200 ; int 10h mode 13h with chain-4 off for 320x200
+name 0000:4E7D set_video_mode_320x240 ; int 10h mode 13h and CRTC timing for 320x240
+name 0000:4EC1 set_video_mode_320x400 ; int 10h mode 13h and CRTC timing for 320x400
+var 89C1 palette_color_count ; number of colors in the current palette
+var 89C7 palette_buffer ; temporary palette entries used by palette effects
+var 96DC text_cursor_column ; text cursor column for set_text_cursor
+var 96DD text_cursor_row ; text cursor row for set_text_cursor
+var 96DE text_cursor_page ; text cursor page for set_text_cursor
+
+name 0000:4F50 sound_driver_install ; changes to \DELUXE and runs the driver named in SOUND.CFG
+name 0000:509B sound_driver_exec ; int 21h 3Dh/3Fh/3Eh/4Bh: executes the driver named in SOUND.CFG
+name 0000:510C sound_driver_init ; int 66h: checks the driver, loads the module and installs callbacks
+name 0000:51A7 sound_driver_unload ; int 66h AL=0: unloads the driver and clears the callback
+name 0000:51C7 sound_driver_callback ; far callback used by the driver to report the module status
+name 0000:5201 sound_timer_callback ; timer callback: scrolls, runs the game callback and services sound
+name 0000:52F8 sound_driver_set_volume ; int 66h AL=6: sets the music volume
+name 0000:5315 sound_driver_play_module ; int 66h AL=10h: starts the module word from the DS:03AE table
+name 0000:533E sound_driver_fade_volume ; int 66h AL=6: ramps the music volume up or down
+name 0000:53BE sound_driver_play_track ; int 66h AL=10h: starts the indexed track from the DS:0005 table
+name 0000:5410 sound_driver_play_music ; int 66h AL=6/10h: sets volume and starts the selected music
+name 0000:54AD sound_driver_play_sample ; int 66h AL=11h: plays the sample descriptor from the DS:03BA table
+var 83AD sound_driver_active ; nonzero while the sound driver is loaded
+var 83AE sound_tick ; set by sound_timer_callback to release wait_vsync
+var 844E fade_direction ; 0 none, 1 up, 2 down
+var 844F fade_delay ; frames until the next volume step
+var 8450 sound_volume ; current music volume (0 to 1FFh)
+var 8453 music_request ; pending music request (0FFh = none)
+var 8454 effect_request ; pending sound effect request (0FFh = none)
+var 8455 music_track_request ; pending music track request (0FFh = none)
+; no mouse support: PD.EXE makes no int 33h calls
