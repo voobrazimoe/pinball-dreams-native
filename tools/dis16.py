@@ -145,6 +145,9 @@ def jump_table(hist, reg, img, dsseg, seg):
 def nasm_text(mnem, ops, seg, size, labels):
     """Capstone syntax to NASM; None if not expressible."""
     m = mnem
+    if m in ('ljmp', 'lcall') and ',' not in ops:
+        o = fix_ops('x', ops)[2:].replace('dword ', '')
+        return '%s far %s' % (m[1:], o)
     if m in ('ljmp', 'lcall'):
         a, b = [x.strip() for x in ops.split(',')]
         return '%s far %s:%s' % (m[1:], a, b)

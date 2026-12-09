@@ -26,6 +26,10 @@ GOG release's `game.gog` is an ISO 9660
 image (MODE2/2352).
 
 State: PD.EXE and PD2.EXE rebuild byte for byte. Code is found by following
-control flow from the entry point and through jump tables; about 80 % of the
-code segment is reached so far. The rest is called through pointer tables
-and gets entry points in `hints/`.
+control flow from the entry point, through jump tables and from the entry
+points in `hints/` (`tools/gaps.py` lists what is not reached and suggests
+entries). All code of the code segment is reached; what is left there is
+data: strings, small tables and padding.
+
+Next: names, structures and the rules of the tables, written into the
+hints.
