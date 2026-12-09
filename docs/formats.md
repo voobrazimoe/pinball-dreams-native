@@ -76,12 +76,16 @@ the first list's length and the second list's length.
 
 `collision_lookup` at `0000:1B8F` takes the row in DX (below 200h) and x in
 CX. CH bit 0 selects the list and CL is the key. It searches the keys; on a
-match it returns the cell's value (bit 7 cleared) in AL and its second byte
-in DH, with carry set. Carry clear means no cell there.
+match it returns the cell kind (the value, bit 7 cleared) in AL and the
+surface angle (the second byte) in DH, with carry set. Carry clear means
+no cell there.
 
-The values are 03h-37h in every file. What the value and the second byte
-mean (surface angle, object number or flags) is not traced yet and is
-unconfirmed.
+The second byte is the direction of the surface at that cell, 100h per
+turn: `ball_bounce` turns the ball's speed by it with `sin_lookup` and
+`cos_lookup`. The value is the cell kind, six bits (03h-37h in every file);
+kinds whose low four bits are all set (0Fh, 1Fh, 2Fh, 3Fh) are special cells
+handled at `0000:1DB3`. What the other kinds change in a bounce is not
+traced yet.
 
 `TBLDETLO` is at `12A6:0960` and `TBLDETHI` at `12A6:47E0`. The far
 pointers at `DS:8222` and `DS:8226` point at them. The event codes FDh and
