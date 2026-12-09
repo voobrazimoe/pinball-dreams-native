@@ -18,6 +18,8 @@ reference the port is compared with, frame by frame.
   before and after every call of the routine NAME (gzip, 64 KB + 64 KB per
   record). The port's step tests start from a "before" record, run the same
   routine and compare with the "after" record.
+- `--itrace OUT` writes every instruction with its registers and flags
+  (see `docs/recomp.md`).
 - `--dump` writes the frame number and every `var` of the hints file as one
   JSON line per frame.
 
