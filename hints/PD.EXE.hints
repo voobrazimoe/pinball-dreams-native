@@ -87,3 +87,12 @@ var 96E3 file_write_size ; number of bytes save_file writes
 var 83A9 checksum_low ; low word of the environment checksum
 var 83AB checksum_high ; high word of the environment checksum
 var 8440 saved_checksum ; last environment checksum
+
+name 0000:2AC0 install_keyboard_handler ; saves the int 9 vector and points it at keyboard_interrupt_handler
+name 0000:2AE5 restore_keyboard_handler ; int 21h AH=25h: restores the saved int 9 vector
+name 0000:2AFB keyboard_interrupt_handler ; int 9 handler: reads port 60h, updates key_state and sends EOI
+name 0000:2B58 clear_keyboard_state ; zeroes the key state buffer
+name 0000:2B73 wait_for_key ; waits until a key changes the key state buffer
+var 82AA old_int9_offset ; saved int 9 handler offset
+var 82AC old_int9_segment ; saved int 9 handler segment
+var 96BC key_state ; key state bits updated by keyboard_interrupt_handler
