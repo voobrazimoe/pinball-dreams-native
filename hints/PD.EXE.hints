@@ -64,3 +64,6 @@ entry 0000:53BE
 entry 0000:5410
 entry 0000:54AD
 entry 0000:54EF
+name 0000:0000 start ; program entry: memory, video mode 13h, main loop
+name 0000:0089 main_loop ; calls the handler of the current game state
+var 8A8A game_state ; index into the state handler table at DS:8188

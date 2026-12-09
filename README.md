@@ -32,4 +32,6 @@ entries). All code of the code segment is reached; what is left there is
 data: strings, small tables and padding.
 
 Next: names, structures and the rules of the tables, written into the
-hints.
+hints (`name SEG:OFF label ; comment`, `var OFF name ; comment`; see the
+docstring of `tools/dis16.py`). The generated source uses them and still
+rebuilds byte for byte.
