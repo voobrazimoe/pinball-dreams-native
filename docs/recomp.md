@@ -26,6 +26,10 @@ JSON dump:
     build/pdrecomp -exe game/DREAMS1/PD.EXE -table 0 -frames 3000 \
         -keys 100:0x3b:1,102:0x3b:0 -dump build/go.jsonl
 
+`-shots 50,300` saves those frames as `build/shot_FRAME.png`, drawn from
+the emulated VGA (`internal/vga`: planes, latches, write modes, chain-4 and
+unchained addressing, CRTC start address, split screen, DAC).
+
 ## How the translation works
 
 - Every call target, every name in the hints file and every target of a

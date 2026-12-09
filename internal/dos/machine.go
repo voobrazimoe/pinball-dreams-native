@@ -16,6 +16,7 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"pinballdreams/internal/vga"
 	"pinballdreams/internal/x86"
 )
 
@@ -48,6 +49,7 @@ type Machine struct {
 	Root    string // folder above it (c:\deluxe\...)
 	DataSeg uint16
 	Frame   int
+	VGA     *vga.VGA
 
 	// OnFrame runs after every game frame; returning false stops Run.
 	OnFrame func(m *Machine) bool
@@ -56,7 +58,6 @@ type Machine struct {
 	files      map[uint16]*file
 	nextHandle uint16
 	allocNext  uint16
-	retrace    uint8
 	tickLoop   uint16
 }
 
@@ -98,9 +99,11 @@ func Load(exe string, prog Program, table int) (*Machine, error) {
 	dir := filepath.Dir(exe)
 	m := &Machine{C: c, Prog: prog, Dir: dir, Root: filepath.Dir(dir), entry: ip,
 		files: map[uint16]*file{}, nextHandle: 5, allocNext: end}
+	m.VGA = vga.New()
+	c.Video = m.VGA
 	c.Int = m.interrupt
 	c.In = m.in
-	c.Out = func(uint16, uint8) {}
+	c.Out = m.out
 	c.Hook = m.hook
 	m.tickLoop = prog.Names["wait_vsync"] + 0x13
 	prog.New(c)
@@ -168,11 +171,16 @@ func (m *Machine) SetKey(code uint8, down bool) {
 }
 
 func (m *Machine) in(port uint16) uint8 {
-	if port == 0x3DA {
-		m.retrace ^= 8
-		return m.retrace
+	if port >= 0x3C0 && port <= 0x3DF {
+		return m.VGA.In(port)
 	}
 	return 0
+}
+
+func (m *Machine) out(port uint16, v uint8) {
+	if port >= 0x3C0 && port <= 0x3DF {
+		m.VGA.Out(port, v)
+	}
 }
 
 func (m *Machine) interrupt(n byte) {
@@ -181,6 +189,9 @@ func (m *Machine) interrupt(n byte) {
 	case 0x21:
 		m.int21()
 	case 0x10:
+		if c.AX == 0x13 {
+			m.VGA.Mode13()
+		}
 	case 0x66:
 		c.AX = 0
 	case 0x20:

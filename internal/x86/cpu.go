@@ -27,6 +27,7 @@ type CPU struct {
 	Out   func(port uint16, v uint8)
 	Hook  func(addr uint16) // called at addresses the generator was asked to mark
 	Trace func(addr uint16) // called before every instruction in a --trace build
+	Video Video
 }
 
 func New() *CPU { return &CPU{Mem: make([]byte, MemSize)} }
@@ -51,14 +52,35 @@ func (c *CPU) SetDH(v uint8)  { c.DX = c.DX&0x00FF | uint16(v)<<8 }
 func lin(seg, off uint16) int { return int(seg)<<4 + int(off) }
 
 // memory
-func (c *CPU) RB(seg, off uint16) uint8 { return c.Mem[lin(seg, off)] }
-func (c *CPU) RW(seg, off uint16) uint16 {
-	return uint16(c.Mem[lin(seg, off)]) | uint16(c.Mem[lin(seg, off+1)])<<8
+// Video is the card behind A000:0000-FFFF.
+type Video interface {
+	Read(off uint16) uint8
+	Write(off uint16, v uint8)
 }
-func (c *CPU) WB(seg, off uint16, v uint8) { c.Mem[lin(seg, off)] = v }
+
+func isVideo(a int) bool { return a >= 0xA0000 && a < 0xB0000 }
+
+func (c *CPU) RB(seg, off uint16) uint8 {
+	a := lin(seg, off)
+	if isVideo(a) && c.Video != nil {
+		return c.Video.Read(uint16(a))
+	}
+	return c.Mem[a]
+}
+func (c *CPU) RW(seg, off uint16) uint16 {
+	return uint16(c.RB(seg, off)) | uint16(c.RB(seg, off+1))<<8
+}
+func (c *CPU) WB(seg, off uint16, v uint8) {
+	a := lin(seg, off)
+	if isVideo(a) && c.Video != nil {
+		c.Video.Write(uint16(a), v)
+		return
+	}
+	c.Mem[a] = v
+}
 func (c *CPU) WW(seg, off uint16, v uint16) {
-	c.Mem[lin(seg, off)] = uint8(v)
-	c.Mem[lin(seg, off+1)] = uint8(v >> 8)
+	c.WB(seg, off, uint8(v))
+	c.WB(seg, off+1, uint8(v>>8))
 }
 
 // stack

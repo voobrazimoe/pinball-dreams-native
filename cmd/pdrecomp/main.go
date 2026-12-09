@@ -10,6 +10,8 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"image"
+	"image/png"
 	"os"
 	"sort"
 	"strconv"
@@ -33,6 +35,7 @@ func main() {
 	frames := flag.Int("frames", 300, "frames to run")
 	keys := flag.String("keys", "", "FRAME:SCANCODE:1|0,...")
 	dump := flag.String("dump", "", "JSON lines output")
+	shots := flag.String("shots", "", "frames to save as build/shot_FRAME.png")
 	flag.Parse()
 	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars}
 	if strings.HasSuffix(strings.ToUpper(*exe), "PD2.EXE") {
@@ -90,7 +93,22 @@ func main() {
 		}
 	}
 	sort.Strings(names)
+	want := map[int]bool{}
+	for _, f := range strings.Split(*shots, ",") {
+		if n, err := strconv.Atoi(f); err == nil {
+			want[n] = true
+		}
+	}
 	m.OnFrame = func(m *dos.Machine) bool {
+		if want[m.Frame] {
+			img := image.NewRGBA(image.Rect(0, 0, 320, m.VGA.Scanlines()))
+			m.VGA.Render(img)
+			f, err := os.Create(fmt.Sprintf("build/shot_%d.png", m.Frame))
+			if err == nil {
+				png.Encode(f, img)
+				f.Close()
+			}
+		}
 		for len(ks) > 0 && ks[0].frame <= m.Frame {
 			m.SetKey(ks[0].code, ks[0].down)
 			ks = ks[1:]
