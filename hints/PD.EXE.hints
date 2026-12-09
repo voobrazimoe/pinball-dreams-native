@@ -149,7 +149,7 @@ name 0000:108F init_playfield ; sets the video mode, copies TABLE2M to VGA memor
 name 0000:159E split_table2m_planes ; copies the 320x512 TABLE2M picture to unchained VGA memory at A000:0780 (byte i to plane i mod 4)
 name 0000:1A68 build_collision_index ; builds the 12A6:0 row index of the current collision layer (TBLDETLO or TBLDETHI)
 name 0000:1A8D scan_collision_run ; counts the cells of one collision list (last value byte has bit 7 set, 0FFh = empty)
-name 0000:1B8F collision_lookup ; finds the cell at row DX, x CX; carry set, AL = value, DH = second byte
+name 0000:1B8F collision_lookup ; finds the cell at row DX, x CX; carry set, AL = cell kind, DH = surface angle
 name 0000:275E save_hiscores ; copies the hiscore table and calls save_file
 name 0000:277E load_hiscores ; loads HISCORES.PD1 into the hiscore table, defaults on error
 name 0000:4816 build_flipper_sprites ; reads the FLIPPERS.SPR headers and blits the ten flippers
@@ -207,9 +207,22 @@ var 9771 nudge_phase ; table shake: 0 none, 1 down, 2 back
 var 8D62 plunger_sprite ; the plunger's sprite record
 name 0000:2471 flippers_and_gravity ; moves both flippers with their keys (not while flippers_off is set) and adds the gravity vector to the ball speed
 name 0000:24CE flipper_update ; moves one flipper (its record at BX) up or down
-name 0000:20C9 ball_bounce ; turns the ball speed off the surface the collision test found (the rotation through 9728h-972Ch is not traced in detail)
+name 0000:20C9 ball_bounce ; puts the ball back on the pixel edge of the axis that hit, turns its speed by surface_angle (sin_lookup, cos_lookup), adds the 24-bit values at 9728h-972Ch (not traced) and limits it with clamp_speed
 var 973A left_flipper ; left flipper record (key at 9A9Ah)
 var 9742 right_flipper ; right flipper record (key at 9A9Ch)
 var 974A gravity_x ; added to ball_dx every substep
 var 974C gravity_y ; added to ball_dy every substep; table events set it to 10h or 9
 var 8AC0 flippers_off ; 0FFh while the flippers do not answer the keys (tilt, lost ball)
+name 0000:1E74 sin_lookup ; BX = sine of the angle in AL (100h per turn) from the quarter-wave table ES:DX; CH keeps the angle
+name 0000:1E72 cos_lookup ; sin_lookup of AL + 40h
+var 822A sine_table_ptr ; far pointer to the quarter-wave sine table (0570:3450, 41h words)
+name 0000:22A6 mul_by_fixed24 ; multiplies DX by the signed 24-bit value at BX
+name 0000:22E3 umul16 ; unsigned shift-and-add multiply of CX by DX, high word in BX
+name 0000:22F4 smul16 ; umul16 with signs
+name 0000:2314 add24 ; CL:DX += the 24-bit value at BX-1
+name 0000:2335 sub24 ; CL:DX -= the 24-bit value at BX-1
+name 0000:2341 clamp_speed ; limits a positive speed in DX to 0C80h
+name 0000:2364 udiv16 ; unsigned shift-and-subtract division
+name 0000:239F sdiv16 ; udiv16 with signs
+var 9776 cell_kind ; kind of the cell the ball hit (6 bits); kinds with low nibble 0Fh go to the special cell handler at 0000:1DB3
+var 9777 surface_angle ; direction of the surface the ball hit, 100h per turn, from the cell's second byte
