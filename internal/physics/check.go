@@ -2,6 +2,7 @@ package physics
 
 import (
 	"fmt"
+	"strings"
 
 	"pinballdreams/internal/x86"
 )
@@ -14,6 +15,14 @@ var flagsOut = map[string]string{
 	"flipper_update":       "",
 	"udiv16":               "",
 	"sdiv16":               "",
+	"ball_bounce":          "",
+}
+
+// regsDead are registers a routine leaves behind that no caller reads.
+var regsDead = map[string]string{
+	// bounce_and_restep calls ball_step_deltas next (AX) and the walk
+	// in ball_substep restores BX and DX from its stack
+	"ball_bounce": "AX BX DX",
 }
 
 // Check runs every port and its translated twin side by side: each call
@@ -40,7 +49,7 @@ func (b *Ball) Check(names map[string]uint16, report func(routine, what string))
 			restore(c, b.ds, ds)
 			restore(c, c.SS, ss)
 			orig()
-			for _, d := range diffCPU(&got, c, live) {
+			for _, d := range diffCPU(&got, c, live, regsDead[name]) {
 				report(name, d)
 			}
 			// the stack below SP is free memory: what calls left there is
@@ -75,7 +84,7 @@ func diffMem(got, want []byte, seg string, at uint16, free func(uint16, int) boo
 	return ""
 }
 
-func diffCPU(got, want *x86.CPU, flags string) []string {
+func diffCPU(got, want *x86.CPU, flags, dead string) []string {
 	var out []string
 	regs := []struct {
 		n    string
@@ -87,7 +96,7 @@ func diffCPU(got, want *x86.CPU, flags string) []string {
 		{"ES", got.ES, want.ES}, {"Ret", got.Ret, want.Ret},
 	}
 	for _, r := range regs {
-		if r.g != r.w {
+		if r.g != r.w && !strings.Contains(dead, r.n) {
 			out = append(out, fmt.Sprintf("%s port %04X translation %04X", r.n, r.g, r.w))
 		}
 	}

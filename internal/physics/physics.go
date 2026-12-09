@@ -44,10 +44,19 @@ type vars struct {
 	gravityX, gravityY, spin                 uint16
 	effectRequest, flipperPressed            uint16
 	divCount                                 uint16
+
+	cellKind, surfaceAngle, lastHitKind uint16
+	surfaceParams, bounceParam          uint16
+	leftPivot, rightPivot               uint16 // x, y
+	kickerA, kickerB, tilted            uint16
+	kickerHit, hitRecord, hitAward      uint16
+	hitX, hitY                          uint16
+	pushX, pushY, biasY, kickBoost      uint16
+	rotCos, rotSin, along, sineTable    uint16
 }
 
 // Routines are the names of the routines this package replaces.
-var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16"}
+var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce"}
 
 // Install replaces the routines of the program bound to c. names and
 // vars are the program's tables from its hints file; ds is its data
@@ -66,6 +75,7 @@ func Install(c *x86.CPU, names, vars map[string]uint16, ds uint16) (*Ball, error
 		"flipper_update":       func() { b.flipperUpdate(c.BX, !c.ZF) },
 		"udiv16":               b.udiv16,
 		"sdiv16":               b.sdiv16,
+		"ball_bounce":          b.ballBounce,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -98,6 +108,15 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.gravityX, "gravity_x"}, {&v.gravityY, "gravity_y"}, {&v.spin, "ball_spin"},
 		{&v.effectRequest, "effect_request"}, {&v.flipperPressed, "flipper_pressed"},
 		{&v.divCount, "div_count"},
+		{&v.cellKind, "cell_kind"}, {&v.surfaceAngle, "surface_angle"}, {&v.lastHitKind, "last_hit_kind"},
+		{&v.surfaceParams, "surface_params"}, {&v.bounceParam, "bounce_param"},
+		{&v.leftPivot, "left_flipper_pivot"}, {&v.rightPivot, "right_flipper_pivot"},
+		{&v.kickerA, "kicker_a"}, {&v.kickerB, "kicker_b"}, {&v.tilted, "tilted"},
+		{&v.kickerHit, "kicker_hit"}, {&v.hitRecord, "hit_record"}, {&v.hitAward, "hit_award"},
+		{&v.hitX, "hit_x"}, {&v.hitY, "hit_y"},
+		{&v.pushX, "flipper_push_x"}, {&v.pushY, "flipper_push_y"}, {&v.biasY, "bounce_bias_y"},
+		{&v.kickBoost, "kick_boost"}, {&v.rotCos, "rot_cos"}, {&v.rotSin, "rot_sin"},
+		{&v.along, "bounce_along"}, {&v.sineTable, "sine_table_ptr"},
 	} {
 		a, ok := m[f.name]
 		if !ok {

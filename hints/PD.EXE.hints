@@ -425,3 +425,7 @@ var 9781 dir_y ; +1 or -1
 var 9782 steps_left ; pixel steps left in this substep
 var 9783 walk_balance ; Bresenham balance between the x and y steps
 var 9784 div_count ; loop counter of udiv16 (1 after every division)
+var 9772 rot_cos ; 24-bit cosine of the bounce frame: magnitude word, sign in the angle byte
+var 9778 rot_sin ; 24-bit sine of the bounce frame
+var 977C bounce_along ; speed along the surface during a bounce
+var 972B bounce_bias_y ; word added to the y speed before a bounce and taken off after it
