@@ -21,7 +21,7 @@ The main loaders and their buffers are:
 | Routine | Address | Buffer |
 | --- | --- | --- |
 | `load_table_files` | `0000:0691` | builds the file names and loads the three table files |
-| `init_playfield` | `0000:108F` | expands `TABLE2M` and loads `FLIPPERS.SPR` |
+| `init_playfield` | `0000:108F` | splits `TABLE2M` into planes and loads `FLIPPERS.SPR` |
 | `load_options` | `0000:4D9F` | `options`, 13 bytes at `DS:9A96` |
 | `load_hiscores` | `0000:277E` | `hiscore_table`, 144 bytes at `DS:83B0` |
 | `save_hiscores` | `0000:275E` | writes `hiscore_table` back to `HISCORES.PD1` |
@@ -92,30 +92,30 @@ byte are the collision/tile value; bit 7 also marks the end of a run.
 
 The collision renderer in `tools/pdfiles.py` places the recorded n-byte
 run at the left edge of a 320-pixel row and the m-byte run at the right
-edge, which reproduces the shape of the table walls. The exact split of a
-row between the two runs is handled by `collision_lookup`.
+edge, then doubles the width to the 640-pixel table picture. The overlay
+PNGs show the collision runs on top of the TABLE2M art; the left and right
+walls line up with the table outline.
 
 `TBLDETLO` is the layer used by the normal collision lookup. `TBLDETHI` is
-the high-detail layer and is reached through the far pointer at
-`DS:8226` (`12A6:47E0`).
+addressed through the far pointer at `DS:8226` (`12A6:47E0`); its use as a
+high-detail layer is inferred from that table and is marked unconfirmed.
 
-## TABLE2M: four-plane playfield sheet
+## TABLE2M: packed playfield picture
 
-Each `TABLE2M.<ext>` is exactly `28000h` bytes:
+Each `TABLE2M.<ext>` is exactly `28000h` bytes: 640x512 pixels, four bits
+per pixel, packed two pixels per byte. Each row is 320 bytes; the high
+nibble is the even pixel and the low nibble the odd pixel.
 
-    4 planes x 0A000h bytes
-
-The planes are interleaved in groups of four bytes. For an 8-pixel group
-`p`, the four bytes at `4*p + 0 .. 4*p + 3` are the bit planes 0 to 3.
-Within a plane byte, bit 7 is the leftmost pixel and bit 0 the rightmost.
-
-The data is a 320x128 pixel, 16-colour image. `expand_table2m` at
-`0000:159E` unpacks it to video memory at `A000:0780`:
-
-    for plane in 1, 2, 4, 8:
-        select that VGA write plane
-        copy every fourth byte, starting at plane-1, to one linear plane
-        at A000:0780
+`split_table2m_planes` at `0000:159E` reads every fourth byte and writes it to
+one of the four VGA planes at `A000:0780` (80 bytes per plane row, 512
+rows). This is a de-interleave for the drawing code, not a direct
+pixel-for-pixel display: the four plane bytes that belong to one 8-pixel
+group are stored at the same offset in the four planes. The drawing code
+operates on 80-byte rows: the row copy at `0000:4552` copies 80 bytes per
+row into `DS:BB10`. The exact nibble recombination inside those drawing
+routines is not fully traced and is marked unconfirmed here; the packed
+render in `tools/pdfiles.py` is confirmed against the table art and the
+collision overlay.
 
 The palette is selected per table by the setup routines. The source
 palette is at segment `0570`, offset `table_palette_offset`, with
@@ -196,6 +196,8 @@ back to the built-in table at `DS:82FD` when the file is missing.
 A key binding is a 16-bit value: the low byte is the index into the
 `key_state` byte array and the high byte is the bit mask tested there.
 The shipped file has bindings `2003h`, `2013h`, `0207h` and `011Ah`.
+The exact meanings of bytes 0, 2 and 3 are inferred from their uses and
+are marked unconfirmed.
 
 If the file is missing, `load_options` fills in defaults: bytes
 `01 01 02 01`, key words `0405h`, `4006h`, `0207h`, `011Ah`, and video
@@ -208,7 +210,7 @@ mode byte `01h`.
 
     python3 tools/pdfiles.py game/DREAMS1
 
-It writes one collision PNG per `TBLDETLO`/`TBLDETHI` file, one PNG per
-`TABLE2M` file, and a flipper sheet for `FLIPPERS.SPR`. PNG writing uses
-only the Python standard library; the TABLE2M palette is read from the
-player's own `PD.EXE` when it is present.
+It writes one collision PNG per `TBLDETLO`/`TBLDETHI` file, one 640x512
+PNG and one collision overlay per `TABLE2M` file, and a flipper sheet for
+`FLIPPERS.SPR`. PNG writing uses only the Python standard library; the
+TABLE2M palette is read from the player's own `PD.EXE` when it is present.

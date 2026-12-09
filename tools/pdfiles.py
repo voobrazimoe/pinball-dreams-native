@@ -18,9 +18,8 @@ TABLES = {'IGN': 0, 'STW': 1, 'BBX': 2, 'NTM': 3}
 PALETTE = {0: (0x1EA8, 0x3D), 1: (0x20D6, 0x2E),
            2: (0x22AA, 0x33), 3: (0x249C, 0x3E)}
 COLLISION_ROWS = 512
-COLLISION_WIDTH = 320
-PLAYFIELD_WIDTH = 320
-PLAYFIELD_HEIGHT = 128
+PLAYFIELD_WIDTH = 640
+PLAYFIELD_HEIGHT = 512
 
 
 def read_file(path):
@@ -116,42 +115,56 @@ def print_collision(path, data, rows, end):
         '%02X:%d' % (v, n) for v, n in sorted(values.items())[:12]))
 
 
-def render_collision(path, data, rows, outdir):
+def collision_pixels(data, rows, base=None):
     pixels = []
     for y in range(COLLISION_ROWS):
-        row = bytearray([0, 0, 0]) * COLLISION_WIDTH
+        row = bytearray(base[y]) if base else bytearray([0, 0, 0]) * 640
         ptr, left, right = rows[y]
         for i in range(left):
             value = data[ptr + i] & 0x7f
-            row[i * 3:i * 3 + 3] = bytes((min(255, 40 + value * 3),
-                                          min(255, 255 - value * 2),
-                                          min(255, 80 + value)))
+            if not value:
+                continue
+            row[2 * i * 3:2 * i * 3 + 6] = bytes((min(255, 40 + value * 3),
+                                                  min(255, 255 - value * 2),
+                                                  min(255, 80 + value))) * 2
         for i in range(right):
             value = data[ptr + left + i] & 0x7f
-            x = COLLISION_WIDTH - right + i
-            row[x * 3:x * 3 + 3] = bytes((min(255, 40 + value * 3),
+            if not value:
+                continue
+            x = 640 - 2 * right + 2 * i
+            row[x * 3:x * 3 + 6] = bytes((min(255, 40 + value * 3),
                                           min(255, 255 - value * 2),
-                                          min(255, 80 + value)))
+                                          min(255, 80 + value))) * 2
         pixels.append(row)
+    return pixels
+
+
+def render_collision(path, data, rows, outdir):
+    pixels = collision_pixels(data, rows)
     out = os.path.join(outdir, os.path.basename(path) + '.collision.png')
-    write_png(out, COLLISION_WIDTH * 2, COLLISION_ROWS * 2,
-              scale(pixels, 2))
+    write_png(out, 640, 512, pixels)
+    return out
+
+
+def render_overlay(path, data, rows, table_rows, outdir):
+    pixels = collision_pixels(data, rows, table_rows)
+    out = os.path.join(outdir, os.path.basename(path) + '.overlay.png')
+    write_png(out, 640, 512, [bytes(r) for r in pixels])
     return out
 
 
 def table2m_pixels(path):
     data = read_file(path)
-    if len(data) != 4 * 0xA000:
-        raise ValueError('expected 4 planes of 0A000h bytes')
+    if len(data) != PLAYFIELD_WIDTH * PLAYFIELD_HEIGHT // 2:
+        raise ValueError('expected 320 bytes per row and 512 rows')
     ext = os.path.basename(path).split('.')[-1].upper()
     palette = game_palette(os.path.dirname(path), ext)
     rows = []
     for y in range(PLAYFIELD_HEIGHT):
         row = bytearray()
         for x in range(PLAYFIELD_WIDTH):
-            p = y * 40 + x // 8
-            bit = 7 - (x & 7)
-            color = sum((((data[4 * p + k] >> bit) & 1) << k) for k in range(4))
+            byte = data[y * 320 + x // 2]
+            color = (byte >> 4) if x % 2 == 0 else (byte & 0x0f)
             row.extend(palette[color])
         rows.append(row)
     return data, rows
@@ -161,12 +174,11 @@ def print_table2m(path, data):
     counts = [0] * 16
     for y in range(PLAYFIELD_HEIGHT):
         for x in range(PLAYFIELD_WIDTH):
-            p = y * 40 + x // 8
-            bit = 7 - (x & 7)
-            counts[sum((((data[4 * p + k] >> bit) & 1) << k)
-                       for k in range(4))] += 1
-    print('  %d bytes = 4 planes x %04Xh, %dx%d pixels, 4 bitplanes' % (
-        len(data), 0xA000, PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT))
+            byte = data[y * 320 + x // 2]
+            color = (byte >> 4) if x % 2 == 0 else (byte & 0x0f)
+            counts[color] += 1
+    print('  %d bytes = %dx%d pixels, 4 bits per pixel, 320 bytes per row' % (
+        len(data), PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT))
     print('  first bytes: %s' % ' '.join('%02X' % b for b in data[:16]))
     print('  color use: %s' % ', '.join(
         '%X:%d' % (i, n) for i, n in enumerate(counts) if n))
@@ -282,9 +294,15 @@ def main():
         data, rows = table2m_pixels(path)
         print_table2m(path, data)
         out = os.path.join(outdir, os.path.basename(path) + '.png')
-        write_png(out, PLAYFIELD_WIDTH * 2, PLAYFIELD_HEIGHT * 2,
-                  scale(rows, 2))
+        write_png(out, PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT,
+                  [bytes(r) for r in rows])
         rendered.append(out)
+        ext = os.path.basename(path).split('.')[-1].upper()
+        low = os.path.join(game_dir, 'TBLDETLO.' + ext)
+        if os.path.exists(low):
+            low_data, low_rows, _ = read_collision(low)
+            rendered.append(render_overlay(
+                os.path.basename(path), low_data, low_rows, rows, outdir))
 
     path = os.path.join(game_dir, 'FLIPPERS.SPR')
     if os.path.exists(path):

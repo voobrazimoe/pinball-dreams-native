@@ -145,8 +145,8 @@ var 8455 music_track_request ; pending music track request (0FFh = none)
 
 ; ---- data files ----
 name 0000:0691 load_table_files ; builds the table file names and loads TBLDETLO, TBLDETHI and TABLE2M
-name 0000:108F init_playfield ; sets the video mode, unpacks TABLE2M and loads FLIPPERS.SPR
-name 0000:159E expand_table2m ; unpacks the interleaved TABLE2M planes to A000:0780
+name 0000:108F init_playfield ; sets the video mode, splits TABLE2M into planes and loads FLIPPERS.SPR
+name 0000:159E split_table2m_planes ; splits the packed TABLE2M bytes into four VGA planes at A000:0780
 name 0000:1A68 build_collision_index ; builds the 12A6:0 row index from TBLDETLO
 name 0000:1A8D scan_collision_run ; counts one collision run up to its high-bit terminator
 name 0000:1B8F collision_lookup ; walks the collision index for one cell
