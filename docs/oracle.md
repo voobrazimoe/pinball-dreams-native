@@ -14,6 +14,10 @@ reference the port is compared with, frame by frame.
 - `--keys` sets and clears bits of `key_state` at given frames. Defaults:
   F1-F4 start a game for 1-4 players, left and right shift are the
   flippers, cursor down (scancode D0h) pulls the plunger, space nudges.
+- `--trace NAME:OUT` writes the data segment and the collision segment
+  before and after every call of the routine NAME (gzip, 64 KB + 64 KB per
+  record). The port's step tests start from a "before" record, run the same
+  routine and compare with the "after" record.
 - `--dump` writes the frame number and every `var` of the hints file as one
   JSON line per frame.
 

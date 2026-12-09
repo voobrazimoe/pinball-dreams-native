@@ -13,10 +13,17 @@ calls it from that wait, one call per frame.
 --keys SPEC   comma list of FRAME:SCANCODE:1|0 (press or release)
 --dump OUT    after every frame append the frame number and the named
               variables of the hints file as one JSON line to OUT
+--trace NAME:OUT
+              on every call of the routine NAME write the data segment and
+              the collision segment before and after the call to OUT
+              (gzip; records: u32 frame, u8 0 before / 1 after, 64 KB data
+              segment, 64 KB collision segment); the port's step tests
+              replay these
 
 This is the reference the port is checked against. Its output holds the
 game's own state and stays in build/.
 """
+import gzip
 import io
 import json
 import os
@@ -43,7 +50,7 @@ class Stop(Exception):
 
 
 class Dos:
-    def __init__(self, exe, table, keys=(), dump=None):
+    def __init__(self, exe, table, keys=(), dump=None, trace=None):
         self.dir = os.path.dirname(os.path.abspath(exe))
         self.root = os.path.dirname(self.dir)
         self.uc = Uc(UC_ARCH_X86, UC_MODE_16)
@@ -57,6 +64,8 @@ class Dos:
         self.retrace = 0
         self.load(exe, table)
         self.load_hints(exe)
+        if trace:
+            self.trace_routine(*trace)
 
     # loading ---------------------------------------------------------
     def load(self, exe, table):
@@ -112,6 +121,36 @@ class Dos:
         self.tick_loop = self.names['wait_vsync'] + 0x13
         a = self.cs * 16 + self.tick_loop
         self.uc.hook_add(UC_HOOK_CODE, self.on_tick_wait, None, a, a)
+
+    def trace_routine(self, name, out):
+        self.trace_out = gzip.open(out, 'wb', compresslevel=3)
+        self.trace_returns = set()
+        a = self.cs * 16 + self.names[name]
+        self.uc.hook_add(UC_HOOK_CODE, self.on_trace_entry, None, a, a)
+
+    def trace_record(self, phase):
+        u = self.uc
+        self.trace_out.write(struct.pack('<IB', self.frame, phase))
+        self.trace_out.write(bytes(u.mem_read(self.data_seg * 16, 0x10000)))
+        self.trace_out.write(bytes(u.mem_read((self.cs + 0x12A6) * 16,
+                                              0x10000)))
+
+    def on_trace_entry(self, uc, addr, size, _):
+        self.trace_record(0)
+        ss, sp = self.r(UC_X86_REG_SS), self.r(UC_X86_REG_SP)
+        self.trace_sp = sp + 2
+        ret = struct.unpack('<H', uc.mem_read(ss * 16 + sp, 2))[0]
+        if ret not in self.trace_returns:
+            self.trace_returns.add(ret)
+            a = self.cs * 16 + ret
+            uc.hook_add(UC_HOOK_CODE, self.on_trace_exit, None, a, a)
+
+    def on_trace_exit(self, uc, addr, size, _):
+        # a return site can also be reached without the call: record only
+        # the return of the traced call, found by its stack pointer
+        if getattr(self, 'trace_sp', None) == self.r(UC_X86_REG_SP):
+            self.trace_sp = None
+            self.trace_record(1)
 
     # helpers ---------------------------------------------------------
     def r(self, reg):
@@ -327,9 +366,16 @@ def main():
         i = args.index('--dump')
         dump = open(args[i + 1], 'w')
         del args[i:i + 2]
+    trace = None
+    if '--trace' in args:
+        i = args.index('--trace')
+        trace = args[i + 1].split(':', 1)
+        del args[i:i + 2]
     exe, table, frames = args[0], int(args[1]), int(args[2])
-    dos = Dos(exe, table, keys, dump)
+    dos = Dos(exe, table, keys, dump, trace)
     why = dos.run(frames)
+    if trace:
+        dos.trace_out.close()
     print('stopped after %d frames: %s' % (dos.frame, why))
 
 
