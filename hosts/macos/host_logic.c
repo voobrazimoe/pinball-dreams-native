@@ -105,8 +105,9 @@ bool pf_frame_valid(int32_t w, int32_t h, int32_t stride) {
     return w>0 && h>0 && w<=4096 && h<=4096 && stride>=w*4 && stride<=4096*4;
 }
 void pf_logical_size(int32_t w,int32_t h,double *lw,double *lh) {
-    /* 320x400 (the table) and 320x200 (mode 13h) fill a 4:3 screen. */
-    *lw=w; *lh=(w==320 && (h==400 || h==200))?240:h;
+    /* Every 320-wide mode the game sets fills a 4:3 screen: 200 lines
+       doubled to 400 (low resolution) or 350 lines (high resolution). */
+    *lw=w; *lh=w==320?240:h;
 }
 void pf_ring_init(PFRing *r) {
     atomic_init(&r->read,0); atomic_init(&r->write,0);
