@@ -145,11 +145,11 @@ var 8455 music_track_request ; pending music track request (0FFh = none)
 
 ; ---- data files ----
 name 0000:0691 load_table_files ; builds the table file names and loads TBLDETLO, TBLDETHI and TABLE2M
-name 0000:108F init_playfield ; sets the video mode, splits TABLE2M into planes and loads FLIPPERS.SPR
-name 0000:159E split_table2m_planes ; splits the packed TABLE2M bytes into four VGA planes at A000:0780
-name 0000:1A68 build_collision_index ; builds the 12A6:0 row index from TBLDETLO
-name 0000:1A8D scan_collision_run ; counts one collision run up to its high-bit terminator
-name 0000:1B8F collision_lookup ; walks the collision index for one cell
+name 0000:108F init_playfield ; sets the video mode, copies TABLE2M to VGA memory and loads FLIPPERS.SPR
+name 0000:159E split_table2m_planes ; copies the 320x512 TABLE2M picture to unchained VGA memory at A000:0780 (byte i to plane i mod 4)
+name 0000:1A68 build_collision_index ; builds the 12A6:0 row index of the current collision layer (TBLDETLO or TBLDETHI)
+name 0000:1A8D scan_collision_run ; counts the cells of one collision list (last value byte has bit 7 set, 0FFh = empty)
+name 0000:1B8F collision_lookup ; finds the cell at row DX, x CX; carry set, AL = value, DH = second byte
 name 0000:275E save_hiscores ; copies the hiscore table and calls save_file
 name 0000:277E load_hiscores ; loads HISCORES.PD1 into the hiscore table, defaults on error
 name 0000:4816 build_flipper_sprites ; reads the FLIPPERS.SPR headers and blits the ten flippers

@@ -21,7 +21,7 @@ The main loaders and their buffers are:
 | Routine | Address | Buffer |
 | --- | --- | --- |
 | `load_table_files` | `0000:0691` | builds the file names and loads the three table files |
-| `init_playfield` | `0000:108F` | splits `TABLE2M` into planes and loads `FLIPPERS.SPR` |
+| `init_playfield` | `0000:108F` | copies `TABLE2M` to VGA memory and loads `FLIPPERS.SPR` |
 | `load_options` | `0000:4D9F` | `options`, 13 bytes at `DS:9A96` |
 | `load_hiscores` | `0000:277E` | `hiscore_table`, 144 bytes at `DS:83B0` |
 | `save_hiscores` | `0000:275E` | writes `hiscore_table` back to `HISCORES.PD1` |
@@ -45,7 +45,7 @@ The resulting destinations are:
 | `DDPCOPTN.BIN` | `DS:9A96` | 13 bytes |
 
 `TBLDETHI.IGN` does not exist and is not loaded for table 0. The other
-table extensions have both a low and a high detail file.
+tables have both collision layers.
 
 The score and option files are read from `C:\DELUXE`: the GOG installer
 creates them there, while the ISO image only contains the table, sprite
@@ -55,76 +55,59 @@ and music files under `DREAMS1`.
 segment is saved in `table2m_segment`. `FLIPPERS.SPR` is loaded into a
 separate 36Ch-paragraph allocation saved in `flippers_segment`.
 
-## TBLDETLO and TBLDETHI: packed collision rows
+## TBLDETLO and TBLDETHI: collision cells
 
-`TBLDETLO` and `TBLDETHI` use the same format. They hold collision strips
-for a 320-column by 512-row playfield: 512 row records, packed one after
-another.
+`TBLDETLO` and `TBLDETHI` have the same format: collision cells of a
+320x512 playfield, 512 row records one after another, with nothing before
+or after them (`tools/pdfiles.py` parses every file to its last byte).
 
-A row record is made of two runs. A run is a byte string whose last byte
-has bit 7 set. A leading `FFh` is an empty run and consumes one byte. The
-game's reader is `scan_collision_run` at `0000:1A8D`.
+A row record has two lists: cells with x 0-255, then cells with x 256 and
+up. A list of n cells is three arrays of n bytes:
 
-`build_collision_index` at `0000:1A68` reproduces the game's own index
-calculation:
+1. values: the last byte has bit 7 set; a single `FFh` is an empty list
+   (n = 0) and takes one byte. `scan_collision_run` at `0000:1A8D` counts
+   it.
+2. second bytes, one per cell.
+3. x keys: x & `FFh` of each cell, in no particular order.
 
-    n, pos = scan_run(data, pos)   ; run A
-    pos   += n                     ; skip one n-byte block
-    ptr    = pos                   ; recorded row data
-    pos   += n                     ; skip another n-byte block
-    m, pos = scan_run(data, pos)   ; run B
-    pos   += 2 * m
+`build_collision_index` at `0000:1A68` walks the file once and writes, for
+every row, four bytes at `12A6:0000`: the offset of the first list's keys,
+the first list's length and the second list's length.
 
-The recorded row data at `ptr` is n bytes long. The n-byte blocks around it
-and the 2*m bytes after run B are skipped; the collision lookup does not
-read them directly.
+`collision_lookup` at `0000:1B8F` takes the row in DX (below 200h) and x in
+CX. CH bit 0 selects the list and CL is the key. It searches the keys; on a
+match it returns the cell's value (bit 7 cleared) in AL and its second byte
+in DH, with carry set. Carry clear means no cell there.
 
-It fills 512 entries at `12A6:0000`; each entry is four bytes:
+The values are 03h-37h in every file. What the value and the second byte
+mean (surface angle, object number or flags) is not traced yet and is
+unconfirmed.
 
-    00h  word  pointer to the row data in the file (the second part)
-    02h  byte  n, the number of bytes in the first run
-    03h  byte  m, the number of bytes in the second run
+`TBLDETLO` is at `12A6:0960` and `TBLDETHI` at `12A6:47E0`. The far
+pointers at `DS:8222` and `DS:8226` point at them. The event codes FDh and
+FEh (around `0000:1E0F`) rebuild the index from one or the other during
+play, so the two files are two collision layers switched by the game (most
+likely the table floor and the raised ramp level), not low and high
+detail. Ignition has no `TBLDETHI` file. The meaning of the switch is
+inferred from the code and is unconfirmed until it is seen in a run.
 
-`collision_lookup` at `0000:1B8F` walks this index for a cell: it loads the
-entry for the row, compares the requested coordinate with the run lengths,
-and returns the byte at the matching position. The low seven bits of each
-byte are the collision/tile value; bit 7 also marks the end of a run.
+## TABLE2M: the playfield picture
 
-The collision renderer in `tools/pdfiles.py` places the recorded n-byte
-run at the left edge of a 320-pixel row and the m-byte run at the right
-edge, then doubles the width to the 640-pixel table picture. The overlay
-PNGs show the collision runs on top of the TABLE2M art; the left and right
-walls line up with the table outline.
+Each `TABLE2M.<ext>` is exactly `28000h` bytes: the 320x512 playfield, one
+palette index per pixel, row after row from the top.
 
-`TBLDETLO` is the layer used by the normal collision lookup. `TBLDETHI` is
-addressed through the far pointer at `DS:8226` (`12A6:47E0`); its use as a
-high-detail layer is inferred from that table and is marked unconfirmed.
+`split_table2m_planes` at `0000:159E` copies it to the unchained VGA
+memory at `A000:0780`: byte i goes to plane i mod 4 at offset i / 4, which
+is the plain mode-X layout of the same picture (80 bytes per plane row).
 
-## TABLE2M: packed playfield picture
+The palette is chosen per table by the table setup routines:
+`table_palette_offset` in segment `0570` and `palette_color_count`.
+`set_palette` at `0000:4B39` writes `40h + palette_color_count` colours from
+there to indices 0 and up (three 6-bit components each), black up to 7Fh,
+then the first 40h colours again at 80h-BFh and at C0h-FFh, and finally
+colour FEh by an option. The picture uses indices up to BFh.
 
-Each `TABLE2M.<ext>` is exactly `28000h` bytes: 640x512 pixels, four bits
-per pixel, packed two pixels per byte. Each row is 320 bytes; the high
-nibble is the even pixel and the low nibble the odd pixel.
-
-`split_table2m_planes` at `0000:159E` reads every fourth byte and writes it to
-one of the four VGA planes at `A000:0780` (80 bytes per plane row, 512
-rows). This is a de-interleave for the drawing code, not a direct
-pixel-for-pixel display: the four plane bytes that belong to one 8-pixel
-group are stored at the same offset in the four planes. The drawing code
-operates on 80-byte rows: the row copy at `0000:4552` copies 80 bytes per
-row into `DS:BB10`. The exact nibble recombination inside those drawing
-routines is not fully traced and is marked unconfirmed here; the packed
-render in `tools/pdfiles.py` is confirmed against the table art and the
-collision overlay. The regular vertical striping in the PNGs is the art's
-16-colour dither, not an interleave artifact: text and table features are
-readable in the packed render.
-
-The palette is selected per table by the setup routines. The source
-palette is at segment `0570`, offset `table_palette_offset`, with
-`palette_color_count` colours of three 6-bit VGA components. The offsets
-are:
-
-| Table | Palette offset | Colours |
+| Table | Palette offset | `palette_color_count` |
 | --- | --- | --- |
 | Ignition | `1EA8h` | `3Dh` |
 | Steel Wheel | `20D6h` | `2Eh` |
@@ -212,7 +195,8 @@ mode byte `01h`.
 
     python3 tools/pdfiles.py game/DREAMS1
 
-It writes one collision PNG per `TBLDETLO`/`TBLDETHI` file, one 640x512
-PNG and one collision overlay per `TABLE2M` file, and a flipper sheet for
+It writes one collision PNG per `TBLDETLO`/`TBLDETHI` file (cells as
+points), one 320x512 PNG per `TABLE2M` file with an overlay of its
+`TBLDETLO` cells, and a flipper sheet for
 `FLIPPERS.SPR`. PNG writing uses only the Python standard library; the
 TABLE2M palette is read from the player's own `PD.EXE` when it is present.
