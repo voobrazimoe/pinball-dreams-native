@@ -204,9 +204,17 @@ class Walker:
         return ['style %d' % d.by(a + 3), 'speed %d' % d.by(a + 2),
                 'text "%s"' % self.text(d.w(a + 4))]
 
+    LIGHT_FLAGS = [(2, 'forced'), (4, 'always blink state'), (8, 'not counted'),
+                   (0x10, 'blinks when lit'), (0x20, 'chase'), (0x40, 'blink')]
+
     def light(self, a):
         d = self.d
-        out = ['flags %02X' % d.by(a)]
+        f = d.by(a)
+        lamp = d.w(a + 4)
+        out = ['flags %02X%s, lamp %s' % (
+            f, ''.join(' ' + n for b, n in self.LIGHT_FLAGS if f & b) and
+            ' (' + ', '.join(n for b, n in self.LIGHT_FLAGS if f & b) + ')',
+            '%04X' % lamp if lamp else '-')]
         if d.w(a + 6) and d.w(a + 6) < 0x8000:
             out.append('next %s' % self.ref('L', d.w(a + 6)))
         return out
@@ -222,6 +230,17 @@ class Walker:
             for line in lines[1:]:
                 print('    ' + line)
 
+
+LISTS = [
+    ('light_groups', 'light groups (all lit: award)'),
+    ('lane_groups', 'lane groups (flippers rotate them)'),
+    ('ladder_groups', 'ladders (next light blinks)'),
+    ('drain_chains', 'draining chains'),
+    ('random_lights', 'random lights'),
+    ('lock_holes', 'lock holes'),
+    ('modes_per_ball', 'modes reset every ball'),
+    ('triggers_per_ball', 'triggers reset every ball'),
+]
 
 ROOTS = [
     ('event_list', 'events (cell event N is entry N)'),
@@ -257,6 +276,32 @@ def show_table(d, ptrs, vars_, names):
             else:
                 print('  rect %d,%d-%d,%d: %s' % (r + (w.ref('Z', rec),)))
             p += 10
+    for name, title in LISTS:
+        p = by_name.get(name)
+        if not p:
+            continue
+        print('-- ' + title)
+        for _ in range(64):
+            v = d.w(p)
+            if v >= 0x8000 or (v == 0 and name != 'lock_holes'):
+                break
+            if name == 'lock_holes':
+                print('  event %s, light %s' % (w.ref('E', v), w.ref('L', d.w(p + 2))))
+                p += 6
+                continue
+            if name == 'drain_chains':
+                print('  every %d frames: group %s, trigger %s, sound %s' % (
+                    d.w(v + 2), w.ref('A', d.w(v + 4)), w.ref('T', d.w(v + 6)),
+                    sound(d.w(v + 8))))
+            elif name in ('modes_per_ball',):
+                print('  ' + w.ref('M', v))
+            elif name in ('triggers_per_ball',):
+                print('  ' + w.ref('T', v))
+            elif name == 'random_lights':
+                print('  ' + w.ref('L', d.w(v + 2)))
+            else:
+                print('  group %s, first light %s' % (w.ref('A', v), w.ref('L', d.w(v))))
+            p += 2
     p = by_name.get('attract_messages')
     print('-- attract messages')
     while p and d.w(p) < 0x8000:
@@ -265,7 +310,7 @@ def show_table(d, ptrs, vars_, names):
     print('-- other pointers')
     for o, v in ptrs:
         nm = vars_.get(o, '')
-        if nm and nm not in [r[0] for r in ROOTS] + ['attract_messages']:
+        if nm and nm not in [r[0] for r in ROOTS + LISTS] + ['attract_messages']:
             print('  %04X %-22s = %04X' % (o, nm, v))
         elif not nm:
             print('  %04X %-22s = %04X' % (o, '?', v))

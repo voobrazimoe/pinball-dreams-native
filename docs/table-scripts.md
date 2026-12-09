@@ -75,7 +75,51 @@ Message (8 bytes): +2 speed, +3 style, +4 text, 20 characters per page with
 FFh between pages. The highest priority message wins the panel
 (`current_message`); with none, `attract_messages` cycle.
 
-Light: +0 flags, +1 lit bits per player, +2 state, +6 next light in a chain.
+Light
+- +0 flags: 2 forced (shows +3, used for flashing), 4 always shows the blink
+  state, 8 not counted for group completion, 10h blinks instead of
+  staying lit, 20h chase, 40h blink
+- +1 lit bits per player, +2 blink state, +3 forced state
+- +4 lamp record: a lamp is a palette color (its +22h is the color index,
+  set at run time); `lamp_on_color` and `copy_palette_entry` load it from the
+  lit (`lamp_on_palette`) or unlit (`lamp_off_palette`) colors of the table
+- +6 next light of the chain
+
+## Light lists
+
+- `light_groups`: award records whose +0 is the first light of a chain, with
+  the blink rate at +16h/+17h and the chase state at +18h. `light_animate`
+  runs blink and chase, `light_refresh` shows them for the current player.
+  When every counted light is lit, `check_light_groups` switches them off,
+  fires the group award and `light_group_flash` flashes the group.
+- `lane_groups`: `rotate_lane_lights` moves the lit lights one place along the
+  chain on every flipper press (`flipper_pressed`).
+- `ladder_groups`: `blink_next_light` makes the first unlit light blink.
+- `drain_chains` (table 0 of PD.EXE only): every period `light_drain`
+  switches the last lit light off and steps the chain's trigger back.
+- `random_lights` and `random_light_award`: `light_random` lights one at
+  random, `random_light_flash` flashes them and awards the lit one.
+- Target groups: when every target of a group is lit, `check_target_banks`
+  fires the group award and `target_bank_reset` switches the targets off one
+  by one.
+
+## Other setup lists
+
+- `lock_holes`: 6-byte entries (event, light, state: 0 empty, FFFFh
+  locked). `reset_locks` empties them; `collect_lock_jackpot` pays per
+  locked ball.
+- `modes_per_ball`, `triggers_per_ball`: started bits and step counters put
+  back at every new ball (`reset_modes_for_ball`, `reset_triggers_for_ball`)
+  and at a new game.
+- `attract_lights_a/b`: light patterns of the attract show.
+- `loop_mode`, `loop_award_mode`, `count_mode_b`: modes whose finishes are
+  counted in the player record (`count_mode_progress`); `progress_messages`
+  are shown for each count.
+- `hold_mode`: the mode whose pool grows while the ball is held.
+- `roulette_list`, `roulette_random`: entries for `spin_roulette` and the
+  random table it starts from.
+- `msg_player_up`, `msg_tilt`, `msg_game_over`, `msg_bonus`, `msg_count`:
+  fixed panel messages; 84CC-84D2 are panel text lines.
 
 ## Mode routines
 
@@ -88,6 +132,6 @@ PD2.EXE share the routine set; each table picks the routines it uses.
 
 ## Not yet known
 
-- the light flags in detail and what `set_flag_8A9A` enables;
-- the remaining setup words (sprite and panel values, the lists at 849C,
-  849E, 84AC-84BC, 84C0-84CC, 84D2-84DC).
+- what `set_flag_8A9A` enables, and the difference of event types 14h/15h;
+- the attract light pattern format and the sprite and panel values of the
+  setup.
