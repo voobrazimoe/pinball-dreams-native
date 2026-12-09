@@ -413,3 +413,7 @@ var 89BF plunger_exit_x ; the ball is in play once its screen x is left of this
 var 844C loops_for_award ; loop count that fires the loop award mode
 var 89B5 msg_count_width
 var 7D80 sprite_frames
+var 9A9A key_left_flipper ; key_state byte index (low) and bit mask (high); default left shift
+var 9A9C key_right_flipper ; default right shift
+var 9A9E key_nudge ; default space
+var 9AA0 key_plunger ; default cursor down (extended scancodes have bit 7 set)
