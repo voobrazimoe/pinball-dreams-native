@@ -159,3 +159,26 @@ var 9A94 table2m_segment ; segment of the allocated TABLE2M buffer
 var 83B0 hiscore_table ; 4 tables x 4 records x 9 bytes
 var 9A96 options ; 13-byte DDPCOPTN.BIN options block
 var 8CEA table_palette_offset ; offset of the table palette in segment 0570
+; game states: main_loop calls state_table[game_state & 0Fh]
+var 8188 state_table ; 16 near pointers, one handler per game state
+name 0000:4F39 state_quit ; state 0: saves the high scores and goes to state 0Ah (exit_program)
+name 0000:009F state_load_table ; state 1: loads the table files, sets up the playfield, starts the sound driver and the palette, then state 2
+name 0000:00EB state_attract ; state 2: resets the table and runs the attract mode; goes to state 3 when a game starts (0000:0215)
+name 0000:04E6 state_serve_ball ; state 3: the jingles and the ball put in the plunger lane, then state 5
+name 0000:041F state_ball_held ; state 4: entered from check_hole_capture when a hole or lock takes the ball (not traced further)
+name 0000:0653 state_play ; state 5: one frame of play; state 6 when the ball is lost, Esc back to state 2
+name 0000:15F4 state_ball_lost ; state 6: the bonus count after a lost ball, then the next ball or player (state 3) or game over (state 7)
+name 0000:1883 state_game_over ; state 7: game over and the high score entry, then state 2
+name 0000:1338 state_pause ; state 8: pause; sets the music volume through int 66h and waits for keys; one key path unloads the sound driver and goes to state 0
+name 0000:12CD state_tilt ; state 9: tilt, entered from check_tilt (what it disables is not traced yet)
+name 0000:4C91 state_unused_0C ; state 0Ch: not set by any instruction found; shows a message, unloads the sound driver and goes to state 0Bh
+name 0000:1A2D state_reload ; states 0Bh, 0Dh-0Fh: back to state 1, the table is loaded again
+name 0000:1164 check_pause_key ; state 8 when the pause key is down
+name 0000:1233 check_tilt ; state 9 after more than three nudges inside the tilt window
+name 0000:413F check_hole_capture ; state 4 when the ball is caught by a hole or lock
+name 0000:17C0 serve_next_ball ; prepares the next ball and goes to state 3
+name 0000:17CA next_player_or_game_over ; advances to the next player; state 7 after the last ball of the last player
+var 8ABF ball_lost ; set when the ball leaves the table; state_play then goes to state 6
+var 9737 tilt_window ; frames left in the current nudge counting window (46h each)
+var 9738 nudge_count ; nudges counted in the current window
+var 971C balls_played ; balls played so far in this game
