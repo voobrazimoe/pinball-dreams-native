@@ -96,3 +96,25 @@ name 0000:2B73 wait_for_key ; waits until a key changes the key state buffer
 var 82AA old_int9_offset ; saved int 9 handler offset
 var 82AC old_int9_segment ; saved int 9 handler segment
 var 96BC key_state ; key state bits updated by keyboard_interrupt_handler
+
+name 0000:41E9 copy_palette_entry ; copies one 3-byte color from graphics data into palette_buffer
+name 0000:421A flush_palette ; writes palette_buffer to the VGA palette at index 40h
+name 0000:4968 set_video_mode_13h ; int 10h mode 13h, planar setup, clears video memory
+name 0000:49B1 fill_palette ; writes one color value to CX palette bytes through 3C8/3C9
+name 0000:49C7 set_crtc_line_compare ; sets the CRTC line-compare split from the video mode
+name 0000:4A10 clear_video_memory ; clears all four VGA planes at A000:0
+name 0000:4A30 set_vga_plane ; selects the VGA write mask and read plane (3C4/3CE)
+name 0000:4A47 wait_frames ; waits for AX vertical retraces
+name 0000:4A55 wait_vsync ; waits for vertical retrace (3DA bit 3) or the sound tick
+name 0000:4A82 set_vga_write_mode_0 ; 3CE index 5: selects VGA write mode 0
+name 0000:4B21 video_display_off ; int 10h AX=1201h BL=36h: turns the video display off
+name 0000:4B2D video_display_on ; int 10h AX=1200h BL=36h: turns the video display on
+name 0000:4B39 set_palette ; writes a palette from ES:SI to the VGA registers 3C8/3C9
+name 0000:4E57 set_video_mode_320x200 ; int 10h mode 13h with chain-4 off for 320x200
+name 0000:4E7D set_video_mode_320x240 ; int 10h mode 13h and CRTC timing for 320x240
+name 0000:4EC1 set_video_mode_320x400 ; int 10h mode 13h and CRTC timing for 320x400
+var 89C1 palette_color_count ; number of colors in the current palette
+var 89C7 palette_buffer ; temporary palette entries used by palette effects
+var 96DC text_cursor_column ; text cursor column for set_text_cursor
+var 96DD text_cursor_row ; text cursor row for set_text_cursor
+var 96DE text_cursor_page ; text cursor page for set_text_cursor
