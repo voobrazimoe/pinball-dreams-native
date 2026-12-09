@@ -118,3 +118,24 @@ var 89C7 palette_buffer ; temporary palette entries used by palette effects
 var 96DC text_cursor_column ; text cursor column for set_text_cursor
 var 96DD text_cursor_row ; text cursor row for set_text_cursor
 var 96DE text_cursor_page ; text cursor page for set_text_cursor
+
+name 0000:4F50 sound_driver_install ; changes to \DELUXE and runs the driver named in SOUND.CFG
+name 0000:509B sound_driver_exec ; int 21h 3Dh/3Fh/3Eh/4Bh: executes the driver named in SOUND.CFG
+name 0000:510C sound_driver_init ; int 66h: checks the driver, loads the module and installs callbacks
+name 0000:51A7 sound_driver_unload ; int 66h AL=0: unloads the driver and clears the callback
+name 0000:51C7 sound_driver_callback ; far callback used by the driver to report the module status
+name 0000:5201 sound_timer_callback ; timer callback: scrolls, runs the game callback and services sound
+name 0000:52F8 sound_driver_set_volume ; int 66h AL=6: sets the music volume
+name 0000:5315 sound_driver_play_module ; int 66h AL=10h: starts the module word from the DS:03AE table
+name 0000:533E sound_driver_fade_volume ; int 66h AL=6: ramps the music volume up or down
+name 0000:53BE sound_driver_play_track ; int 66h AL=10h: starts the indexed track from the DS:0005 table
+name 0000:5410 sound_driver_play_music ; int 66h AL=6/10h: sets volume and starts the selected music
+name 0000:54AD sound_driver_play_sample ; int 66h AL=11h: plays the sample descriptor from the DS:03BA table
+var 83AD sound_driver_active ; nonzero while the sound driver is loaded
+var 83AE sound_tick ; set by sound_timer_callback to release wait_vsync
+var 844E fade_direction ; 0 none, 1 up, 2 down
+var 844F fade_delay ; frames until the next volume step
+var 8450 sound_volume ; current music volume (0 to 1FFh)
+var 8453 music_request ; pending music request (0FFh = none)
+var 8454 effect_request ; pending sound effect request (0FFh = none)
+var 8455 music_track_request ; pending music track request (0FFh = none)
