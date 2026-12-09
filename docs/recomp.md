@@ -60,3 +60,19 @@ registers and flags:
     python3 tools/itrace_cmp.py build/or.itr build/go.itr
 
 `itrace_cmp.py` prints the first instruction where they part.
+
+## Playing it on macOS
+
+`internal/engine` drives the translated game frame by frame at 70.086 Hz
+(VGA 400-line refresh) with the same contract as the Pinball Fantasies
+hosts, and `cmd/pdengine` exposes it through their C ABI
+(`cmd/pdengine/abi.h`), so `hosts/macos` is their macOS host with a new
+game-folder picker. Sound is silent for now: the game's sound driver is not
+emulated yet.
+
+    tools/build_macos.sh /path/to/PinballDreamsDeluxe
+
+builds `build/macos-<arch>/Pinball Dreams.app`. It holds the translated
+game code: keep it to yourself. Keys: shifts or Z and / flippers, Down the
+plunger, Space nudge, F1-F4 (or 1-4) start a game for 1-4 players, Esc,
+Tab switches to the next of the 8 tables.
