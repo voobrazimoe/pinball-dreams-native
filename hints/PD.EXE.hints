@@ -76,7 +76,7 @@ name 0000:1A34 exit_program ; restores the keyboard handler, clears video and te
 name 0000:27AC save_file ; int 21h 3Ch/40h/3Eh: creates and writes a file
 name 0000:4BE5 check_environment ; checksums BIOS, disk and vector 41h to detect a changed environment
 name 0000:4C26 compute_environment_checksum ; int 21h 19h/36h: sums BIOS, drive, free space and vector 41h
-name 0000:4CEE parse_table_argument ; reads the table number from the PSP command line
+name 0000:4CEE parse_command_line_digit ; reads the first digit from the PSP command line
 name 0000:4D1B dos_alloc_memory ; int 21h AH=48h: allocates a paragraph block
 name 0000:4D28 dos_free_memory ; int 21h AH=49h: frees a paragraph block
 name 0000:4D33 dos_resize_memory ; int 21h AH=4Ah: resizes a paragraph block
