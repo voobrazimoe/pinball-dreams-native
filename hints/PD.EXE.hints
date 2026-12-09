@@ -358,3 +358,51 @@ name 0000:3D79 mode_routine_none_5
 name 0000:3DCB set_flag_8A9A ; mode routine: sets 8A9A (use not known yet)
 name 0000:4162 check_hole_capture_2 ; same, and marks the second hole (9789)
 name 0000:418B check_hole_capture_3 ; same, and marks the third hole (978B)
+
+# --- lights and setup lists ---
+name 0000:41B8 lamp_on_color ; lamps are palette colors: sets the lamp's color (its record +22h) from the lit palette
+name 0000:352C light_animate ; light groups: blinking lights (flag 40h) toggle, chase groups (flag 20h) move on, at the group's rate
+name 0000:358E light_refresh ; shows every light of the light groups lit or unlit for the current player, through the lamp palette
+name 0000:3625 light_refresh_attract ; same from the attract light list, by blink state only
+name 0000:3678 light_drain ; table 0 only: timed chains switch their last lit light off each period and step their trigger back
+name 0000:3722 blink_next_light ; in each ladder group the first unlit light blinks, the rest after it are off
+name 0000:3766 check_target_banks ; when every target of a group is lit for the player, fires the group award and switches the targets off one by one
+name 0000:37A9 check_light_groups ; when every light of a light group is lit, switches them off, fires the group award and flashes the group
+name 0000:3805 target_bank_reset ; switches the targets of a completed bank off, one every 28h frames
+name 0000:3831 light_group_flash ; flashes a completed light group for 46h frames
+name 0000:3880 rotate_lane_lights ; on a flipper press the lit lights of each lane group move one place along the chain
+name 0000:2901 reset_locks ; empties the lock holes and switches their lights back
+name 0000:2921 light_groups_clear_forced
+name 0000:2972 reset_modes_for_ball ; clears the started bits of the per-ball modes
+name 0000:29A1 reset_triggers_for_ball ; puts the step counters of the per-ball triggers back to 0
+name 0000:29D2 reset_modes_for_game
+name 0000:29FD reset_triggers_for_game
+var 89C3 lamp_off_palette ; table's palette offset of the unlit lamp colors
+var 89C5 lamp_on_palette ; same for the lit colors
+var 849C attract_lights_a ; light patterns of the attract show
+var 849E attract_lights_b
+var 84AC light_groups ; groups (award records whose +0 is the first light) completed by lighting all lights
+var 84AE lane_groups ; light groups rotated by the flippers
+var 84B2 drain_chains ; table 0: timer, reload, light group, trigger, sound
+var 84B4 ladder_groups ; next light blinks
+var 84B6 random_lights
+var 84B8 random_light_award
+var 84BA lock_holes ; 6-byte entries: event, light, state (0 empty, FFFFh locked)
+var 84BC modes_per_ball
+var 84C0 triggers_per_ball
+var 84C2 loop_mode ; mode that counts loops in the player record
+var 84C4 loop_award_mode
+var 84C6 count_mode_b ; second mode counted in the player record
+var 84C8 progress_messages
+var 84CA hold_mode ; mode whose hold pool grows while the ball is held
+var 84D4 msg_player_up
+var 84D6 msg_tilt ; (probably)
+var 84D8 msg_game_over
+var 84DA msg_bonus
+var 84DC msg_count ; message with a number written into it (probably)
+var 84E0 roulette_random ; random index table for spin_roulette
+var 8AB5 bank_reset_next
+var 8AB7 bank_reset_delay
+var 8A81 group_flash_timer
+var 8A83 group_flash
+var 8ABE flipper_pressed
