@@ -452,18 +452,19 @@ func (c *CPU) Popa() {
 }
 
 // string ops (byte and word); the generator wraps them in rep loops
-func (c *CPU) step(n uint16) uint16 {
+// Step is the string instruction increment for the direction flag.
+func (c *CPU) Step(n uint16) uint16 {
 	if c.DF {
 		return -n
 	}
 	return n
 }
-func (c *CPU) Movsb() { c.WB(c.ES, c.DI, c.RB(c.DS, c.SI)); c.SI += c.step(1); c.DI += c.step(1) }
-func (c *CPU) Movsw() { c.WW(c.ES, c.DI, c.RW(c.DS, c.SI)); c.SI += c.step(2); c.DI += c.step(2) }
-func (c *CPU) Stosb() { c.WB(c.ES, c.DI, c.AL()); c.DI += c.step(1) }
-func (c *CPU) Stosw() { c.WW(c.ES, c.DI, c.AX); c.DI += c.step(2) }
-func (c *CPU) Lodsb() { c.SetAL(c.RB(c.DS, c.SI)); c.SI += c.step(1) }
-func (c *CPU) Lodsw() { c.AX = c.RW(c.DS, c.SI); c.SI += c.step(2) }
-func (c *CPU) Scasb() { c.Sub8(c.AL(), c.RB(c.ES, c.DI), false); c.DI += c.step(1) }
-func (c *CPU) Scasw() { c.Sub16(c.AX, c.RW(c.ES, c.DI), false); c.DI += c.step(2) }
-func (c *CPU) Outsb() { c.Out(c.DX, c.RB(c.DS, c.SI)); c.SI += c.step(1) }
+func (c *CPU) Movsb() { c.WB(c.ES, c.DI, c.RB(c.DS, c.SI)); c.SI += c.Step(1); c.DI += c.Step(1) }
+func (c *CPU) Movsw() { c.WW(c.ES, c.DI, c.RW(c.DS, c.SI)); c.SI += c.Step(2); c.DI += c.Step(2) }
+func (c *CPU) Stosb() { c.WB(c.ES, c.DI, c.AL()); c.DI += c.Step(1) }
+func (c *CPU) Stosw() { c.WW(c.ES, c.DI, c.AX); c.DI += c.Step(2) }
+func (c *CPU) Lodsb() { c.SetAL(c.RB(c.DS, c.SI)); c.SI += c.Step(1) }
+func (c *CPU) Lodsw() { c.AX = c.RW(c.DS, c.SI); c.SI += c.Step(2) }
+func (c *CPU) Scasb() { c.Sub8(c.AL(), c.RB(c.ES, c.DI), false); c.DI += c.Step(1) }
+func (c *CPU) Scasw() { c.Sub16(c.AX, c.RW(c.ES, c.DI), false); c.DI += c.Step(2) }
+func (c *CPU) Outsb() { c.Out(c.DX, c.RB(c.DS, c.SI)); c.SI += c.Step(1) }

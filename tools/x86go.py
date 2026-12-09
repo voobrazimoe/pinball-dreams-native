@@ -212,7 +212,8 @@ class Gen:
             o('if c.Trace != nil {\nc.Trace(0x%04X)\n}' % lin)
         if m == 'mov':
             src = self.cast(ops[0], ins, ops[1])
-            o(self.set(ins, ops[0], src))
+            if src != self.get(ins, ops[0]) or ops[0].type != x86.X86_OP_REG:
+                o(self.set(ins, ops[0], src))
         elif m in ('add', 'adc', 'sub', 'sbb', 'cmp'):
             fn = 'Add' if m in ('add', 'adc') else 'Sub'
             cy = 'c.CF' if m in ('adc', 'sbb') else 'false'
@@ -253,7 +254,9 @@ class Gen:
         elif m == 'popaw':
             o('c.Popa()')
         elif m == 'lea':
-            o(self.set(ins, ops[0], self.mem(ins, ops[1])[1]))
+            ea = self.mem(ins, ops[1])[1]
+            if ea != self.get(ins, ops[0]):
+                o(self.set(ins, ops[0], ea))
         elif m == 'les':
             seg, ea = self.mem(ins, ops[1])
             o('{ s, a := %s, %s; %s; c.ES = c.RW(s, a+2) }' % (
@@ -290,8 +293,18 @@ class Gen:
                 raise Unsupported('%s %s' % (m, ins.op_str))
             o('c.%s%s(%s)' % (m.capitalize(), self.w(ops[0]),
                               self.get(ins, ops[0])))
+        elif m in ('lodsb', 'lodsw') and 'cs:' in ins.op_str:
+            if m == 'lodsb':
+                o('c.SetAL(c.RB(c.CS, c.SI)); c.SI += c.Step(1)')
+            else:
+                o('c.AX = c.RW(c.CS, c.SI); c.SI += c.Step(2)')
         elif m in ('movsb', 'movsw', 'stosb', 'stosw', 'lodsb', 'lodsw',
                    'scasb', 'scasw', 'outsb'):
+            if ':' in ins.op_str and 'es:[di]' not in ins.op_str.replace(
+                    'ptr ', '').split(',')[0] and m not in ('stosb', 'stosw',
+                                                           'scasb', 'scasw'):
+                if 'ds:' not in ins.op_str:
+                    raise Unsupported('%s %s' % (m, ins.op_str))
             o('c.%s()' % m.capitalize())
         elif m.startswith('rep'):
             pre, op = m.split()
