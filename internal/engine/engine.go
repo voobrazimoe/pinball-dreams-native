@@ -7,7 +7,6 @@ package engine
 import (
 	"errors"
 	"image"
-	"time"
 
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/gamedata"
@@ -64,6 +63,7 @@ type Engine struct {
 	ticks   uint64
 	pulses  map[uint8]int
 	samples uint64 // sample frames handed to the sink
+	now     int64  // the host's clock at the last Advance
 
 	Suspended bool
 	silence   []byte
@@ -118,7 +118,7 @@ func (e *Engine) SetTable(table int, ns int64) error {
 	if _, ok := <-e.done; !ok { // first frame
 		e.ended = true
 	}
-	e.start, e.ticks, e.samples = ns, 0, 0
+	e.start, e.ticks, e.samples, e.now = ns, 0, 0, ns
 	e.img = image.NewRGBA(image.Rect(0, 0, 320, 400))
 	e.render()
 	return nil
@@ -167,6 +167,7 @@ func (e *Engine) render() {
 
 // Advance runs the frames due at ns and hands their sound to sink.
 func (e *Engine) Advance(ns int64, sink func([]byte)) {
+	e.now = ns
 	if e.Suspended {
 		e.start = ns - int64(float64(e.ticks)*1e9/TickHz)
 		return
@@ -219,10 +220,10 @@ func (e *Engine) SetAction(a Action, down bool) error {
 }
 
 // Key presses a DOS make code for a few frames (F1-F4, Esc, letters).
-// Tab switches to the next table.
-func (e *Engine) Key(code uint8, ns int64) {
+// Tab switches to the next table, on the host's clock of the last Advance.
+func (e *Engine) Key(code uint8) {
 	if code == 0x0F {
-		e.SetTable((e.table+1)%TableCount, ns)
+		e.SetTable((e.table+1)%TableCount, e.now)
 		return
 	}
 	if e.ended {
@@ -253,6 +254,3 @@ func (e *Engine) State() (tick uint64, mode uint32, table uint32, quit bool) {
 	}
 	return e.ticks, mode, uint32(e.table), false
 }
-
-// Now is a monotonic nanosecond clock for hosts written in Go.
-func Now() int64 { return time.Now().UnixNano() }

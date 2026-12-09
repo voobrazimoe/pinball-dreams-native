@@ -157,7 +157,7 @@ func pf_engine_set_action(h C.uint64_t, a C.uint32_t, down C.int32_t) C.int32_t 
 func pf_engine_key(h C.uint64_t, k C.uint8_t) C.int32_t {
 	return invoke(h, func(i *instance) C.int32_t {
 		before := i.engine.Table()
-		i.engine.Key(uint8(k), engine.Now())
+		i.engine.Key(uint8(k))
 		if t := i.engine.Table(); t != before {
 			saveTable(i.state, t)
 		}
@@ -199,11 +199,11 @@ func pf_engine_gamepad(h C.uint64_t, kind, a, b C.int32_t) C.int32_t {
 			i.engine.SetAction(engine.Tilt, down)
 		case 6:
 			if down {
-				i.engine.Key(0x3B, engine.Now())
+				i.engine.Key(0x3B)
 			}
 		case 4:
 			if down {
-				i.engine.Key(0x01, engine.Now())
+				i.engine.Key(0x01)
 			}
 		}
 		return C.PF_OK

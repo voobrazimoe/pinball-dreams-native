@@ -21,13 +21,15 @@ func TestEngineRunsEveryTable(t *testing.T) {
 		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars},
 		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars},
 	}
-	e, err := Load(progs, dir, 0, 0)
+	// a host clock far from zero, like mach_absolute_time
+	const epoch = 123456789 * int64(1e9)
+	e, err := Load(progs, dir, 0, epoch)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer e.Destroy()
 	sec := int64(1e9)
-	var now int64
+	now := epoch
 	var pcm int
 	run := func(until int64) {
 		for ; now < until; now += sec / 100 {
@@ -36,13 +38,12 @@ func TestEngineRunsEveryTable(t *testing.T) {
 	}
 	for table := 0; table < TableCount; table++ {
 		if table > 0 {
-			e.Key(0x0F, int64(table)*100*sec) // Tab: next table
-			now = int64(table) * 100 * sec
+			e.Key(0x0F) // Tab: next table
 		}
-		base := int64(table) * 100 * sec
-		now, pcm = base, 0
+		base := now
+		pcm = 0
 		run(base + 2*sec)
-		e.Key(0x3B, now) // F1: one player
+		e.Key(0x3B) // F1: one player
 		run(base + 10*sec)
 		tick, mode, tb, quit := e.State()
 		if quit || int(tb) != table || mode != ModePlaying {
