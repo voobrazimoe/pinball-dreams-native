@@ -1,0 +1,110 @@
+package physics
+
+import (
+	"fmt"
+
+	"pinballdreams/internal/x86"
+)
+
+// flagsOut are the flags a routine's callers test after it returns; the
+// others are not compared by Check.
+var flagsOut = map[string]string{
+	"ball_step_deltas": "",
+}
+
+// Check runs every port and its translated twin side by side: each call
+// runs the port, keeps its result, rewinds and runs the translation, and
+// reports any difference in the data segment, the stack segment, the
+// registers or the flags its callers use. The game goes on with the
+// translation's result.
+func (b *Ball) Check(names map[string]uint16, report func(routine, what string)) {
+	c := b.c
+	for _, n := range Routines {
+		a := names[n]
+		port, orig := c.Ports[a], c.Orig[a]
+		live := flagsOut[n]
+		name := n
+		c.Ports[a] = func() {
+			save := *c
+			ds := region(c, b.ds)
+			ss := region(c, c.SS)
+			port()
+			got := *c
+			gotDS := region(c, b.ds)
+			gotSS := region(c, c.SS)
+			*c = save
+			restore(c, b.ds, ds)
+			restore(c, c.SS, ss)
+			orig()
+			for _, d := range diffCPU(&got, c, live) {
+				report(name, d)
+			}
+			if d := diffMem(gotDS, region(c, b.ds), "ds"); d != "" {
+				report(name, d)
+			}
+			if d := diffMem(gotSS, region(c, c.SS), "ss"); d != "" {
+				report(name, d)
+			}
+		}
+	}
+}
+
+func region(c *x86.CPU, seg uint16) []byte {
+	a := int(seg) * 16
+	return append([]byte(nil), c.Mem[a:a+0x10000]...)
+}
+
+func restore(c *x86.CPU, seg uint16, b []byte) { copy(c.Mem[int(seg)*16:], b) }
+
+func diffMem(got, want []byte, seg string) string {
+	for i := range got {
+		if got[i] != want[i] {
+			return fmt.Sprintf("%s:%04X port %02X translation %02X", seg, i, got[i], want[i])
+		}
+	}
+	return ""
+}
+
+func diffCPU(got, want *x86.CPU, flags string) []string {
+	var out []string
+	regs := []struct {
+		n    string
+		g, w uint16
+	}{
+		{"AX", got.AX, want.AX}, {"BX", got.BX, want.BX}, {"CX", got.CX, want.CX},
+		{"DX", got.DX, want.DX}, {"SI", got.SI, want.SI}, {"DI", got.DI, want.DI},
+		{"BP", got.BP, want.BP}, {"SP", got.SP, want.SP}, {"DS", got.DS, want.DS},
+		{"ES", got.ES, want.ES}, {"Ret", got.Ret, want.Ret},
+	}
+	for _, r := range regs {
+		if r.g != r.w {
+			out = append(out, fmt.Sprintf("%s port %04X translation %04X", r.n, r.g, r.w))
+		}
+	}
+	for _, f := range flags {
+		var g, w bool
+		switch f {
+		case 'C':
+			g, w = got.CF, want.CF
+		case 'Z':
+			g, w = got.ZF, want.ZF
+		case 'S':
+			g, w = got.SF, want.SF
+		case 'O':
+			g, w = got.OF, want.OF
+		}
+		if g != w {
+			out = append(out, fmt.Sprintf("%cF port %v translation %v", f, g, w))
+		}
+	}
+	return out
+}
+
+// Count counts the calls of every port into calls.
+func (b *Ball) Count(names map[string]uint16, calls map[string]int) {
+	for _, n := range Routines {
+		a, name := names[n], n
+		f := b.c.Ports[a]
+		b.c.Ports[a] = func() { calls[name]++; f() }
+	}
+}

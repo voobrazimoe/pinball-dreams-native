@@ -388,3 +388,10 @@ var 9AAD key_right_flipper ; default right shift
 var 9AAF key_nudge ; default space
 var 9AB1 key_plunger ; default cursor down (extended scancodes have bit 7 set)
 var 89D0 plunger_exit_x ; the ball is in play once its screen x is left of this
+; --- ball walk (physics port) ---
+var 978F step_x ; whole pixels the ball crosses in x this substep
+var 9790 step_y ; whole pixels in y
+var 9791 dir_x ; +1 or -1
+var 9792 dir_y ; +1 or -1
+var 9793 steps_left ; pixel steps left in this substep
+var 9794 walk_balance ; Bresenham balance between the x and y steps

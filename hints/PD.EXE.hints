@@ -417,3 +417,10 @@ var 9A9A key_left_flipper ; key_state byte index (low) and bit mask (high); defa
 var 9A9C key_right_flipper ; default right shift
 var 9A9E key_nudge ; default space
 var 9AA0 key_plunger ; default cursor down (extended scancodes have bit 7 set)
+; --- ball walk (physics port) ---
+var 977E step_x ; whole pixels the ball crosses in x this substep
+var 977F step_y ; whole pixels in y
+var 9780 dir_x ; +1 or -1
+var 9781 dir_y ; +1 or -1
+var 9782 steps_left ; pixel steps left in this substep
+var 9783 walk_balance ; Bresenham balance between the x and y steps
