@@ -31,7 +31,11 @@ points in `hints/` (`tools/gaps.py` lists what is not reached and suggests
 entries). All code of the code segment is reached; what is left there is
 data: strings, small tables and padding.
 
-Next: names, structures and the rules of the tables, written into the
-hints (`name SEG:OFF label ; comment`, `var OFF name ; comment`; see the
-docstring of `tools/dis16.py`). The generated source uses them and still
-rebuilds byte for byte.
+Names and comments live in the hints (`name SEG:OFF label ; comment`,
+`var OFF name ; comment`; see the docstring of `tools/dis16.py`). The
+generated source uses them and still rebuilds byte for byte.
+
+- `docs/formats.md`: the game's data files (`tools/pdfiles.py`).
+- `docs/mechanics.md`: ball physics, flippers, special cells, objects.
+- `docs/table-scripts.md`: how the tables' rules are stored and run
+  (`tools/pdtables.py` prints them from your copy into `build/`).
