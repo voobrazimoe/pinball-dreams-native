@@ -137,3 +137,145 @@ var 8461 sound_volume ; current music volume (0 to 1FFh)
 var 8464 music_request ; pending music request (0FFh = none)
 var 8465 effect_request ; pending sound effect request (0FFh = none)
 var 8466 music_track_request ; pending music track request (0FFh = none)
+name 0000:0690 load_table_files ; builds the table file names and loads TBLDETLO, TBLDETHI and TABLE2M
+name 0000:158D split_table2m_planes ; copies the 320x512 TABLE2M picture to unchained VGA memory at A000:0780 (byte i to plane i mod 4)
+name 0000:1A57 build_collision_index ; builds the 12A6:0 row index of the current collision layer (TBLDETLO or TBLDETHI)
+name 0000:1A7C scan_collision_run ; counts the cells of one collision list (last value byte has bit 7 set, 0FFh = empty)
+name 0000:1B7E collision_lookup ; finds the cell at row DX, x CX; carry set, AL = cell kind, DH = surface angle
+name 0000:274D save_hiscores ; copies the hiscore table and calls save_file
+name 0000:276D load_hiscores ; loads HISCORES.PD1 into the hiscore table, defaults on error
+name 0000:4804 build_flipper_sprites ; reads the FLIPPERS.SPR headers and blits the ten flippers
+name 0000:4851 blit_masked_sprite ; expands one masked sprite from the TABLE2M planes
+name 0000:4EE8 state_quit ; state 0: saves the high scores and goes to state 0Ah (exit_program)
+name 0000:009E state_load_table ; state 1: loads the table files, sets up the playfield, starts the sound driver and the palette, then state 2
+name 0000:00EA state_attract ; state 2: resets the table and runs the attract mode; goes to state 3 when a game starts (0000:0215)
+name 0000:04E5 state_serve_ball ; state 3: the jingles and the ball put in the plunger lane, then state 5
+name 0000:041E state_ball_held ; state 4: entered from check_hole_capture when a hole or lock takes the ball (not traced further)
+name 0000:0652 state_play ; state 5: one frame of play; state 6 when the ball is lost, Esc back to state 2
+name 0000:15E3 state_ball_lost ; state 6: the bonus count after a lost ball, then the next ball or player (state 3) or game over (state 7)
+name 0000:1872 state_game_over ; state 7: game over and the high score entry, then state 2
+name 0000:1327 state_pause ; state 8: pause; sets the music volume through int 66h and waits for keys; one key path unloads the sound driver and goes to state 0
+name 0000:12BC state_tilt ; state 9: tilt, entered from check_tilt (what it disables is not traced yet)
+name 0000:4C24 state_unused_0C ; state 0Ch: not set by any instruction found; shows a message, unloads the sound driver and goes to state 0Bh
+name 0000:1A1C state_reload ; states 0Bh, 0Dh-0Fh: back to state 1, the table is loaded again
+name 0000:1153 ball_frame ; one frame of the ball: state 8 if the pause key is down, three ball_substep calls, then the ball sprite record and its playfield position from the physics state; ball_lost when the ball is below the table
+name 0000:1222 check_tilt ; the nudge key: counts nudges and runs the table shake (nudge_phase); state 9 after more than three nudges inside the tilt window
+name 0000:412D check_hole_capture ; state 4 when the ball is caught by a hole or lock
+name 0000:17AF serve_next_ball ; prepares the next ball and goes to state 3
+name 0000:17B9 next_player_or_game_over ; advances to the next player; state 7 after the last ball of the last player
+name 0000:1EF1 ball_substep ; moves the ball along its velocity pixel by pixel for one substep, testing the collision map at each step; nothing while ball_held is set
+name 0000:1EA7 ball_step_deltas ; whole pixels the ball crosses in x and y this substep, with their directions (977Eh/9780h for x, 977Fh/9781h for y)
+name 0000:1BE3 ball_probe ; collision test for one pixel step of the ball, through collision_lookup
+name 0000:140A scroll_follow_ball ; sets scroll_speed so that the ball stays in a band around screen row 37h
+name 0000:1456 scroll_update ; adds scroll_speed to scroll_pos, clamps it to the table (the limit depends on the video mode), adds the shake offset and sets screen_start
+name 0000:15CC set_screen_start ; writes screen_start to the CRTC start address (3D4h, 0Ch/0Dh) and waits for the retrace
+name 0000:1376 plunger_update ; the plunger key pulls the plunger for up to 20h frames; on release sound 7 and, with the ball at its start position in the lane, the pull is taken off its y speed
+name 0000:2460 flippers_and_gravity ; moves both flippers with their keys (not while flippers_off is set) and adds the gravity vector to the ball speed
+name 0000:24BD flipper_update ; moves one flipper (its record at BX) up or down
+name 0000:20B8 ball_bounce ; puts the ball back on the pixel edge of the axis that hit, turns its speed by surface_angle (sin_lookup, cos_lookup), adds the 24-bit values at 9728h-972Ch (not traced) and limits it with clamp_speed
+name 0000:1E63 sin_lookup ; BX = sine of the angle in AL (100h per turn) from the quarter-wave table ES:DX; CH keeps the angle
+name 0000:1E61 cos_lookup ; sin_lookup of AL + 40h
+name 0000:2295 mul_by_fixed24 ; multiplies DX by the signed 24-bit value at BX
+name 0000:22D2 umul16 ; unsigned shift-and-add multiply of CX by DX, high word in BX
+name 0000:22E3 smul16 ; umul16 with signs
+name 0000:2303 add24 ; CL:DX += the 24-bit value at BX-1
+name 0000:2324 sub24 ; CL:DX -= the 24-bit value at BX-1
+name 0000:2330 clamp_speed ; limits a positive speed in DX to 0C80h
+name 0000:2353 udiv16 ; unsigned shift-and-subtract division
+name 0000:238E sdiv16 ; udiv16 with signs
+name 0000:1A93 flipper_sweep ; steps a flipper's drawn frame toward its new frame one step at a time and tests the ball against every frame in between, so a fast flipper can't pass through the ball
+name 0000:1AB2 flipper_frame_hit ; tests the ball pixel against one flipper frame shape from flipper_shapes
+name 0000:19E8 flipper_sprites ; copies both flipper angles for drawing and picks their sprite frames
+name 0000:47BD set_sprite_frame ; points a sprite slot at frame BL and marks it for redraw
+name 0000:1DA2 special_cell ; cells whose kind has low nibble F: kind 0Fh is a one-way gate (passes the ball from one side only), kind 1Fh carries a table event in its angle byte
+name 0000:1DF1 table_layer_event ; events FB-FE from an event cell: FC/FB set gravity_y to 10h/9, FE/FD switch to the TBLDETHI/TBLDETLO layer with its own object lists
+name 0000:1E81 hit_dispatch ; keeps the hit point and jumps to the handler for the cell kind from hit_handlers (every slot is bounce_and_restep here)
+name 0000:2521 bounce_and_restep ; bounces, then recomputes how many pixels are left in this substep
+name 0000:239E bounce_params ; copies the surface's five bounce parameters for the cell kind and works out the flipper surface speed or the kicker record for this hit
+name 0000:2411 left_flipper_push ; speed of the left flipper surface at the hit point: (hit - pivot) turned 90 degrees times the flipper's turning speed
+name 0000:2437 right_flipper_push ; same for the right flipper
+name 0000:14E8 rules_update ; once per frame: score panel, timers, which object the ball hit, scoring, lights, holes and modes
+name 0000:3926 update_score_panel ; writes ball and player digits into the panel text
+name 0000:2BC7 mode_timers ; counts down the timers of running modes and switches their lights off when they run out
+name 0000:2C15 hold_award ; awards points while the ball is held in a hole, and its end
+name 0000:301E find_target_hit ; looks the hit point up in the target rectangles (target_rects): first a group rectangle, then the targets in it; skips targets already lit for this player
+name 0000:30E1 find_zone_a_hit ; hit point in the zone_a rectangles (sound 2); marks the record as a kicker hit unless tilted
+name 0000:30D9 find_zone_b_hit ; hit point in the zone_b rectangles (sound 6), same as find_zone_a_hit
+name 0000:30E7 find_zone_hit ; shared body: rectangle list in SI, sound in CL
+name 0000:312D light_linked ; lights the record that the hit record links to, for the current player
+name 0000:3148 light_target ; target types 1 and 8 light for the current player, type 7 starts a 14h frame timer
+name 0000:3180 award_hit_score ; adds the hit record's score (BCD) to the player's score; also pays out a held-ball award in steps and releases the ball after the last step
+name 0000:31D2 run_cell_event ; runs table event N (from an event cell) through the event list: type 6 is a lock hole, type 5 holds the ball and kicks it out later, type 14h runs a script; holes set the ball's speed and position from the record
+name 0000:32F6 light_random ; lights a random entry of the random-light list
+name 0000:3322 random_light_flash ; flashes the random lights and awards the lit one
+name 0000:3373 mode_queue_update ; runs queued mode records: sounds, lights, score, timers and their per-mode routine
+name 0000:34B5 count_mode_progress ; counts loops and similar progress in the player's record
+name 0000:39FC show_panel_message ; puts a message record on the score panel (probably)
+name 0000:422A add_record_score ; adds a record's two BCD scores to the player's score and bonus
+name 0000:4246 bcd_add ; adds a packed BCD number at BP to the one at DI
+name 0000:2B7C clear_hit_state ; forgets the last hit when the ball is free
+name 0000:38A9 target_timers ; counts down the timers of type 7 targets
+name 0000:38D9 hole_release ; keeps the ball held while a hole award runs, then releases it with sound 8
+var 9AA1 flippers_segment ; segment of the allocated FLIPPERS.SPR buffer
+var 9AA5 table2m_segment ; segment of the allocated TABLE2M buffer
+var 83C1 hiscore_table ; 4 tables x 4 records x 9 bytes
+var 9AA7 options ; 13-byte DDPCOPTN.BIN options block
+var 8CFB table_palette_offset ; offset of the table palette in segment 0570
+var 8AD0 ball_lost ; set when the ball leaves the table; state_play then goes to state 6
+var 9748 tilt_window ; frames left in the current nudge counting window (46h each)
+var 9749 nudge_count ; nudges counted in the current window
+var 972D balls_played ; balls played so far in this game
+var 9772 ball_x ; 24 bits, 1/1024 pixel (pixel x = ball_x >> 10)
+var 9775 ball_y ; 24 bits, 1/1024 pixel
+var 977A ball_dx ; x speed per substep, 1/1024 pixel
+var 977C ball_dy ; y speed per substep, 1/1024 pixel (negative is up)
+var 8D4D ball_sprite ; the ball's sprite record: x at +2/+4, y at +6/+8, speeds at +12h-+18h
+var 7D76 ball_screen_x ; ball x in playfield pixels for drawing
+var 7D78 ball_screen_y ; ball y in playfield pixels for drawing and scrolling
+var 8AA9 ball_held ; nonzero while the ball is held (no physics): in a hole, before the serve, after a tilt
+var 96FC scroll_pos ; 32 bits; the top playfield row is (scroll_pos << 3) >> 16
+var 9700 scroll_speed ; 32 bits, added to scroll_pos every frame
+var 96F6 screen_start ; VGA start address of the visible part of the playfield
+var 9778 plunger_pull ; frames the plunger key has been held (up to 20h)
+var 9782 nudge_phase ; table shake: 0 none, 1 down, 2 back
+var 8D73 plunger_sprite ; the plunger's sprite record
+var 974B left_flipper ; left flipper record (key at 9A9Ah)
+var 9753 right_flipper ; right flipper record (key at 9A9Ch)
+var 975B gravity_x ; added to ball_dx every substep
+var 975D gravity_y ; added to ball_dy every substep; table events set it to 10h or 9
+var 8AD1 flippers_off ; 0FFh while the flippers do not answer the keys (tilt, lost ball)
+var 9787 cell_kind ; kind of the cell the ball hit (6 bits); kinds with low nibble 0Fh go to the special cell handler at 0000:1DB3
+var 9788 surface_angle ; direction of the surface the ball hit, 100h per turn, from the cell's second byte
+var 8233 left_flipper_pivot ; x, y
+var 8237 right_flipper_pivot ; x, y
+var 974D left_flipper_angle ; 0..370h, 37h per frame
+var 9750 left_flipper_drawn ; frame the collision test has reached
+var 9755 right_flipper_angle ; 
+var 9757 right_flipper_frame ; 
+var 9758 right_flipper_drawn ; 
+var 976E mirror_width ; right flipper tests use x mirrored around this
+var 972E bounce_param ; five words copied from surface_params
+var 9738 flipper_push_x ; 24-bit surface speed added before the bounce
+var 973A flipper_push_y ; 
+var 973E kick_boost ; extra normal speed from a kicker (E4A8h, or F63Ch for kind 3)
+var 9740 kicker_hit ; FF when the hit object kicks
+var 9741 hit_award ; score or award record of the last hit
+var 9743 hit_record ; object record of the last hit
+var 9745 ball_spin ; decays by 1 each substep
+var 9747 last_hit_kind ; 
+var 975F cell_arm ; bit0 one-way gate armed, bit1 event cell armed; FF while the ball touches no cell
+var 9760 pending_event ; FF = none
+var 9765 event_list ; 
+var 9796 hit_x ; 
+var 9798 hit_y ; 
+var 89CF tilted ; 
+var 65F3 player_bit ; bit of the current player in light masks
+var 65F1 player_record ; 
+var 6604 target_rects ; 
+var 6606 zone_a_rects ; 
+var 6608 zone_b_rects ; 
+var 7D75 detail_layer ; 80h = TBLDETLO, FFh = TBLDETHI
+var 8AA1 hold_award_interval ; 
+var 8AA7 hold_award_steps ; 
+var 81DD hit_handlers ; 8 near pointers, one per cell kind (low nibble)
+var 81ED surface_params ; per cell kind 1-7, 5 words, same layout as in PD
