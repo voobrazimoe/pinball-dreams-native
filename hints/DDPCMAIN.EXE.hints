@@ -1,0 +1,85 @@
+entry 0000:026B
+entry 0000:04E5
+entry 0000:0BD4
+entry 0000:0D1D
+entry 0000:0EC1
+entry 0000:104A
+entry 0000:1149
+entry 0000:1364
+entry 0000:1414
+entry 0000:1978
+entry 0000:3273
+entry 0000:3713
+entry 0000:3904
+entry 0000:3BDC
+entry 0000:43D2
+entry 0000:4421
+entry 0000:0D3E
+entry 0000:1056
+entry 0000:3274
+entry 0000:0D91
+entry 0000:0DD2
+entry 0000:0DD9
+entry 0000:0DE0
+entry 0000:0DE1
+
+# --- Deluxe menu (DDPCMAIN.EXE) ---
+name 0000:0000 start ; sets DS, checks memory, runs the intro, then the menu loop; on exit prints the message for the exit code
+name 0000:003E exit_with_code ; AX = index of the exit message
+name 0000:006B menu_loop ; idle and menu loop: reads mouse and keys, scrolls, handles clicks, starts the selection
+name 0000:0195 menu_init ; mouse range, menu state, loads the menu screen and fades it in
+name 0000:0240 init_memory ; shrinks the program's memory block and checks there is enough left
+name 0000:02A4 read_mouse ; mouse position and buttons through int 33h, when a mouse is present
+name 0000:02D0 read_menu_keys ; keyboard selection; carry set on Esc (leave the menu)
+name 0000:0412 scroll_by_mouse ; scrolls the tall menu screen when the pointer is at the top or bottom edge
+name 0000:045E menu_click ; finds the clicked item in the hotspot table, or starts the selected one
+name 0000:049B draw_pointer
+name 0000:05E7 idle_scroll ; slowly scrolls the menu up and down while nothing happens
+name 0000:0642 load_hiscores ; both hiscore files, defaults when missing
+name 0000:0691 draw_hiscores ; puts both hiscore tables on the menu screen
+name 0000:0826 language_screen ; selection 9: language picture and choice (probably)
+name 0000:0903 detect_mouse
+name 0000:0923 alloc_buffers ; allocates the buffers listed at DS:7C
+name 0000:0B59 run_game ; selection 1-8: changes to the DREAMS1 or DREAMS2 folder and runs PD.EXE or PD2.EXE with the table digit (1-4) on its command line
+name 0000:0BC2 shrink_memory
+name 0000:0BF0 start_selection ; fades out, stops the music, then the table FLI and the game, the language screen (9) or the other screen (10)
+name 0000:0C76 play_table_fli ; runs ddfliply.exe with the selection digit, which plays that table's FLI animation
+name 0000:0CD0 run_intro ; runs ddpcintr.exe with argument 2 or 3, chosen from the timer
+name 0000:0E81 load_menu_screen ; mode X 320x400, loads the menu picture, hiscores and palette
+name 0000:0EE5 save_palette
+name 0000:0F0C set_mode_x ; mode 13h unchained, 400 lines
+name 0000:0FCD clear_vga
+name 0000:101A wait_frame ; waits for the sound driver's tick when music runs, otherwise for the vertical retrace
+name 0000:1068 screen_off
+name 0000:1074 screen_on
+name 0000:1080 fade_in ; 32 steps to the palette at ES:DI
+name 0000:10D9 fade_out ; 32 steps to black
+name 0000:1132 set_scroll ; CRTC start address from the scroll position, then wait_frame
+name 0000:11BB read_palette
+name 0000:11D1 load_file
+name 0000:128E load_picture ; 320x200 file into mode X memory at DI
+name 0000:1329 install_keyboard_handler
+name 0000:134E restore_keyboard_handler
+name 0000:13C4 wait_keys_released
+name 0000:13FA any_key_down
+name 0000:142D other_screen ; selection 10: a screen with its own segment and loop (probably the credits or history)
+name 0000:3119 dos_alloc
+name 0000:3126 dos_free
+name 0000:3131 dos_resize
+name 0000:3140 after_language
+name 0000:3DAE set_mouse_range
+name 0000:41E5 play_music ; loads and starts a MOD through the sound driver
+name 0000:4348 run_sound_setup ; reads SOUND.CFG and runs the driver it names
+name 0000:4407 stop_music ; int 66h, when music runs
+var 134C selection ; 1-8 tables, 9 language, 10 the other screen
+var 1350 scroll_pos
+var 1356 music_on
+var 1358 mouse_present
+var 1359 mouse_x
+var 135B mouse_y
+var 1362 key_state
+var 0D19 game_programs ; PD.EXE, PD2.EXE
+var 0D1D game_folders ; ..\DREAMS1, ..\DREAMS2
+var 0D4C menu_hotspots
+var 133B exec_block
+var 1237 command_tail

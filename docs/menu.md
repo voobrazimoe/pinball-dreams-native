@@ -1,0 +1,43 @@
+# Deluxe menu
+
+`DELUXE.BAT` runs `DELUXE\DDPCMAIN.EXE`. It rebuilds byte for byte like the
+games; so do `DDPCINTR.EXE` (intro) and `DDFLIPLY.EXE` (FLI player). All
+code of DDPCMAIN and DDPCINTR is reached. DDFLIPLY is mostly compiler
+runtime and only partly reached; the port will play FLI files with its own
+code, so it is left at that.
+
+Names are in `hints/DDPCMAIN.EXE.hints`.
+
+## Flow
+
+1. `start`: `init_memory`, keyboard and mouse, `run_intro` (runs
+   `ddpcintr.exe` with argument 2 or 3, picked from the timer).
+2. `menu_init` / `load_menu_screen`: mode X with 400 lines, the menu picture,
+   both hiscore tables (`load_hiscores`, `draw_hiscores`), then a fade in.
+3. `menu_loop`: mouse (`read_mouse`) or keys (`read_menu_keys`), scrolling
+   at the screen edges (`scroll_by_mouse`), slow up and down scrolling while
+   idle (`idle_scroll`), clicks through `menu_hotspots` (`menu_click`). Esc
+   leaves the menu.
+4. `start_selection` for `selection`:
+   - 1-8, a table: fade out, stop the music, `play_table_fli` runs
+     `ddfliply.exe` with the digit (the table's FLI animation), then
+     `run_game` changes to `..\DREAMS1` or `..\DREAMS2` and runs `PD.EXE` or
+     `PD2.EXE` with the table digit 1-4 on the command line. Back in the menu
+     it reloads the screen and the hiscores.
+   - 9: `language_screen` (probably).
+   - 10: `other_screen`, a screen with its own data segment (probably the
+     credits or the history).
+5. On exit, `exit_with_code` prints the message for the code and returns to
+   DOS.
+
+Music runs through the sound driver on int 66h (`play_music`,
+`stop_music`); `run_sound_setup` reads `SOUND.CFG` and runs the driver it
+names. While music runs, `wait_frame` waits for the driver's tick instead of
+the vertical retrace.
+
+## For the port
+
+The port does not need the menu's code: it needs its behaviour. A table
+choice of 1-8 maps to program (`game_programs`), folder (`game_folders`) and
+table number 0-3 (`table_number` in the games); the table FLI and the intro
+are optional extras.

@@ -35,7 +35,7 @@ def main():
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_16)
     dsseg = dis16.ds_segment(md, img, mz)
     words = set()
-    for o in range(dsseg * 16, len(img) - 1):
+    for o in range((dsseg or 0) * 16, len(img) - 1):
         words.add(struct.unpack_from('<H', img, o)[0])
     imms = set()
     for k, (sz, m, ops, sg) in insns.items():
