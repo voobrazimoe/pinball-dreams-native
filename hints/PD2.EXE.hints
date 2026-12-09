@@ -309,7 +309,7 @@ name 0000:3C3C mode_routine_none_2 ;
 name 0000:3C3D mode_routine_none_3 ; 
 name 0000:3C3E mode_routine_none_4 ; 
 name 0000:3D67 mode_routine_none_5 ; 
-name 0000:3DB9 set_flag_8A9A ; mode routine: sets 8A9A (use not known yet)
+name 0000:3DB9 hold_bonus ; mode routine: the bonus is kept for the next ball
 var 972B table_number ; 
 var 84B1 target_rects_lo ; 
 var 84B3 target_rects_hi ; 
@@ -317,7 +317,7 @@ var 84B5 bumper_rects_lo ;
 var 84B7 bumper_rects_hi ; 
 var 84B9 slingshot_rects_lo ; 
 var 84BB slingshot_rects_hi ; 
-var 84A5 attract_messages ; message records shown in turn while nothing else is on the panel
+var 84A5 idle_messages ; message records shown in turn while no other message is on the panel
 var 6620 jackpot ; 
 var 6628 jackpot_start ; 
 var 6618 jackpot_step ; 
@@ -356,8 +356,8 @@ name 0000:29A6 reset_modes_for_game ;
 name 0000:29D1 reset_triggers_for_game ; 
 var 89D4 lamp_off_palette ; table's palette offset of the unlit lamp colors
 var 89D6 lamp_on_palette ; same for the lit colors
-var 84AD attract_lights_a ; light patterns of the attract show
-var 84AF attract_lights_b ; 
+var 84AD attract_messages ; message list of the attract mode
+var 84AF attract_tour
 var 84BD light_groups ; groups (award records whose +0 is the first light) completed by lighting all lights
 var 84BF lane_groups ; light groups rotated by the flippers
 var 84C3 drain_chains ; table 0: timer, reload, light group, trigger, sound
@@ -377,3 +377,9 @@ var 8AC8 bank_reset_delay ;
 var 8A92 group_flash_timer ; 
 var 8A94 group_flash ; 
 var 8ACF flipper_pressed ; 
+var 8AAB bonus_held ; set: end of ball shows the bonus held message and the next ball keeps the bonus
+var 8CF2 ball_start_x ; 24-bit, ball position in the plunger lane
+var 8CF6 ball_start_y ; 
+var 845D loops_for_award ; loop count that fires the loop award mode
+var 89C6 msg_count_width ; 
+var 7DF4 sprite_frames ; 
