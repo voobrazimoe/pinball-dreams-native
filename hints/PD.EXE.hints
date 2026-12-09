@@ -67,3 +67,23 @@ entry 0000:54EF
 name 0000:0000 start ; program entry: memory, video mode 13h, main loop
 name 0000:0089 main_loop ; calls the handler of the current game state
 var 8A8A game_state ; index into the state handler table at DS:8188
+
+name 0000:0FA3 fatal_error_exit ; stops sound, switches to text mode and exits with an error
+name 0000:0FBF print_string_at ; sets the text cursor column from CX and prints the DS:DX string
+name 0000:0FD0 set_text_cursor ; int 10h AH=2: sets the text cursor row, column and page
+name 0000:0FE1 get_text_cursor ; int 10h AH=3: reads the text cursor row and column
+name 0000:1A34 exit_program ; restores the keyboard handler, clears video and terminates
+name 0000:27AC save_file ; int 21h 3Ch/40h/3Eh: creates and writes a file
+name 0000:4BE5 check_environment ; checksums BIOS, disk and vector 41h to detect a changed environment
+name 0000:4C26 compute_environment_checksum ; int 21h 19h/36h: sums BIOS, drive, free space and vector 41h
+name 0000:4CEE parse_table_argument ; reads the table number from the PSP command line
+name 0000:4D1B dos_alloc_memory ; int 21h AH=48h: allocates a paragraph block
+name 0000:4D28 dos_free_memory ; int 21h AH=49h: frees a paragraph block
+name 0000:4D33 dos_resize_memory ; int 21h AH=4Ah: resizes a paragraph block
+name 0000:4D9F load_options ; loads DDPCOPTN.BIN into the options block, defaults on error
+name 0000:4E23 load_file ; int 21h 3Dh/3Fh/3Eh: loads a whole file in 32 KiB chunks
+var 96E1 file_handle ; open file handle used by save_file
+var 96E3 file_write_size ; number of bytes save_file writes
+var 83A9 checksum_low ; low word of the environment checksum
+var 83AB checksum_high ; high word of the environment checksum
+var 8440 saved_checksum ; last environment checksum
