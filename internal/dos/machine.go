@@ -60,6 +60,8 @@ type Machine struct {
 	OnFrame func(m *Machine) bool
 	// Sound, when set, plays what the game asks of its sound driver.
 	Sound *Sound
+	// Mouse answers int 33h.
+	Mouse Mouse
 	// Exec, when set, runs a program the menu starts (int 21h 4Bh) and
 	// returns when it ends; without it every exec reports success at once.
 	// path is the resolved file, tail the command tail without the CR.
@@ -227,6 +229,9 @@ func (m *Machine) SetKey(code uint8, down bool) {
 // SetBinding holds or releases the key named by a binding variable: a word
 // with the key_state byte index in the low byte and the bit mask in the high.
 func (m *Machine) SetBinding(v string, down bool) {
+	if _, ok := m.Prog.Vars[v]; !ok {
+		return
+	}
 	w := m.C.RW(m.DataSeg, m.Prog.Vars[v])
 	a := m.Prog.Vars["key_state"] + w&0xFF
 	b := m.C.RB(m.DataSeg, a)
@@ -445,9 +450,44 @@ func (m *Machine) int21() {
 }
 
 // mouse answers int 33h: no mouse for now, so the menu is driven by keys.
+// Mouse is the int 33h mouse: when Present, the program sees a two-button
+// mouse at X, Y (clamped to the range it sets) with Buttons down.
+type Mouse struct {
+	Present    bool
+	X, Y       int
+	Buttons    uint16
+	minX, maxX int
+	minY, maxY int
+}
+
+// Move moves the pointer by dx, dy within the program's range.
+func (o *Mouse) Move(dx, dy int) {
+	o.X = max(o.minX, min(o.maxX, o.X+dx))
+	o.Y = max(o.minY, min(o.maxY, o.Y+dy))
+}
+
 func (m *Machine) mouse() {
-	if m.C.AX == 0 {
-		m.C.AX, m.C.BX = 0, 0
+	c, o := m.C, &m.Mouse
+	switch c.AX {
+	case 0:
+		if !o.Present {
+			c.AX, c.BX = 0, 0
+			return
+		}
+		*o = Mouse{Present: true, Buttons: o.Buttons, maxX: 639, maxY: 199}
+		o.X, o.Y = 320, 100
+		c.AX, c.BX = 0xFFFF, 2
+	case 3:
+		c.BX, c.CX, c.DX = o.Buttons, uint16(o.X), uint16(o.Y)
+	case 4:
+		o.X, o.Y = int(int16(c.CX)), int(int16(c.DX))
+		o.Move(0, 0)
+	case 7:
+		o.minX, o.maxX = int(int16(c.CX)), int(int16(c.DX))
+		o.Move(0, 0)
+	case 8:
+		o.minY, o.maxY = int(int16(c.CX)), int(int16(c.DX))
+		o.Move(0, 0)
 	}
 }
 
