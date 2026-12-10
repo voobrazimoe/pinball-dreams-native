@@ -40,9 +40,9 @@ func main() {
 	wav := flag.String("wav", "", "also play the sound driver and write it as a 48 kHz WAV")
 	ported := flag.Bool("physics", false, "run the hand-written physics instead of the translated routines")
 	flag.Parse()
-	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment}
+	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs}
 	if strings.HasSuffix(strings.ToUpper(*exe), "PD2.EXE") {
-		prog = dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment}
+		prog = dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs}
 	}
 	var ks []key
 	for _, k := range strings.Split(*keys, ",") {
@@ -103,7 +103,7 @@ func main() {
 		}
 	}
 	if *ported {
-		if _, err := physics.Install(m.C, prog.Names, prog.Vars, prog.DataSeg); err != nil {
+		if _, err := physics.Install(m.C, prog); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

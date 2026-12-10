@@ -13,6 +13,7 @@ package physics
 import (
 	"fmt"
 
+	"pinballdreams/internal/dos"
 	"pinballdreams/internal/x86"
 )
 
@@ -24,6 +25,7 @@ type Ball struct {
 	v  vars
 
 	names map[string]uint16
+	cells uint16 // segment of the collision row index and cell lists
 }
 
 // call runs a routine of the program that is not ported yet.
@@ -56,15 +58,19 @@ type vars struct {
 }
 
 // Routines are the names of the routines this package replaces.
-var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce"}
+var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup"}
 
-// Install replaces the routines of the program bound to c. names and
-// vars are the program's tables from its hints file; ds is its data
-// segment.
-func Install(c *x86.CPU, names, vars map[string]uint16, ds uint16) (*Ball, error) {
-	b := &Ball{c: c, ds: ds, names: names}
-	if err := b.v.load(vars); err != nil {
+// Install replaces the routines of the program bound to c, using the
+// names, variables and segments of its hints file.
+func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
+	names := prog.Names
+	b := &Ball{c: c, ds: prog.DataSeg, names: names}
+	if err := b.v.load(prog.Vars); err != nil {
 		return nil, err
+	}
+	var ok bool
+	if b.cells, ok = prog.Segs["collision_index"]; !ok {
+		return nil, fmt.Errorf("physics: no segment collision_index in the hints")
 	}
 	if c.Ports == nil {
 		c.Ports = map[uint16]func(){}
@@ -76,6 +82,7 @@ func Install(c *x86.CPU, names, vars map[string]uint16, ds uint16) (*Ball, error
 		"udiv16":               b.udiv16,
 		"sdiv16":               b.sdiv16,
 		"ball_bounce":          b.ballBounce,
+		"collision_lookup":     b.collisionLookup,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]

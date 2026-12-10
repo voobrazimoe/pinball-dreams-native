@@ -110,7 +110,7 @@ func (e *Engine) SetTable(table int, ns int64) error {
 	m.Sound = dos.NewSound()
 	// the hand-written physics; PD_PHYSICS=translated keeps the translation
 	if prog.DataSeg != 0 && os.Getenv("PD_PHYSICS") != "translated" {
-		if _, err := physics.Install(m.C, prog.Names, prog.Vars, prog.DataSeg); err != nil {
+		if _, err := physics.Install(m.C, prog); err != nil {
 			return err
 		}
 	}

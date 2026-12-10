@@ -429,3 +429,4 @@ var 9772 rot_cos ; 24-bit cosine of the bounce frame: magnitude word, sign in th
 var 9778 rot_sin ; 24-bit sine of the bounce frame
 var 977C bounce_along ; speed along the surface during a bounce
 var 972B bounce_bias_y ; word added to the y speed before a bounce and taken off after it
+seg 12A6 collision_index ; row index of the current collision layer: per row a word offset and two cell counts
