@@ -471,3 +471,4 @@ var 6565 hold_start ; BCD value the hold pool starts from when the hold mode sta
 var 8CC6 trigger_unused ; cleared by fire_trigger, read nowhere
 var 8CCE trigger_value ; step offset, then the word queued with the mode (FFFFh start, 0 finish)
 var 8CDA trigger_player ; player bit the trigger works for
+var 8C95 double_scratch ; copy of the score the double routines add to itself

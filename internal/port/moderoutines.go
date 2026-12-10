@@ -50,10 +50,7 @@ func (b *Ball) awardExtraBall() {
 // locks.
 func (b *Ball) collectLockJackpot() {
 	c, v := b.c, &b.v
-	for i := uint16(0); i < 8; i += 2 {
-		c.AX = b.rw(v.jackpot + i)
-		b.ww(v.shownScore+i, c.AX)
-	}
+	b.showJackpot()
 	c.SetDL(1)
 	c.DI = c.BP
 	b.bcdAdd(c.DI, v.jackpot)
@@ -86,4 +83,80 @@ func (b *Ball) addHoldPool() {
 	c.BX = b.rw(v.playerRecord)
 	c.DI, c.BP = c.BX, v.holdPool
 	b.bcdAdd(c.DI, c.BP)
+}
+
+// doubleScore doubles the player's score (+0), doubleBonus the second
+// total (+8), through a copy in double_scratch.
+func (b *Ball) doubleScore() { b.doubleAt(0) }
+func (b *Ball) doubleBonus() { b.doubleAt(8) }
+
+func (b *Ball) doubleAt(off uint16) {
+	c, v := b.c, &b.v
+	c.ES = c.DS
+	c.BX = b.rw(v.playerRecord)
+	b.copyWords(c.BX+off, v.doubleScratch)
+	c.DI, c.BP = c.BX+off, v.doubleScratch
+	b.bcdAdd(c.DI, c.BP)
+}
+
+// copyWords copies 4 words from si to di like rep movsw (forward).
+func (b *Ball) copyWords(si, di uint16) {
+	c := b.c
+	c.SI, c.DI = si, di
+	for c.CX = 4; c.CX != 0; c.CX-- {
+		c.Movsw()
+	}
+}
+
+// holdBonus keeps the bonus for the next ball.
+func (b *Ball) holdBonus() { b.wb(b.v.bonusHeld, 0xFF) }
+
+// showProgressMessage shows the progress message for the player's loop
+// count (player record +16h), if the list has one.
+func (b *Ball) showProgressMessage() {
+	c, v := b.c, &b.v
+	c.CX = (b.rw(c.BP+0x16) - 1) << 1
+	bx, si := c.BX, c.SI
+	c.BX = b.rw(v.progressMessages)
+	c.SI = c.CX
+	c.CX = b.rw(c.BX + c.SI)
+	if int16(c.CX) >= 0 {
+		c.SetAL(b.rb(c.DI + 2))
+		if c.AL() >= b.rb(v.messagePrio) {
+			b.wb(v.messagePrio, c.AL())
+			b.ww(v.currentMessage, c.CX)
+			c.SI = c.CX
+			b.wb(c.SI+1, 0)
+		}
+	}
+	c.BX, c.SI = bx, si
+}
+
+// collectJackpot adds the jackpot to the score and resets it.
+func (b *Ball) collectJackpot() {
+	c, v := b.c, &b.v
+	b.showJackpot()
+	c.AX = c.DS
+	c.ES = c.AX
+	c.BX = b.rw(v.playerRecord)
+	c.DI, c.BP = c.BX, v.jackpot
+	b.bcdAdd(c.DI, c.BP)
+	b.copyWords(v.jackpotStart, v.jackpot)
+}
+
+// raiseJackpot adds the jackpot step to the jackpot and shows it.
+func (b *Ball) raiseJackpot() {
+	c, v := b.c, &b.v
+	c.DI, c.BP = v.jackpot, v.jackpotStep
+	b.bcdAdd(c.DI, c.BP)
+	b.showJackpot()
+}
+
+// showJackpot copies the jackpot to the score the panel texts show.
+func (b *Ball) showJackpot() {
+	c, v := b.c, &b.v
+	for i := uint16(0); i < 8; i += 2 {
+		c.AX = b.rw(v.jackpot + i)
+		b.ww(v.shownScore+i, c.AX)
+	}
 }

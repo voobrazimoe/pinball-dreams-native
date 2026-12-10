@@ -450,3 +450,5 @@ var 8CEB trigger_player ; player bit the trigger works for
 var 84D3 loop_mode ; mode that counts loops in the player record
 var 84D5 loop_award_mode
 var 84D7 count_mode_b ; second mode counted in the player record
+var 8CA6 double_scratch ; copy of the score the double routines add to itself
+var 84D9 progress_messages ; message per count of the loop mode
