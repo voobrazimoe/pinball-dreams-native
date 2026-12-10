@@ -181,8 +181,15 @@ func (m *Machine) hook(addr uint16) {
 				m.frame()
 			}
 		case m.frameLoop:
+			if m.DataByte("music_tick") != 0 {
+				return
+			}
+			// the driver's timer runs the menu's callback, which moves the
+			// pointer and sets music_tick; it ends in retf
 			m.frame()
-			c.WB(m.DataSeg, m.Prog.Vars["music_tick"], 1)
+			c.Push(c.CS)
+			c.Push(m.frameLoop)
+			c.Call(m.Prog.Names["menu_timer_callback"])
 		case m.keyLoops[0], m.keyLoops[1]:
 			m.frame()
 		}
