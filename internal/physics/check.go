@@ -19,6 +19,7 @@ var flagsOut = map[string]string{
 	"ball_bounce":          "",
 	"collision_lookup":     "CZS",
 	"ball_probe":           "CZ",
+	"flipper_sweep":        "",
 }
 
 // regsDead are registers a routine leaves behind that no caller reads.
@@ -26,6 +27,8 @@ var regsDead = map[string]string{
 	// bounce_and_restep calls ball_step_deltas next (AX) and the walk
 	// in ball_substep restores BX and DX from its stack
 	"ball_bounce": "AX BX DX",
+	// ball_substep reloads AX from rot_cos right after
+	"flipper_sweep": "AX",
 }
 
 // Check runs every port and its translated twin side by side: each call

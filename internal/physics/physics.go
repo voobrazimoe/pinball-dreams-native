@@ -60,7 +60,7 @@ type vars struct {
 }
 
 // Routines are the names of the routines this package replaces.
-var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe"}
+var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe", "flipper_sweep"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -86,6 +86,7 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"ball_bounce":          b.ballBounce,
 		"collision_lookup":     b.collisionLookup,
 		"ball_probe":           b.ballProbe,
+		"flipper_sweep":        b.flipperSweep,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]

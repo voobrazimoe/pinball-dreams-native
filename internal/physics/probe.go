@@ -38,7 +38,7 @@ func (b *Ball) shapeHit(p, x, y uint16) (kind, angle uint8, hit bool) {
 	}
 	kind = b.rb(p + 5)
 	b.wb(b.v.cellKind, kind) // even if the rows below miss
-	if kind&0x80 != 0 { // a solid box: straight up or down
+	if kind&0x80 != 0 {      // a solid box: straight up or down
 		return kind & 0x3F, kind&0x40<<1 | 0x40, true
 	}
 	rows := p + 6
