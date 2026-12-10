@@ -88,6 +88,9 @@ type vars struct {
 	lockChanged, multiballInterval                    uint16
 	timedModes, laneGroups, tickCounter               uint16
 	randomLights, randomAward, randomFlash            uint16
+	ballText, ballsLeft, shownScore, bonusText        uint16
+	bonusMultiplier, counterText                      uint16
+	scoreTexts                                        [4]uint16
 	holdMode, holdPool, holdStep, holdMessage         uint16
 	idleMessages, idlePtr, playerText                 uint16
 	activeMode, modeScript, triggerQueue, messagePrio uint16
@@ -104,7 +107,7 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"light_linked", "light_target", "bcd_add", "award_hit_score",
 	"clear_hit_state", "hole_release", "run_cell_event",
 	"mode_timers", "target_timers", "rotate_lane_lights", "light_random", "random_light_flash",
-	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update", "hold_award"}
+	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update", "hold_award", "update_score_panel"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -158,6 +161,7 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"light_update":         b.lightUpdate,
 		"mode_queue_update":    b.modeQueueUpdate,
 		"hold_award":           b.holdAward,
+		"update_score_panel":   b.updateScorePanel,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -233,6 +237,9 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.holdMode, "hold_mode"}, {&v.holdPool, "hold_pool"}, {&v.holdStep, "hold_step"},
 		{&v.holdMessage, "hold_message"}, {&v.idleMessages, "idle_messages"}, {&v.idlePtr, "idle_ptr"},
 		{&v.playerText, "player_text"},
+		{&v.ballText, "ball_text"}, {&v.ballsLeft, "balls_left"}, {&v.shownScore, "shown_score"},
+		{&v.scoreTexts[0], "score_text_a"}, {&v.scoreTexts[1], "score_text_b"}, {&v.scoreTexts[2], "score_text_c"}, {&v.scoreTexts[3], "score_text_d"},
+		{&v.bonusText, "bonus_text"}, {&v.bonusMultiplier, "bonus_multiplier"}, {&v.counterText, "counter_text"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},

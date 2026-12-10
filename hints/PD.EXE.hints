@@ -458,3 +458,12 @@ var 6575 hold_step ; BCD amount the hold pool changes by each frame
 var 84CC hold_message ; text that shows the hold pool
 var 8AC1 idle_ptr ; next entry of the idle message list
 var 666D player_text ; "PLAYER n" text of the panel
+var 8496 ball_text ; panel text with the player (+8) and ball (+12h) digits
+var 971B balls_left ; balls left after this one (ball number = 3 - balls_left + 1)
+var 8498 score_text_a ; panel texts that show the score just awarded (digits end at +13h)
+var 84CE score_text_b
+var 84D0 score_text_c
+var 84D2 score_text_d ; tables 2 and 3 only
+var 655D shown_score ; BCD score the score texts show
+var 849A bonus_text ; panel text with the bonus multiplier at +0Ah
+var 6DBF counter_text ; table 0: text with the player's counter (+10h of the record) at +5

@@ -40,6 +40,7 @@ var flagsOut = map[string]string{
 	"light_update":         "",
 	"mode_queue_update":    "",
 	"hold_award":           "",
+	"update_score_panel":   "",
 	"run_cell_event":       "",
 	"mode_timers":          "",
 	"target_timers":        "",
