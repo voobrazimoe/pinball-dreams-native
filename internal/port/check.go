@@ -42,6 +42,8 @@ var flagsOut = map[string]string{
 	"hold_award":           "",
 	"update_score_panel":   "",
 	"rules_update":         "",
+	"fire_award_trigger":   "",
+	"fire_trigger":         "",
 	"run_cell_event":       "",
 	"mode_timers":          "",
 	"target_timers":        "",

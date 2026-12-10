@@ -75,30 +75,31 @@ type vars struct {
 	mirrorWidth                         uint16
 	ballHeld, leftFrame, rightFrame     uint16
 
-	pendingEvent, detailLayer, layerLo, layerHi       uint16
-	hitHandlers                                       uint16
-	gameState, ballSprite, screenX, screenY           uint16
-	spriteFlags, ballLost                             uint16
-	playerBit, musicRequest                           uint16
-	holdInterval, holdCountdown, holdRecord           uint16
-	holdSteps, playerRecord, panelTimer               uint16
-	holeReleasing, holeBusy, currentMessage           uint16
-	queueStart, queueEnd                              uint16
-	eventList, lockHoles, locksArmed                  uint16
-	lockChanged, multiballInterval                    uint16
-	timedModes, laneGroups, tickCounter               uint16
-	randomLights, randomAward, randomFlash            uint16
-	ballText, ballsLeft, shownScore, bonusText        uint16
-	bonusMultiplier, counterText                      uint16
-	scoreTexts                                        [4]uint16
-	holdMode, holdPool, holdStep, holdMessage         uint16
-	idleMessages, idlePtr, playerText                 uint16
-	activeMode, modeScript, triggerQueue, messagePrio uint16
-	attractLights, drainStack, drainChains            uint16
-	ladderGroups, tableNumber, playerNumber           uint16
-	bankDelay, bankNext, groupFlashTimer              uint16
-	groupFlash, lightGroups                           uint16
-	rects, rectsLo, rectsHi                           [3]uint16 // bumpers (zone a), slingshots (zone b), targets
+	pendingEvent, detailLayer, layerLo, layerHi           uint16
+	hitHandlers                                           uint16
+	gameState, ballSprite, screenX, screenY               uint16
+	spriteFlags, ballLost                                 uint16
+	playerBit, musicRequest                               uint16
+	holdInterval, holdCountdown, holdRecord               uint16
+	holdSteps, playerRecord, panelTimer                   uint16
+	holeReleasing, holeBusy, currentMessage               uint16
+	queueStart, queueEnd                                  uint16
+	eventList, lockHoles, locksArmed                      uint16
+	lockChanged, multiballInterval                        uint16
+	timedModes, laneGroups, tickCounter                   uint16
+	randomLights, randomAward, randomFlash                uint16
+	holdStart, triggerUnused, triggerValue, triggerPlayer uint16
+	ballText, ballsLeft, shownScore, bonusText            uint16
+	bonusMultiplier, counterText                          uint16
+	scoreTexts                                            [4]uint16
+	holdMode, holdPool, holdStep, holdMessage             uint16
+	idleMessages, idlePtr, playerText                     uint16
+	activeMode, modeScript, triggerQueue, messagePrio     uint16
+	attractLights, drainStack, drainChains                uint16
+	ladderGroups, tableNumber, playerNumber               uint16
+	bankDelay, bankNext, groupFlashTimer                  uint16
+	groupFlash, lightGroups                               uint16
+	rects, rectsLo, rectsHi                               [3]uint16 // bumpers (zone a), slingshots (zone b), targets
 }
 
 // Routines are the names of the routines this package replaces.
@@ -107,7 +108,8 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"light_linked", "light_target", "bcd_add", "award_hit_score",
 	"clear_hit_state", "hole_release", "run_cell_event",
 	"mode_timers", "target_timers", "rotate_lane_lights", "light_random", "random_light_flash",
-	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update", "hold_award", "update_score_panel", "rules_update"}
+	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update", "hold_award", "update_score_panel", "rules_update",
+	"fire_award_trigger", "fire_trigger"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -163,6 +165,8 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"hold_award":           b.holdAward,
 		"update_score_panel":   b.updateScorePanel,
 		"rules_update":         b.rulesUpdate,
+		"fire_award_trigger":   b.fireAwardTrigger,
+		"fire_trigger":         b.fireTrigger,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -241,6 +245,8 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.ballText, "ball_text"}, {&v.ballsLeft, "balls_left"}, {&v.shownScore, "shown_score"},
 		{&v.scoreTexts[0], "score_text_a"}, {&v.scoreTexts[1], "score_text_b"}, {&v.scoreTexts[2], "score_text_c"}, {&v.scoreTexts[3], "score_text_d"},
 		{&v.bonusText, "bonus_text"}, {&v.bonusMultiplier, "bonus_multiplier"}, {&v.counterText, "counter_text"},
+		{&v.holdStart, "hold_start"}, {&v.triggerUnused, "trigger_unused"},
+		{&v.triggerValue, "trigger_value"}, {&v.triggerPlayer, "trigger_player"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
