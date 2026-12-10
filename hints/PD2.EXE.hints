@@ -462,3 +462,5 @@ var 6654 mode_busy_flag ; compared with 0 for the ZF a running mode routine retu
 var 84F1 roulette_random ; 128 random entry numbers for the roulette start
 var 979A hole2_captured ; set by check_hole_capture_2
 var 979C hole3_captured ; set by check_hole_capture_3
+seg 054B lamp_colors ; segment of the table palettes the lamp colors come from
+var 89D8 lamp_palette ; palette entries of the lamps (3 bytes each, by lamp index)

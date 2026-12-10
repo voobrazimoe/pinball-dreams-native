@@ -107,15 +107,13 @@ func (b *Ball) lightRefresh() {
 				shown++
 				continue
 			}
-			routine := "copy_palette_entry"
 			if want {
 				b.wb(shown, 0xFF)
-				routine = "lamp_on_color"
 			} else {
 				b.wb(shown, 0)
 			}
 			if c.SI = b.rw(l + 4); c.SI != 0 {
-				b.call(routine)
+				b.lampColor(want)
 			}
 			shown++
 			if left--; left == 0 {
