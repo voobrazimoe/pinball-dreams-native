@@ -63,6 +63,20 @@ func TestMenuRunsTable(t *testing.T) {
 	}
 	e.MouseMove(0, -1000)
 	run(3 * sec)
+	// the right flipper moves the pointer down too, and scrolls at the edge
+	top := scroll()
+	e.SetAction(Right, true)
+	run(3 * sec)
+	e.SetAction(Right, false)
+	if scroll() <= top {
+		t.Fatalf("right flipper held: scroll %d, was %d", scroll(), top)
+	}
+	e.SetAction(Left, true)
+	run(4 * sec)
+	e.SetAction(Left, false)
+	if scroll() >= top+1 && top != 0 {
+		t.Logf("left flipper held: scroll %d", scroll())
+	}
 	if scroll() >= before+1 && scroll() != 0 {
 		t.Logf("pointer at the top: scroll %d", scroll())
 	}

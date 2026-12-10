@@ -68,11 +68,15 @@ func (c *Core) Key(code uint8) {
 }
 func (c *Core) Release()             {}
 func (c *Core) PlungerDelta(d int32) { c.e.MouseMove(0, int(d)) }
-func (c *Core) PlungerTarget(int32)  {}
-func (c *Core) PlungerFire()         { c.e.Click() }
-func (c *Core) SetCRTSupport(bool)   {}
-func (c *Core) SetPresentation(bool) {}
-func (c *Core) Frame() *image.RGBA   { return c.e.Frame() }
+
+// MouseDelta moves the menu's pointer; hosts that have both axes call it
+// instead of PlungerDelta.
+func (c *Core) MouseDelta(dx, dy int32) { c.e.MouseMove(int(dx), int(dy)) }
+func (c *Core) PlungerTarget(int32)     {}
+func (c *Core) PlungerFire()            { c.e.Click() }
+func (c *Core) SetCRTSupport(bool)      {}
+func (c *Core) SetPresentation(bool)    {}
+func (c *Core) Frame() *image.RGBA      { return c.e.Frame() }
 func (c *Core) Advance(ns int64, pcm func([]byte) error) error {
 	c.e.Advance(ns, func(p []byte) { pcm(p) })
 	return nil

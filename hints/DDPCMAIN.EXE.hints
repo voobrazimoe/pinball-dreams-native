@@ -72,6 +72,7 @@ name 0000:3DAE set_mouse_range
 name 0000:41E5 play_music ; loads and starts a MOD through the sound driver
 name 0000:4348 run_sound_setup ; reads SOUND.CFG and runs the driver it names
 name 0000:4407 stop_music ; int 66h, when music runs
+name 0000:4421 menu_timer_callback ; the driver's timer callback (int 66h AL=0Bh): runs the pointer and screen hooks at 31C5/31C7/31C9, ticks the driver, sets music_tick
 var 134C selection ; 1-8 tables, 9 language, 10 the other screen
 var 1350 scroll_pos
 var 1356 music_on

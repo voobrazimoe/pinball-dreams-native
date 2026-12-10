@@ -152,9 +152,12 @@ func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Mac
 	m.Sound = dos.NewSound()
 	// the hand-written routines; PD_PORT=translated keeps the translation
 	if prog.DataSeg != 0 && os.Getenv("PD_PORT") != "translated" {
-		if _, err := port.Install(m.C, prog); err != nil {
+		b, err := port.Install(m.C, prog)
+		if err != nil {
 			return nil, err
 		}
+		// a new ball comes at once, as in Fantasies (mess, 2026-12-10)
+		b.QuickServe = true
 	}
 	return m, nil
 }
@@ -273,6 +276,18 @@ func (e *Engine) Frame() *image.RGBA { return e.img }
 // key_state bit of the binding the game has loaded, whatever key that is.
 func (e *Engine) SetAction(a Action, down bool) error {
 	var binding string
+	if e.InMenu() {
+		// the menu moves its pointer with the cursor keys: the left
+		// flipper up, the right flipper and the spring down; at the top
+		// or bottom edge the menu scrolls
+		switch a {
+		case Left:
+			e.m.SetKey(0xC8, down)
+		case Right, Spring:
+			e.m.SetKey(0xD0, down)
+		}
+		return nil
+	}
 	switch a {
 	case Left:
 		binding = "key_left_flipper"
@@ -280,11 +295,6 @@ func (e *Engine) SetAction(a Action, down bool) error {
 		binding = "key_right_flipper"
 	case Spring:
 		binding = "key_plunger"
-		if e.InMenu() {
-			// the menu moves its pointer with the cursor keys
-			e.m.SetKey(0xD0, down)
-			return nil
-		}
 	case Tilt:
 		binding = "key_nudge"
 		if e.ended {

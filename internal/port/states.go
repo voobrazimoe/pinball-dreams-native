@@ -168,7 +168,9 @@ func (b *Ball) stateBallLost() {
 			b.wb(c.BX+1, c.AL())
 			c.AX = ax
 		}
-		b.waitFrames(0x23)
+		if !b.QuickServe {
+			b.waitFrames(0x23)
+		}
 		c.DI = v.finalText
 	}
 	if b.rb(v.extraBalls) == 0 {
@@ -282,7 +284,10 @@ func (b *Ball) endOfBallBonus() {
 	}
 	b.waitFrames(0x1E)
 	b.call("show_tally_score")
-	b.waitFrames(0x1E)
+	// the quick serve goes on to the next ball without the last pauses
+	if !b.QuickServe {
+		b.waitFrames(0x1E)
+	}
 }
 
 // addCountPoints adds count_points to the player's score.
@@ -378,26 +383,50 @@ func (b *Ball) serveBall() {
 	c.AX = b.rw(c.BX + c.SI)
 	b.ww(v.playerRecord, c.AX)
 	b.wb(v.ballHeld, 0)
-	b.waitFrames(0x69)
-	b.wb(v.musicRequest, 3)
-	b.waitFrames(0xB4)
-	b.wb(v.effectRequest, 5)
-	b.waitFrames(0x2D)
-	b.wb(v.musicRequest, 1)
-	b.ww(v.tallyTimer, 0x46)
-	for {
-		b.call("serve_panel_text")
-		b.call("light_update")
-		b.ww(v.tallyTimer, b.rw(v.tallyTimer)-1)
-		if b.rw(v.tallyTimer) == 0 {
-			break
+	// the original's serve: a pause, the serve jingle (music 3), the
+	// ball's sound (effect 5), the music that waits for the plunger
+	// (music 1), the panel text for 46h frames; then the ball
+	serveFrame := -1
+	if b.QuickServe {
+		b.wb(v.musicRequest, 3)
+		serveFrame = 0
+	} else {
+		b.waitFrames(0x69)
+		b.wb(v.musicRequest, 3)
+		b.waitFrames(0xB4)
+		b.wb(v.effectRequest, 5)
+		b.waitFrames(0x2D)
+		b.wb(v.musicRequest, 1)
+		b.ww(v.tallyTimer, 0x46)
+		for {
+			b.call("serve_panel_text")
+			b.call("light_update")
+			b.ww(v.tallyTimer, b.rw(v.tallyTimer)-1)
+			if b.rw(v.tallyTimer) == 0 {
+				break
+			}
 		}
+		b.waitFrames(0x0F)
 	}
-	b.waitFrames(0x0F)
 	b.ballSpriteOn(true)
-	b.wb(v.flippersOff, 0xFF)
+	// the original keeps the flippers still until the ball leaves the
+	// lane; the quick serve gives them to the player at once
+	if !b.QuickServe {
+		b.wb(v.flippersOff, 0xFF)
+	}
 	b.call("ball_frame")
 	for {
+		// the quick serve: the jingle's sound and music on its own time,
+		// while the player has the ball
+		if serveFrame >= 0 {
+			switch serveFrame {
+			case 0xB4:
+				b.wb(v.effectRequest, 5)
+			case 0xB4 + 0x2D:
+				b.wb(v.musicRequest, 1)
+			}
+			serveFrame++
+		}
 		b.ww(v.tickCounter, b.rw(v.tickCounter)+1)
 		for _, r := range []string{"scroll_follow_ball", "ball_frame", "plunger_update", "light_update", "check_tilt"} {
 			b.call(r)

@@ -17,7 +17,11 @@ type Sound struct {
 	// MusicOff silences the module's notes; the game's effects still play
 	// (the shared app's M key; the original has no music switch).
 	MusicOff bool
-	Log      bool
+	// jingle is set while a jingle plays (a music track other than the
+	// background tracks 0 and 1); MusicOff leaves jingles audible, as
+	// Fantasies does
+	jingle bool
+	Log    bool
 
 	mods map[string]*modplayer.Module
 
@@ -44,6 +48,10 @@ func (s *Sound) int66(m *Machine) {
 		if s.Player != nil {
 			old = s.Player.Order
 			s.Player.Force(int(c.BX) & 0x7F)
+		}
+		// the game's music state holds the track it asked for
+		if seg, ok := m.Prog.Segs["music_state"]; ok {
+			s.jingle = c.RB(seg, 0) >= 2
 		}
 		status = old & 0xFF
 	case 0x13: // ES:DX: the game's far callback for position jumps
@@ -94,6 +102,10 @@ func (s *Sound) jump(next int) int {
 	}
 	al := int(c.AL())
 	*c = saved
+	if al&0x7F != next {
+		// the callback goes back to the music before the jingle
+		s.jingle = false
+	}
 	if s.Log {
 		fmt.Fprintf(os.Stderr, "jump frame %d to %d, callback %d\n", s.m.Frame, next, al)
 	}
@@ -121,7 +133,7 @@ func (s *Sound) Render(n int) []byte {
 	if s.Player == nil {
 		return make([]byte, n*modplayer.BytesPerFrame)
 	}
-	s.Player.MusicOff = s.MusicOff
+	s.Player.MusicOff = s.MusicOff && !s.jingle
 	out := s.Player.Render(n)
 	if s.Volume < 256 {
 		for i := 0; i+1 < len(out); i += 2 {
