@@ -22,6 +22,12 @@ entry 0000:0DD2
 entry 0000:0DD9
 entry 0000:0DE0
 entry 0000:0DE1
+; history screen item handlers (word table at DS:D2ED of the image)
+entry 0000:3599
+entry 0000:35DC
+entry 0000:361F
+entry 0000:3662
+entry 0000:36A4
 
 # --- Deluxe menu (DDPCMAIN.EXE) ---
 name 0000:0000 start ; sets DS, checks memory, runs the intro, then the menu loop; on exit prints the message for the exit code
@@ -81,6 +87,7 @@ var 1358 mouse_present
 var 1359 mouse_x
 var 135B mouse_y
 var 1362 key_state
+var 31B7 last_scancode ; the keyboard handler stores each make or break code here (key definition reads it)
 var 0D19 game_programs ; PD.EXE, PD2.EXE
 var 0D1D game_folders ; ..\DREAMS1, ..\DREAMS2
 var 0D4C menu_hotspots

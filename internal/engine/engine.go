@@ -49,6 +49,9 @@ type Programs struct {
 	// Menu is DDPCMAIN.EXE; when set and the game has DELUXE, the engine
 	// starts in the menu, which runs the tables.
 	Menu dos.Program
+	// Saves is the folder for what the games write (high scores, options);
+	// empty drops the writes.
+	Saves string
 }
 
 type Engine struct {
@@ -129,7 +132,9 @@ func (e *Engine) launch(m *dos.Machine, ns int64) {
 	e.run, e.done = make(chan bool), make(chan bool)
 	m.OnFrame = e.handshake
 	go func() {
-		m.Run()
+		if why, err := m.Run(); err != nil || os.Getenv("PD_DEBUG") != "" {
+			fmt.Fprintf(os.Stderr, "machine stopped at frame %d: %s %v\n", m.Frame, why, err)
+		}
 		close(e.done)
 	}()
 	if _, ok := <-e.done; !ok { // first frame
@@ -152,6 +157,7 @@ func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Mac
 		return nil, err
 	}
 	m.Sound = dos.NewSound()
+	m.Saves = e.progs.Saves
 	// the hand-written routines; PD_PORT=translated keeps the translation
 	if prog.DataSeg != 0 && os.Getenv("PD_PORT") != "translated" {
 		b, err := port.Install(m.C, prog)
@@ -288,6 +294,9 @@ func (e *Engine) SetAction(a Action, down bool) error {
 			e.m.SetKey(0xC8, down)
 		case Right, Spring:
 			e.m.SetKey(0xD0, down)
+		case Tilt:
+			// Space: a key for the options' key definition
+			e.m.SetKey(0x39, down)
 		}
 		return nil
 	}

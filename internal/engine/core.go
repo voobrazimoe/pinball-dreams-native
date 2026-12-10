@@ -36,6 +36,9 @@ type Core struct {
 // LoadCore starts the Deluxe menu when the build has it and the game has
 // DELUXE, else the table played last of the game in data.
 func LoadCore(progs Programs, data, state string, ns int64) (*Core, error) {
+	if progs.Saves == "" && state != "" {
+		progs.Saves = filepath.Join(state, "saves")
+	}
 	if progs.Menu.New != nil && os.Getenv("PD_MENU") != "off" {
 		if e, err := LoadMenu(progs, data, ns); err == nil {
 			return &Core{e: e, state: state}, nil

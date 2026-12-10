@@ -40,6 +40,7 @@ type Program struct {
 
 type file struct {
 	r    io.ReadSeeker
+	w    io.Writer // nil: writes are dropped
 	c    io.Closer
 	keep bool
 }
@@ -48,10 +49,14 @@ type stop struct{ why string }
 
 // Machine is one run of the program.
 type Machine struct {
-	C       *x86.CPU
-	Prog    Program
-	Dir     string // folder of the EXE
-	Root    string // folder above it (c:\deluxe\...)
+	C    *x86.CPU
+	Prog Program
+	Dir  string // folder of the EXE
+	Root string // folder above it (c:\deluxe\...)
+	// Saves takes the files the program writes (high scores, options), laid
+	// out like Root; they shadow Root's files. Empty drops writes, so the
+	// player's game folder is never changed.
+	Saves   string
 	DataSeg uint16
 	Frame   int
 	VGA     *vga.VGA
@@ -231,6 +236,11 @@ func (m *Machine) SetKey(code uint8, down bool) {
 		b &^= bit
 	}
 	m.C.WB(m.DataSeg, a, b)
+	if v, ok := m.Prog.Vars["last_scancode"]; ok {
+		// the menu's keyboard handler keeps the last code (80h set for
+		// E0-prefixed keys), make or break
+		m.C.WB(m.DataSeg, v, code)
+	}
 }
 
 // SetBinding holds or releases the key named by a binding variable: a word
@@ -391,28 +401,56 @@ func (m *Machine) int21() {
 	case 0x3D:
 		p := m.path(c.DS, c.DX)
 		var f *file
-		if r, err := os.Open(p); err == nil {
-			f = &file{r: r, c: r}
-		} else if strings.EqualFold(filepath.Base(p), "SOUND.CFG") {
-			// written by SETSOUND.EXE; stand in for "no sound card"
-			f = &file{r: bytes.NewReader([]byte("NOSOUND.SDR\x00\x00\x00"))}
-		} else {
+		if c.AL()&3 != 0 && m.Saves != "" {
+			// opened for writing: work on the copy in Saves
+			if w, err := m.writable(p, false); err == nil {
+				f = &file{r: w, w: w, c: w}
+			}
+		}
+		if f == nil {
+			f = m.openRead(p)
+		}
+		if f == nil {
 			c.AX, c.CF = 2, true
 			return
 		}
 		m.open(f)
 	case 0x3C:
-		// writes are dropped: the player's folder is never changed
-		m.open(&file{r: bytes.NewReader(nil)})
+		p := m.path(c.DS, c.DX)
+		if m.Saves == "" {
+			m.open(&file{r: bytes.NewReader(nil)})
+			return
+		}
+		w, err := m.writable(p, true)
+		if err != nil {
+			c.AX, c.CF = 3, true
+			return
+		}
+		m.open(&file{r: w, w: w, c: w})
 	case 0x3F:
 		f := m.files[c.BX]
+		if f == nil {
+			c.AX, c.CF = 6, true // invalid handle
+			return
+		}
 		buf := make([]byte, c.CX)
 		n, _ := io.ReadFull(f.r, buf)
 		a := int(c.DS)*16 + int(c.DX)
 		copy(c.Mem[a:a+n], buf[:n])
 		c.AX, c.CF = uint16(n), false
 	case 0x40:
-		c.AX, c.CF = c.CX, false
+		f := m.files[c.BX]
+		if f == nil || f.w == nil {
+			c.AX, c.CF = c.CX, false
+			return
+		}
+		a := int(c.DS)*16 + int(c.DX)
+		n, err := f.w.Write(c.Mem[a : a+int(c.CX)])
+		if err != nil {
+			c.AX, c.CF = 0x1D, true
+			return
+		}
+		c.AX, c.CF = uint16(n), false
 	case 0x3E:
 		if f := m.files[c.BX]; f != nil {
 			if f.c != nil {
@@ -423,6 +461,10 @@ func (m *Machine) int21() {
 		c.CF = false
 	case 0x42:
 		f := m.files[c.BX]
+		if f == nil {
+			c.AX, c.CF = 6, true
+			return
+		}
 		pos, _ := f.r.Seek(int64(uint32(c.CX)<<16|uint32(c.DX)), int(c.AL()))
 		c.AX, c.DX, c.CF = uint16(pos), uint16(pos>>16), false
 	case 0x09:
@@ -496,6 +538,55 @@ func (m *Machine) mouse() {
 		o.minY, o.maxY = int(int16(c.CX)), int(int16(c.DX))
 		o.Move(0, 0)
 	}
+}
+
+// openRead opens p for reading: the copy in Saves first, then Root.
+func (m *Machine) openRead(p string) *file {
+	for _, n := range []string{m.saved(p), p} {
+		if r, err := os.Open(n); err == nil {
+			return &file{r: r, c: r}
+		}
+	}
+	if strings.EqualFold(filepath.Base(p), "SOUND.CFG") {
+		// written by SETSOUND.EXE; stand in for "no sound card"
+		return &file{r: bytes.NewReader([]byte("NOSOUND.SDR\x00\x00\x00"))}
+	}
+	return nil
+}
+
+// saved is where p (a file under Root) goes in Saves: the same folders,
+// upper case like DOS names. Outside Root or without Saves it is p.
+func (m *Machine) saved(p string) string {
+	rel, err := filepath.Rel(m.Root, p)
+	if m.Saves == "" || err != nil || strings.HasPrefix(rel, "..") {
+		return p
+	}
+	return filepath.Join(m.Saves, strings.ToUpper(rel))
+}
+
+// writable opens p's copy in Saves for reading and writing: emptied when
+// create, else copied from Root the first time.
+func (m *Machine) writable(p string, create bool) (*os.File, error) {
+	s := m.saved(p)
+	if s == p {
+		return nil, os.ErrPermission
+	}
+	if err := os.MkdirAll(filepath.Dir(s), 0o700); err != nil {
+		return nil, err
+	}
+	if create {
+		return os.Create(s)
+	}
+	if _, err := os.Stat(s); err != nil {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(s, b, 0o600); err != nil {
+			return nil, err
+		}
+	}
+	return os.OpenFile(s, os.O_RDWR, 0)
 }
 
 func (m *Machine) open(f *file) {

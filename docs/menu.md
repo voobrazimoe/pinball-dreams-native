@@ -24,9 +24,17 @@ Names are in `hints/DDPCMAIN.EXE.hints`.
      `run_game` changes to `..\DREAMS1` or `..\DREAMS2` and runs `PD.EXE` or
      `PD2.EXE` with the table digit 0-3 on the command line. Back in the menu
      it reloads the screen and the hiscores.
-   - 9: `language_screen` (probably).
-   - 10: `other_screen`, a screen with its own data segment (probably the
-     credits or the history).
+   - 9 (F9): `language_screen` (five flags), then `after_language`: a
+     pinball history browser (Name, Factory, Design, Year, Exit; picture
+     `DDPCHIST.VGA`). Its item screens switch to a VESA 640x480 mode
+     (int 10h 4F00/4F01/4F02, banks with 4F05), which the port does not
+     emulate yet: they stay black. The item handlers are reached through a
+     word table (DS:D2ED of the image), listed as entries in the hints.
+   - 10 (F10): `other_screen`, the options: number of balls, in-game music,
+     colour or mono, table angle (difficulty), the four game keys, low or
+     high resolution. OK writes the 13 bytes of `C:\DELUXE\DDPCOPTN.BIN`
+     (see formats.md). The key definition reads the keyboard handler's
+     last code (`last_scancode`) and refuses a key already taken.
 5. On exit, `exit_with_code` prints the message for the code and returns to
    DOS.
 

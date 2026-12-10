@@ -236,6 +236,12 @@ DOS keeps a current folder per drive. The machine runs the game from D:
 (the CD in the GOG setup): PD.EXE selects C:, changes to \DELUXE to load
 the sound driver, and goes back to D:, whose folder stays DREAMS1.
 
+Files the programs write (high scores on quitting a table, the options
+from the menu's F10 screen) go to `Programs.Saves`, laid out like the game
+folder with upper case names; a saved copy shadows the game's file when it
+is read. The desktop and macOS apps use `saves` in their state folder; an
+empty Saves drops the writes. The player's game folder is never changed.
+
 `cmd/pdmenu` runs the menu headless with keys and screenshots:
 
     go run -tags recomp ./cmd/pdmenu -frames 900 \
