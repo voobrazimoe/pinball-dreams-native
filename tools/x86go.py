@@ -447,6 +447,26 @@ class Gen:
             if len(q) == 3 and q[0] == 'seg':
                 nm.append('"%s": 0x%04X,' % (q[2], int(q[1], 16) + LOAD))
         nm.append('}')
+        nm.append('// Table setups from the hints file: table, kind (0 word ADDR')
+        nm.append('// VALUE, 1 si ADDR, 2 call routine), two operands.')
+        nm.append('var Setup = [][4]uint16{')
+        routines = {}
+        for line in open(self.hints):
+            q = line.split(';')[0].split()
+            if len(q) == 3 and q[0] == 'name':
+                routines[q[2]] = int(q[1].split(':')[1], 16)
+        for line in open(self.hints):
+            q = line.split(';')[0].split()
+            if not q or q[0] != 'setup':
+                continue
+            t = int(q[1])
+            if q[2] == 'word':
+                nm.append('{%d, 0, 0x%s, 0x%s},' % (t, q[3], q[4]))
+            elif q[2] == 'si':
+                nm.append('{%d, 1, 0x%s, 0},' % (t, q[3]))
+            elif q[2] == 'call':
+                nm.append('{%d, 2, 0x%04X, 0},' % (t, routines[q[3]]))
+        nm.append('}')
         parts.append('\n'.join(nm) + '\n')
         bodies = []
         for e in sorted(self.entries):

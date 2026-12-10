@@ -30,8 +30,8 @@ func programs(t *testing.T) []program {
 		t.Skip("PD_GAME_DIR not set")
 	}
 	return []program{
-		{filepath.Join(dir, "DREAMS1", "PD.EXE"), dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs}, pd.DataSegment, "PD"},
-		{filepath.Join(dir, "DREAMS2", "PD2.EXE"), dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs}, pd2.DataSegment, "PD2"},
+		{filepath.Join(dir, "DREAMS1", "PD.EXE"), dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup}, pd.DataSegment, "PD"},
+		{filepath.Join(dir, "DREAMS2", "PD2.EXE"), dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup}, pd2.DataSegment, "PD2"},
 	}
 }
 

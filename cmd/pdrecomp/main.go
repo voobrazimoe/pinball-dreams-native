@@ -40,9 +40,9 @@ func main() {
 	wav := flag.String("wav", "", "also play the sound driver and write it as a 48 kHz WAV")
 	ported := flag.Bool("port", false, "run the hand-written routines (internal/port) instead of the translated ones")
 	flag.Parse()
-	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs}
+	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup}
 	if strings.HasSuffix(strings.ToUpper(*exe), "PD2.EXE") {
-		prog = dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs}
+		prog = dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup}
 	}
 	var ks []key
 	for _, k := range strings.Split(*keys, ",") {
