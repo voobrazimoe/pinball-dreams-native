@@ -445,3 +445,6 @@ var 8A8D lock_changed ; FF when a lock hole locked a ball this frame
 var 8A9F multiball_interval ; frames between the steps of the multiball release
 var 96F3 tick_counter ; counts frames, picks the random light
 var 8A9D random_flash ; FF while the random lights flash
+name 0000:2BC3 light_update ; per-frame light work of the rules: animation, lamp palette, draining chains, ladder blinks (keeps every register)
+var 89B8 attract_lights ; FF in attract mode: every light shows its blink state
+var 65A7 drain_stack ; scratch list of the lit lights of a draining chain

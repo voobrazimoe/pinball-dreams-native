@@ -37,6 +37,7 @@ var flagsOut = map[string]string{
 	"check_light_groups":   "",
 	"target_bank_reset":    "",
 	"light_group_flash":    "",
+	"light_update":         "",
 	"run_cell_event":       "",
 	"mode_timers":          "",
 	"target_timers":        "",
