@@ -426,3 +426,11 @@ var 89C9 attract_lights ; FF in attract mode: every light shows its blink state
 var 667A drain_stack ; scratch list of the lit lights of a draining chain
 var 8ACA active_mode ; mode record whose routine runs every frame until it reports done
 var 8ADD mode_script_running ; FF while a mode script runs
+name 0000:428D bcd_sub ; [DI] -= [BP], BCD score; SF set when it went below zero
+name 0000:2E63 show_text ; draws the FFh-ended text at DI on the panel
+name 0000:2ED1 show_player_score ; draws the current player's score on the panel
+name 0000:2CF9 play_idle_message ; one step of idle message DI; ZF when it is done
+var 6648 hold_step ; BCD amount the hold pool changes by each frame
+var 84DD hold_message ; text that shows the hold pool
+var 8AD2 idle_ptr ; next entry of the idle message list
+var 6740 player_text ; "PLAYER n" text of the panel

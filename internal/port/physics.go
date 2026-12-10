@@ -88,6 +88,8 @@ type vars struct {
 	lockChanged, multiballInterval                    uint16
 	timedModes, laneGroups, tickCounter               uint16
 	randomLights, randomAward, randomFlash            uint16
+	holdMode, holdPool, holdStep, holdMessage         uint16
+	idleMessages, idlePtr, playerText                 uint16
 	activeMode, modeScript, triggerQueue, messagePrio uint16
 	attractLights, drainStack, drainChains            uint16
 	ladderGroups, tableNumber, playerNumber           uint16
@@ -102,7 +104,7 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"light_linked", "light_target", "bcd_add", "award_hit_score",
 	"clear_hit_state", "hole_release", "run_cell_event",
 	"mode_timers", "target_timers", "rotate_lane_lights", "light_random", "random_light_flash",
-	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update"}
+	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update", "hold_award"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -155,6 +157,7 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"light_group_flash":    b.lightGroupFlash,
 		"light_update":         b.lightUpdate,
 		"mode_queue_update":    b.modeQueueUpdate,
+		"hold_award":           b.holdAward,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -227,6 +230,9 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.ladderGroups, "ladder_groups"}, {&v.tableNumber, "table_number"}, {&v.playerNumber, "player_number"},
 		{&v.activeMode, "active_mode"}, {&v.modeScript, "mode_script_running"},
 		{&v.triggerQueue, "trigger_queue"}, {&v.messagePrio, "current_message_prio"},
+		{&v.holdMode, "hold_mode"}, {&v.holdPool, "hold_pool"}, {&v.holdStep, "hold_step"},
+		{&v.holdMessage, "hold_message"}, {&v.idleMessages, "idle_messages"}, {&v.idlePtr, "idle_ptr"},
+		{&v.playerText, "player_text"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
