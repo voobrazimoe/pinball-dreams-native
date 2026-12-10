@@ -195,6 +195,11 @@ func (e *Engine) Advance(ns int64, sink func([]byte)) {
 	}
 }
 
+// next is the host clock at which the next frame is due.
+func (e *Engine) next() int64 {
+	return e.start + int64(float64(e.ticks+1)*1e9/TickHz)
+}
+
 // Frame is the last rendered frame; it is reused by the next Advance.
 func (e *Engine) Frame() *image.RGBA { return e.img }
 
