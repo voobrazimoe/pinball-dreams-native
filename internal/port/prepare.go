@@ -200,3 +200,26 @@ func (b *Ball) nextPlayerOrGameOver() {
 	b.wb(v.playerBit, 1)
 	b.serveNextBall()
 }
+
+// statePlay is one frame of play (game state 5): the ball, the tilt,
+// the plunger, the rules and the scroll. A lost ball goes to state 6;
+// Esc stops the music and goes back to the attract mode (state 2).
+func (b *Ball) statePlay() {
+	c, v := b.c, &b.v
+	b.ww(v.tickCounter, b.rw(v.tickCounter)+1)
+	// through the routine table, so the check still compares each one
+	for _, r := range []string{"scroll_follow_ball", "ball_frame", "check_tilt", "plunger_update", "rules_update", "scroll_update"} {
+		b.call(r)
+	}
+	if b.rb(v.ballLost) != 0 {
+		b.ww(v.gameState, 6)
+	}
+	c.BX = v.keyState
+	c.AX = 0x200
+	c.SetAL(b.rb(c.BX + uint16(c.AL())))
+	if c.AH()&c.AL() != 0 {
+		b.call("clear_keyboard_state")
+		b.wb(v.musicAll, 0)
+		b.ww(v.gameState, 2)
+	}
+}

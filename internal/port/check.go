@@ -114,10 +114,10 @@ var flagsOut = map[string]string{
 
 // unchecked ports cannot be compared on their own: the translated
 // hit_dispatch ends with a ret into its handler, which its caller then
-// runs (it is checked as part of ball_substep); tally_bonus and
+// runs (it is checked as part of ball_substep); tally_bonus, state_play and
 // scroll_update wait for frames inside, and a frame cannot be run twice.
 // The dumps of whole games cover them.
-var unchecked = map[string]bool{"hit_dispatch": true, "tally_bonus": true, "scroll_update": true}
+var unchecked = map[string]bool{"hit_dispatch": true, "tally_bonus": true, "scroll_update": true, "state_play": true}
 
 // regsDead are registers a routine leaves behind that no caller reads.
 var regsDead = map[string]string{
