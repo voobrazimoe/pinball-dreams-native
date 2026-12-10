@@ -23,13 +23,13 @@ the engine.)
 
 ## M turns the music off
 
-As in Fantasies and the Amiga versions, M switches the background music
+As in Fantasies (also its Amiga CD32 version), M switches the background music
 off and on during a game. Jingles and the game's effects still play. The
 original PC version has no music switch.
 
 ## Enter starts a game
 
-As in Fantasies and the Amiga versions, Enter starts a game for one player
+As in Fantasies, Enter starts a game for one player
 in the attract mode (as F1), and takes the shown letter in the high score
 entry (as the nudge key).
 
@@ -41,6 +41,6 @@ frames, so typed letters and the confirmation are not missed.
 
 ## The mouse works the plunger
 
-As in Fantasies and the Amiga CD32 version, while a ball waits in the
+As in Fantasies (also its Amiga CD32 version), while a ball waits in the
 plunger lane the mouse pulled back holds the plunger, and a click or a
 move forward lets it go. The pull grows a step a frame, as with the key.
