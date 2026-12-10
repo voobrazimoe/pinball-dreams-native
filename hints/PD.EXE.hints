@@ -510,3 +510,7 @@ var 6582 tally_unit_start
 var 8CBE tally_unit_ptr ; scratch pointer of the subtraction
 var 8CC2 tally_score_ptr ; scratch pointer to tally_score
 var 8CD2 tally_nibble ; the bonus digit being counted
+var 9739 nudge_key_held ; FF while the nudge key is still down from the last nudge
+var 8CE3 plunger_lane_y ; the plunger only shoots a ball at or below this line (minus 1)
+var 8CE7 plunger_lane_x ; ... and at or right of this column
+var 7D60 plunger_draw ; sprite draw record of the plunger: +0 flags, +2 y, +4 x (pixels)

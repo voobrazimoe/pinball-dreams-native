@@ -76,43 +76,46 @@ type vars struct {
 	mirrorWidth                         uint16
 	ballHeld, leftFrame, rightFrame     uint16
 
-	pendingEvent, detailLayer, layerLo, layerHi                         uint16
-	hitHandlers                                                         uint16
-	gameState, ballSprite, screenX, screenY                             uint16
-	spriteFlags, ballLost                                               uint16
-	playerBit, musicRequest                                             uint16
-	holdInterval, holdCountdown, holdRecord                             uint16
-	holdSteps, playerRecord, panelTimer                                 uint16
-	holeReleasing, holeBusy, currentMessage                             uint16
-	queueStart, queueEnd                                                uint16
-	eventList, lockHoles, locksArmed                                    uint16
-	lockChanged, multiballInterval                                      uint16
-	timedModes, laneGroups, tickCounter                                 uint16
-	randomLights, randomAward, randomFlash                              uint16
-	tallyMessage, tallyTimer, tallyDigit, tallyUnit, tallyUnitStart     uint16
-	tallyUnitPtr, tallyScorePtr, tallyNibble                            uint16
-	textColumn, msgIdle, msgBlinkReload, msgBlinkCount, msgBlinkPhase   uint16
-	msgBlinkTimes, msgScroll, msgTime, msgFade, msgFadeSrc, msgFadeMore uint16
-	msgChars, blankText, fadeText, tallyScore                           uint16
-	lampOnPalette, lampOffPalette, lampPalette                          uint16
-	hole2, hole3                                                        uint16
-	rouletteRunning, roulettePos, rouletteDelay, rouletteSpeed          uint16
-	rouletteText, rouletteList, rouletteRandom, modeDone, modeBusy      uint16
-	doubleScratch, bonusHeld, progressMessages, jackpotStep             uint16
-	extraBallLight, extraBalls, jackpot, jackpotStart                   uint16
-	loopMode, loopAwardMode, countModeB, loopsForAward                  uint16
-	holdStart, triggerUnused, triggerValue, triggerPlayer               uint16
-	ballText, ballsLeft, shownScore, bonusText                          uint16
-	bonusMultiplier, counterText                                        uint16
-	scoreTexts                                                          [4]uint16
-	holdMode, holdPool, holdStep, holdMessage                           uint16
-	idleMessages, idlePtr, playerText                                   uint16
-	activeMode, modeScript, triggerQueue, messagePrio                   uint16
-	attractLights, drainStack, drainChains                              uint16
-	ladderGroups, tableNumber, playerNumber                             uint16
-	bankDelay, bankNext, groupFlashTimer                                uint16
-	groupFlash, lightGroups                                             uint16
-	rects, rectsLo, rectsHi                                             [3]uint16 // bumpers (zone a), slingshots (zone b), targets
+	pendingEvent, detailLayer, layerLo, layerHi                             uint16
+	hitHandlers                                                             uint16
+	gameState, ballSprite, screenX, screenY                                 uint16
+	spriteFlags, ballLost                                                   uint16
+	playerBit, musicRequest                                                 uint16
+	holdInterval, holdCountdown, holdRecord                                 uint16
+	holdSteps, playerRecord, panelTimer                                     uint16
+	holeReleasing, holeBusy, currentMessage                                 uint16
+	queueStart, queueEnd                                                    uint16
+	eventList, lockHoles, locksArmed                                        uint16
+	lockChanged, multiballInterval                                          uint16
+	timedModes, laneGroups, tickCounter                                     uint16
+	randomLights, randomAward, randomFlash                                  uint16
+	tiltWindow, nudgeCount, nudgePhase, keyNudge, keyPlunger, plungerSprite uint16
+	plungerPull, nudgeKeyHeld, plungerLaneY, plungerLaneX, plungerDraw      uint16
+	modesPerBall, triggersPerBall                                           uint16
+	tallyMessage, tallyTimer, tallyDigit, tallyUnit, tallyUnitStart         uint16
+	tallyUnitPtr, tallyScorePtr, tallyNibble                                uint16
+	textColumn, msgIdle, msgBlinkReload, msgBlinkCount, msgBlinkPhase       uint16
+	msgBlinkTimes, msgScroll, msgTime, msgFade, msgFadeSrc, msgFadeMore     uint16
+	msgChars, blankText, fadeText, tallyScore                               uint16
+	lampOnPalette, lampOffPalette, lampPalette                              uint16
+	hole2, hole3                                                            uint16
+	rouletteRunning, roulettePos, rouletteDelay, rouletteSpeed              uint16
+	rouletteText, rouletteList, rouletteRandom, modeDone, modeBusy          uint16
+	doubleScratch, bonusHeld, progressMessages, jackpotStep                 uint16
+	extraBallLight, extraBalls, jackpot, jackpotStart                       uint16
+	loopMode, loopAwardMode, countModeB, loopsForAward                      uint16
+	holdStart, triggerUnused, triggerValue, triggerPlayer                   uint16
+	ballText, ballsLeft, shownScore, bonusText                              uint16
+	bonusMultiplier, counterText                                            uint16
+	scoreTexts                                                              [4]uint16
+	holdMode, holdPool, holdStep, holdMessage                               uint16
+	idleMessages, idlePtr, playerText                                       uint16
+	activeMode, modeScript, triggerQueue, messagePrio                       uint16
+	attractLights, drainStack, drainChains                                  uint16
+	ladderGroups, tableNumber, playerNumber                                 uint16
+	bankDelay, bankNext, groupFlashTimer                                    uint16
+	groupFlash, lightGroups                                                 uint16
+	rects, rectsLo, rectsHi                                                 [3]uint16 // bumpers (zone a), slingshots (zone b), targets
 }
 
 // Routines are the names of the routines this package replaces.
@@ -126,7 +129,8 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"mode_step_and_light", "award_extra_ball", "collect_lock_jackpot", "add_hold_pool",
 	"double_score", "double_bonus", "hold_bonus", "show_progress_message", "collect_jackpot", "raise_jackpot", "spin_roulette",
 	"check_hole_capture", "check_hole_capture_2", "check_hole_capture_3", "set_bonus_multiplier_2", "set_bonus_multiplier_3", "set_bonus_multiplier_4", "set_bonus_multiplier_5", "set_bonus_multiplier_6", "set_bonus_multiplier_7", "set_bonus_multiplier_8", "set_bonus_multiplier_9", "set_bonus_multiplier_10", "lamp_on_color", "copy_palette_entry", "reset_locks",
-	"show_text", "show_player_score", "show_total_score", "show_tally_score", "play_message", "play_idle_message", "tally_bonus", "tally_step", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
+	"show_text", "show_player_score", "show_total_score", "show_tally_score", "play_message", "play_idle_message", "tally_bonus", "tally_step",
+	"light_groups_clear_forced", "reset_modes_for_ball", "reset_triggers_for_ball", "reset_modes_for_game", "reset_triggers_for_game", "check_tilt", "plunger_update", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -147,87 +151,94 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		c.Ports = map[uint16]func(){}
 	}
 	ports := map[string]func(){
-		"ball_step_deltas":        b.stepDeltas,
-		"flippers_and_gravity":    b.flippersAndGravity,
-		"flipper_update":          func() { b.flipperUpdate(c.BX, !c.ZF) },
-		"udiv16":                  b.udiv16,
-		"sdiv16":                  b.sdiv16,
-		"ball_bounce":             b.ballBounce,
-		"collision_lookup":        b.collisionLookup,
-		"ball_probe":              b.ballProbe,
-		"flipper_sweep":           b.flipperSweep,
-		"ball_substep":            b.ballSubstep,
-		"hit_dispatch":            b.hitDispatch,
-		"bounce_and_restep":       b.bounceAndRestep,
-		"ball_frame":              b.ballFrame,
-		"find_zone_hit":           func() { b.findZoneHit(c.SI, c.CL()) },
-		"find_bumper_hit":         func() { b.findZoneHit(b.rw(b.v.rects[0]), 2) },
-		"find_slingshot_hit":      func() { b.findZoneHit(b.rw(b.v.rects[1]), 6) },
-		"find_target_hit":         b.findTargetHit,
-		"light_linked":            b.lightLinked,
-		"light_target":            b.lightTarget,
-		"bcd_add":                 func() { b.bcdAdd(c.DI, c.BP) },
-		"award_hit_score":         b.awardHitScore,
-		"clear_hit_state":         b.clearHitState,
-		"hole_release":            b.holeRelease,
-		"run_cell_event":          b.runCellEvent,
-		"mode_timers":             b.modeTimers,
-		"target_timers":           b.targetTimers,
-		"rotate_lane_lights":      b.rotateLaneLights,
-		"light_random":            b.lightRandom,
-		"random_light_flash":      b.randomLightFlash,
-		"check_target_banks":      b.checkTargetBanks,
-		"check_light_groups":      b.checkLightGroups,
-		"target_bank_reset":       b.targetBankReset,
-		"light_group_flash":       b.lightGroupFlash,
-		"light_update":            b.lightUpdate,
-		"mode_queue_update":       b.modeQueueUpdate,
-		"hold_award":              b.holdAward,
-		"update_score_panel":      b.updateScorePanel,
-		"rules_update":            b.rulesUpdate,
-		"fire_award_trigger":      b.fireAwardTrigger,
-		"fire_trigger":            b.fireTrigger,
-		"bcd_sub":                 b.bcdSub,
-		"add_record_score":        b.addRecordScore,
-		"count_mode_progress":     b.countModeProgress,
-		"mode_step_and_light":     b.modeStepAndLight,
-		"award_extra_ball":        b.awardExtraBall,
-		"collect_lock_jackpot":    b.collectLockJackpot,
-		"double_score":            b.doubleScore,
-		"double_bonus":            b.doubleBonus,
-		"hold_bonus":              b.holdBonus,
-		"show_progress_message":   b.showProgressMessage,
-		"collect_jackpot":         b.collectJackpot,
-		"raise_jackpot":           b.raiseJackpot,
-		"spin_roulette":           b.spinRoulette,
-		"check_hole_capture":      func() { b.checkHoleCapture(0) },
-		"check_hole_capture_2":    func() { b.checkHoleCapture(b.v.hole2) },
-		"check_hole_capture_3":    func() { b.checkHoleCapture(b.v.hole3) },
-		"set_bonus_multiplier_2":  b.setBonusMultiplier(2),
-		"set_bonus_multiplier_3":  b.setBonusMultiplier(3),
-		"set_bonus_multiplier_4":  b.setBonusMultiplier(4),
-		"set_bonus_multiplier_5":  b.setBonusMultiplier(5),
-		"set_bonus_multiplier_6":  b.setBonusMultiplier(6),
-		"set_bonus_multiplier_7":  b.setBonusMultiplier(7),
-		"set_bonus_multiplier_8":  b.setBonusMultiplier(8),
-		"set_bonus_multiplier_9":  b.setBonusMultiplier(9),
-		"set_bonus_multiplier_10": b.setBonusMultiplier(10),
-		"mode_routine_none":       func() {},
-		"mode_routine_none_2":     func() {},
-		"mode_routine_none_3":     func() {},
-		"mode_routine_none_4":     func() {},
-		"lamp_on_color":           func() { b.lampColor(true) },
-		"copy_palette_entry":      func() { b.lampColor(false) },
-		"reset_locks":             b.resetLocks,
-		"show_text":               b.showText,
-		"show_player_score":       b.showPlayerScore,
-		"show_total_score":        b.showTotalScore,
-		"show_tally_score":        b.showTallyScore,
-		"play_message":            b.playMessage,
-		"play_idle_message":       b.playIdleMessage,
-		"tally_bonus":             b.tallyBonus,
-		"tally_step":              b.tallyStep,
-		"add_hold_pool":           b.addHoldPool,
+		"ball_step_deltas":          b.stepDeltas,
+		"flippers_and_gravity":      b.flippersAndGravity,
+		"flipper_update":            func() { b.flipperUpdate(c.BX, !c.ZF) },
+		"udiv16":                    b.udiv16,
+		"sdiv16":                    b.sdiv16,
+		"ball_bounce":               b.ballBounce,
+		"collision_lookup":          b.collisionLookup,
+		"ball_probe":                b.ballProbe,
+		"flipper_sweep":             b.flipperSweep,
+		"ball_substep":              b.ballSubstep,
+		"hit_dispatch":              b.hitDispatch,
+		"bounce_and_restep":         b.bounceAndRestep,
+		"ball_frame":                b.ballFrame,
+		"find_zone_hit":             func() { b.findZoneHit(c.SI, c.CL()) },
+		"find_bumper_hit":           func() { b.findZoneHit(b.rw(b.v.rects[0]), 2) },
+		"find_slingshot_hit":        func() { b.findZoneHit(b.rw(b.v.rects[1]), 6) },
+		"find_target_hit":           b.findTargetHit,
+		"light_linked":              b.lightLinked,
+		"light_target":              b.lightTarget,
+		"bcd_add":                   func() { b.bcdAdd(c.DI, c.BP) },
+		"award_hit_score":           b.awardHitScore,
+		"clear_hit_state":           b.clearHitState,
+		"hole_release":              b.holeRelease,
+		"run_cell_event":            b.runCellEvent,
+		"mode_timers":               b.modeTimers,
+		"target_timers":             b.targetTimers,
+		"rotate_lane_lights":        b.rotateLaneLights,
+		"light_random":              b.lightRandom,
+		"random_light_flash":        b.randomLightFlash,
+		"check_target_banks":        b.checkTargetBanks,
+		"check_light_groups":        b.checkLightGroups,
+		"target_bank_reset":         b.targetBankReset,
+		"light_group_flash":         b.lightGroupFlash,
+		"light_update":              b.lightUpdate,
+		"mode_queue_update":         b.modeQueueUpdate,
+		"hold_award":                b.holdAward,
+		"update_score_panel":        b.updateScorePanel,
+		"rules_update":              b.rulesUpdate,
+		"fire_award_trigger":        b.fireAwardTrigger,
+		"fire_trigger":              b.fireTrigger,
+		"bcd_sub":                   b.bcdSub,
+		"add_record_score":          b.addRecordScore,
+		"count_mode_progress":       b.countModeProgress,
+		"mode_step_and_light":       b.modeStepAndLight,
+		"award_extra_ball":          b.awardExtraBall,
+		"collect_lock_jackpot":      b.collectLockJackpot,
+		"double_score":              b.doubleScore,
+		"double_bonus":              b.doubleBonus,
+		"hold_bonus":                b.holdBonus,
+		"show_progress_message":     b.showProgressMessage,
+		"collect_jackpot":           b.collectJackpot,
+		"raise_jackpot":             b.raiseJackpot,
+		"spin_roulette":             b.spinRoulette,
+		"check_hole_capture":        func() { b.checkHoleCapture(0) },
+		"check_hole_capture_2":      func() { b.checkHoleCapture(b.v.hole2) },
+		"check_hole_capture_3":      func() { b.checkHoleCapture(b.v.hole3) },
+		"set_bonus_multiplier_2":    b.setBonusMultiplier(2),
+		"set_bonus_multiplier_3":    b.setBonusMultiplier(3),
+		"set_bonus_multiplier_4":    b.setBonusMultiplier(4),
+		"set_bonus_multiplier_5":    b.setBonusMultiplier(5),
+		"set_bonus_multiplier_6":    b.setBonusMultiplier(6),
+		"set_bonus_multiplier_7":    b.setBonusMultiplier(7),
+		"set_bonus_multiplier_8":    b.setBonusMultiplier(8),
+		"set_bonus_multiplier_9":    b.setBonusMultiplier(9),
+		"set_bonus_multiplier_10":   b.setBonusMultiplier(10),
+		"mode_routine_none":         func() {},
+		"mode_routine_none_2":       func() {},
+		"mode_routine_none_3":       func() {},
+		"mode_routine_none_4":       func() {},
+		"lamp_on_color":             func() { b.lampColor(true) },
+		"copy_palette_entry":        func() { b.lampColor(false) },
+		"reset_locks":               b.resetLocks,
+		"show_text":                 b.showText,
+		"show_player_score":         b.showPlayerScore,
+		"show_total_score":          b.showTotalScore,
+		"show_tally_score":          b.showTallyScore,
+		"play_message":              b.playMessage,
+		"play_idle_message":         b.playIdleMessage,
+		"tally_bonus":               b.tallyBonus,
+		"tally_step":                b.tallyStep,
+		"light_groups_clear_forced": b.lightGroupsClearForced,
+		"reset_modes_for_ball":      b.resetModesForBall,
+		"reset_triggers_for_ball":   b.resetTriggersForBall,
+		"reset_modes_for_game":      b.resetModesForGame,
+		"reset_triggers_for_game":   b.resetTriggersForGame,
+		"check_tilt":                b.checkTilt,
+		"plunger_update":            b.plungerUpdate,
+		"add_hold_pool":             b.addHoldPool,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -322,6 +333,8 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.lampOnPalette, "lamp_on_palette"}, {&v.lampOffPalette, "lamp_off_palette"}, {&v.lampPalette, "lamp_palette"},
 		{&v.textColumn, "text_column"}, {&v.msgIdle, "msg_idle"}, {&v.msgBlinkReload, "msg_blink_reload"}, {&v.msgBlinkCount, "msg_blink_count"}, {&v.msgBlinkPhase, "msg_blink_phase"}, {&v.msgBlinkTimes, "msg_blink_times"}, {&v.msgScroll, "msg_scroll"}, {&v.msgTime, "msg_time"}, {&v.msgFade, "msg_fade"}, {&v.msgFadeSrc, "msg_fade_src"}, {&v.msgFadeMore, "msg_fade_more"}, {&v.msgChars, "msg_chars"}, {&v.blankText, "blank_text"}, {&v.fadeText, "fade_text"}, {&v.tallyScore, "tally_score"},
 		{&v.tallyMessage, "tally_message"}, {&v.tallyTimer, "tally_timer"}, {&v.tallyDigit, "tally_digit"}, {&v.tallyUnit, "tally_unit"}, {&v.tallyUnitStart, "tally_unit_start"}, {&v.tallyUnitPtr, "tally_unit_ptr"}, {&v.tallyScorePtr, "tally_score_ptr"}, {&v.tallyNibble, "tally_nibble"},
+		{&v.modesPerBall, "modes_per_ball"}, {&v.triggersPerBall, "triggers_per_ball"},
+		{&v.tiltWindow, "tilt_window"}, {&v.nudgeCount, "nudge_count"}, {&v.nudgePhase, "nudge_phase"}, {&v.keyNudge, "key_nudge"}, {&v.keyPlunger, "key_plunger"}, {&v.plungerSprite, "plunger_sprite"}, {&v.plungerPull, "plunger_pull"}, {&v.nudgeKeyHeld, "nudge_key_held"}, {&v.plungerLaneY, "plunger_lane_y"}, {&v.plungerLaneX, "plunger_lane_x"}, {&v.plungerDraw, "plunger_draw"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
