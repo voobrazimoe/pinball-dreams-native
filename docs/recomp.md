@@ -157,3 +157,10 @@ game (`reset_modes_for_ball`, `reset_triggers_for_ball`,
 in `set_screen_start`, which waits for a frame, so like `tally_bonus` it
 is covered by the dumps (they hold every hint variable each frame), not
 by the call check.
+
+Ported too: `prepare_ball` with `reset_ball_state`, `clear_target_lights`,
+`table_ball_start`, `clear_mode_timers` and `reset_lamp_palette`;
+`serve_next_ball`, `next_player_or_game_over` and `state_play`. Like
+`tally_bonus`, `state_play` runs a frame and is covered by the dumps;
+ports that are not checked call their parts through the routine table
+(`Ball.call`), so the check still compares each part.

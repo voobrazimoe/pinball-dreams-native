@@ -22,9 +22,10 @@ func (b *Ball) tallyBonus() {
 	b.showText()
 	for {
 		b.call("wait_vsync")
-		b.showTallyScore()
-		b.lightUpdate()
-		b.tallyStep()
+		// through the routine table, so the check compares each one
+		b.call("show_tally_score")
+		b.call("light_update")
+		b.call("tally_step")
 		if c.AX != 0 {
 			break
 		}
