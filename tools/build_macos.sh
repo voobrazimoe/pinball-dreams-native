@@ -29,7 +29,11 @@ export CGO_CFLAGS="-isysroot $sdk -arch $target -mmacosx-version-min=13.0"
 export CGO_LDFLAGS="-isysroot $sdk -arch $target -mmacosx-version-min=13.0"
 mkdir -p "$build"
 # The host, like the engine ABI, is shared with Pinball Fantasies (trilogy module).
-shared=$(go list -m -f '{{.Dir}}' github.com/voobrazimoe/pinball-fantasies-native/trilogy)/hosts/macos
+trilogy=github.com/voobrazimoe/pinball-fantasies-native/trilogy
+go mod download "$trilogy"
+shared=$(go list -m -f '{{.Dir}}' "$trilogy")
+test -n "$shared" || { echo "trilogy module not found" >&2; exit 1; }
+shared=$shared/hosts/macos
 go build -tags recomp -trimpath -buildmode=c-archive -o "$build/libpdengine.a" ./cmd/pdengine
 app="$build/Pinball Dreams.app"
 rm -rf "$app"
