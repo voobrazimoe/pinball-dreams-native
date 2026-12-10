@@ -65,15 +65,17 @@ registers and flags:
 
 `internal/engine` drives the translated game frame by frame at 70.086 Hz
 (VGA 400-line refresh) with the same contract as the Pinball Fantasies
-hosts, and `cmd/pdengine` exposes it through their C ABI
-(`cmd/pdengine/abi.h`), so `hosts/macos` is their macOS host with a new
-game-folder picker. Sound is silent for now: the game's sound driver is not
-emulated yet.
+hosts. The engine ABI and the macOS host are shared with Pinball Fantasies
+through its `trilogy` Go module (`trilogy/hostabi`, `trilogy/hosts/macos`):
+`cmd/pdengine` only registers the Dreams engine with `hostabi`, and
+`hosts/macos` here holds what is Dreams' own: `game.h` (name, 70.086 Hz,
+4:3 frames, Tab), the game-folder picker (`storage.m`) and `Info.plist`.
+The build script finds the shared host with `go list -m`.
 
     tools/build_macos.sh /path/to/PinballDreamsDeluxe
 
 builds `build/macos-<arch>/Pinball Dreams.app`. It holds the translated
-game code: keep it to yourself. Keys: shifts or Z and / flippers, Down the
+game code: keep it to yourself. Keys: Shift, Ctrl, Option, the side arrows or Z and / flippers (the host sends flipper actions, and the engine presses the keys the game's options bind), Down the
 plunger, Space nudge, F1-F4 (or 1-4) start a game for 1-4 players, Esc,
 Tab switches to the next of the 8 tables.
 
@@ -83,7 +85,7 @@ Tab switches to the next of the 8 tables.
 (int 66h, the interface of the .SDR drivers): 12h loads the table's module,
 10h moves the song position and returns the old one, 11h plays an effect
 sample on one of the four voices, 6 sets the volume. The music player is
-the Fantasies one (`internal/audio`, Amiga panning, 48 kHz). The engine
+the shared Fantasies one (`trilogy/modplayer`, Amiga panning, 48 kHz). The engine
 renders the sound frame by frame; `pdrecomp -wav out.wav` writes it to a
 file. A machine without `Sound` answers every call with 0, like the oracle.
 

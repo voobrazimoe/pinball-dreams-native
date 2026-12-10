@@ -13,7 +13,7 @@ static BOOL has(NSString *folder,NSString *sub,NSString *file) {
     NSString *dir=child(folder,sub);
     return dir && child(dir,file);
 }
-BOOL pd_valid_game_folder(NSString *folder) {
+static BOOL pd_valid_game_folder(NSString *folder) {
     return folder && has(folder,@"DREAMS1",@"PD.EXE") && has(folder,@"DREAMS2",@"PD2.EXE");
 }
 BOOL pf_storage_prepare(NSString **data,NSString **state,NSError **error) {
