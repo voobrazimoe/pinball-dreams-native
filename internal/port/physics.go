@@ -107,7 +107,7 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"light_linked", "light_target", "bcd_add", "award_hit_score",
 	"clear_hit_state", "hole_release", "run_cell_event",
 	"mode_timers", "target_timers", "rotate_lane_lights", "light_random", "random_light_flash",
-	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update", "hold_award", "update_score_panel"}
+	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update", "hold_award", "update_score_panel", "rules_update"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -162,6 +162,7 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"mode_queue_update":    b.modeQueueUpdate,
 		"hold_award":           b.holdAward,
 		"update_score_panel":   b.updateScorePanel,
+		"rules_update":         b.rulesUpdate,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
