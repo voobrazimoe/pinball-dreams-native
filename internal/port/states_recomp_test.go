@@ -1,0 +1,116 @@
+//go:build recomp
+
+package port
+
+import (
+	"fmt"
+	"sort"
+	"testing"
+
+	"pinballdreams/internal/dos"
+)
+
+// TestStatesForced plays a game twice on every table, once translated
+// and once with the ports, and compares all hint variables each frame.
+// At the lost balls it sets up what random play rarely reaches: a held
+// bonus, a multiplier and counted steps (first ball), a locked ball put
+// back in play (second), an extra ball (third). It stops when the last ball is lost.
+func TestStatesForced(t *testing.T) {
+	for _, p := range programs(t) {
+		for table := 0; table < 4; table++ {
+			t.Run(fmt.Sprintf("%s-%d", p.label, table), func(t *testing.T) {
+				var names []string
+				for n := range p.prog.Vars {
+					names = append(names, n)
+				}
+				sort.Strings(names)
+				run := func(port bool) ([][]uint16, map[string]int) {
+					m, err := dos.Load(p.exe, p.prog, table)
+					if err != nil {
+						t.Fatal(err)
+					}
+					calls := map[string]int{}
+					if port {
+						b, err := Install(m.C, p.prog)
+						if err != nil {
+							t.Fatal(err)
+						}
+						b.Count(p.prog.Names, calls)
+					}
+					play(m, int64(table))
+					inner := m.OnFrame
+					var last uint8
+					lost := 0
+					released := 0
+					var frames [][]uint16
+					r := func(v string) uint16 { return m.C.RW(m.DataSeg, p.prog.Vars[v]) }
+					m.OnFrame = func(m *dos.Machine) bool {
+						inner(m)
+						st := m.DataByte("game_state") & 0x0F
+						if st == 6 && last != 6 {
+							lost++
+							switch lost {
+							case 1:
+								m.C.WB(m.DataSeg, p.prog.Vars["bonus_held"], 0xFF)
+								m.C.WB(m.DataSeg, p.prog.Vars["bonus_multiplier"], 3)
+								m.C.WW(m.DataSeg, r("player_record")+0x10, 0x12)
+							case 2:
+								m.C.WB(m.DataSeg, p.prog.Vars["lock_changed"], 0xFF)
+								m.C.WW(m.DataSeg, r("lock_holes")+4, 0xFFFF)
+							case 3:
+								m.C.WB(m.DataSeg, p.prog.Vars["extra_balls"], 1)
+							}
+						}
+						if last == 6 && st == 5 {
+							released++
+						}
+						last = st
+						row := make([]uint16, len(names))
+						for i, n := range names {
+							row[i] = m.C.RW(m.DataSeg, p.prog.Vars[n])
+						}
+						frames = append(frames, row)
+						// stop at the last ball: game over runs the high score entry,
+						// which waits for keys outside the frame loop
+						return lost < 5 && m.Frame < 40000
+					}
+					if _, err := m.Run(); err != nil {
+						t.Fatal(err)
+					}
+					if lost < 5 {
+						t.Errorf("only %d balls lost", lost)
+					}
+					if released == 0 {
+						t.Errorf("the locked ball was not put back in play")
+					}
+					return frames, calls
+				}
+				a, _ := run(false)
+				b, calls := run(true)
+				if len(a) != len(b) {
+					t.Errorf("frames %d translated, %d ported", len(a), len(b))
+				}
+				for f := 0; f < len(a) && f < len(b); f++ {
+					var diff []string
+					for i := range names {
+						if a[f][i] != b[f][i] {
+							diff = append(diff, fmt.Sprintf("%s %04X/%04X", names[i], a[f][i], b[f][i]))
+						}
+					}
+					if diff != nil {
+						if len(diff) > 8 {
+							diff = diff[:8]
+						}
+						t.Fatalf("frame %d: %v", f+1, diff)
+					}
+				}
+				for _, n := range []string{"state_ball_lost", "end_of_ball_bonus", "add_count_points", "state_serve_ball", "serve_panel_text"} {
+					if _, ok := p.prog.Names[n]; ok && calls[n] == 0 {
+						t.Errorf("%s never ran", n)
+					}
+				}
+				t.Logf("%d frames, calls %v", len(a), calls)
+			})
+		}
+	}
+}
