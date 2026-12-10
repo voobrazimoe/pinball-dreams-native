@@ -97,6 +97,8 @@ type vars struct {
 	attractMessages, attractTour, options, quitRequest, attractTourOn, tourPause    uint16
 	tourScrollY, attractScrollDown, attractMessagePtr, attractTourPtr               uint16
 	attractLightList, playerRecordsData, randomSeedA, randomSeedB, table3GameRecord uint16
+	newHighScore, gameOverLast, gameOverRounds, gameOverPlayer, gameOverMessage     uint16
+	hiscoreDigit, hiscoreTable, hiscoreText                                         uint16
 	musicAll                                                                        uint16
 	startX, startY, difficulty, ballFlag9E, ballFlag9B                              uint16
 	table1Start, table3Start, table3Mode, paletteColors, ballsPerGame, ballsPlayed  uint16
@@ -143,7 +145,7 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"check_hole_capture", "check_hole_capture_2", "check_hole_capture_3", "set_bonus_multiplier_2", "set_bonus_multiplier_3", "set_bonus_multiplier_4", "set_bonus_multiplier_5", "set_bonus_multiplier_6", "set_bonus_multiplier_7", "set_bonus_multiplier_8", "set_bonus_multiplier_9", "set_bonus_multiplier_10", "lamp_on_color", "copy_palette_entry", "reset_locks",
 	"show_text", "show_player_score", "show_total_score", "show_tally_score", "play_message", "play_idle_message", "tally_bonus", "tally_step",
 	"light_groups_clear_forced", "reset_modes_for_ball", "reset_triggers_for_ball", "reset_modes_for_game", "reset_triggers_for_game", "check_tilt", "plunger_update", "scroll_follow_ball", "scroll_update",
-	"prepare_ball", "light_groups_clear_all", "state_tilt", "state_ball_lost", "end_of_ball_bonus", "add_count_points", "state_serve_ball", "state_ball_held", "serve_panel_text", "state_attract", "attract_keys", "attract_step", "tour_scroll", "attract_scroll", "show_scroll", "attract_lights_step", "light_refresh_attract", "new_game", "clear_record_scores", "reset_players", "clear_shown_lights", "table_game_start", "state_play", "serve_next_ball", "next_player_or_game_over", "reset_ball_state", "clear_target_lights", "clear_target_lights_of", "table_ball_start", "clear_mode_timers", "reset_lamp_palette", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
+	"prepare_ball", "light_groups_clear_all", "state_tilt", "state_ball_lost", "end_of_ball_bonus", "add_count_points", "state_serve_ball", "state_ball_held", "serve_panel_text", "state_attract", "attract_keys", "attract_step", "tour_scroll", "attract_scroll", "show_scroll", "attract_lights_step", "light_refresh_attract", "new_game", "clear_record_scores", "reset_players", "clear_shown_lights", "table_game_start", "state_game_over", "check_high_scores", "hiscore_texts", "state_play", "serve_next_ball", "next_player_or_game_over", "reset_ball_state", "clear_target_lights", "clear_target_lights_of", "table_ball_start", "clear_mode_timers", "reset_lamp_palette", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -283,6 +285,9 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"reset_players":             b.resetPlayers,
 		"clear_shown_lights":        b.clearShownLights,
 		"table_game_start":          b.tableGameStart,
+		"state_game_over":           b.stateGameOver,
+		"check_high_scores":         b.checkHighScores,
+		"hiscore_texts":             b.hiscoreTexts,
 		"state_tilt":                b.stateTilt,
 		"add_hold_pool":             b.addHoldPool,
 	}
@@ -292,6 +297,9 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 			return nil, fmt.Errorf("physics: no routine %s", n)
 		}
 		f := ports[n]
+		if f == nil {
+			return nil, fmt.Errorf("physics: routine %s has no port", n)
+		}
 		c.Ports[a] = func() {
 			f()
 			c.Ret = c.Pop()
@@ -391,6 +399,8 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.attractMessages, "attract_messages"}, {&v.attractTour, "attract_tour"}, {&v.options, "options"}, {&v.quitRequest, "quit_request"}, {&v.attractTourOn, "attract_tour_on"}, {&v.tourPause, "tour_pause"},
 		{&v.tourScrollY, "tour_scroll_y"}, {&v.attractScrollDown, "attract_scroll_down"}, {&v.attractMessagePtr, "attract_message_ptr"}, {&v.attractTourPtr, "attract_tour_ptr"},
 		{&v.attractLightList, "attract_light_list"}, {&v.playerRecordsData, "player_records_data"}, {&v.randomSeedA, "random_seed_a"}, {&v.randomSeedB, "random_seed_b"}, {&v.table3GameRecord, "table3_game_record"},
+		{&v.newHighScore, "new_high_score"}, {&v.gameOverLast, "game_over_last_player"}, {&v.gameOverRounds, "game_over_rounds"}, {&v.gameOverPlayer, "game_over_player"}, {&v.gameOverMessage, "game_over_message"},
+		{&v.hiscoreDigit, "hiscore_player_digit"}, {&v.hiscoreTable, "hiscore_table"}, {&v.hiscoreText, "hiscore_text"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},

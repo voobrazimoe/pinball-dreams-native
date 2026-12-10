@@ -578,3 +578,13 @@ var 84E2 player_records_data ; 8 player records of 98h bytes
 var 9718 random_seed_a
 var 9719 random_seed_b
 var 30A6 table3_game_record
+name 0000:19CA check_high_scores ; runs the high score entry for each player in turn
+name 0000:0E69 hiscore_texts ; writes the 4 high scores of this table into their panel texts
+name 0000:2549 enter_high_score ; high score entry of the player record SI (waits for keys outside the frame loop)
+var 84D8 game_over_message ; text pointer shown at game over
+var 66D6 hiscore_player_digit ; player digit of the high score entry text
+var 89AC new_high_score ; set when a player entered a high score
+var 8A85 game_over_rounds ; times the final scores are shown in turn
+var 8A87 game_over_player ; player whose final score is shown (counts down)
+var 8A89 game_over_last_player ; last_player of the game that ended
+var 6735 hiscore_text ; 4 texts of 15h bytes: initials, then the score from +5
