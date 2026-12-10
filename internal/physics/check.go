@@ -20,6 +20,7 @@ var flagsOut = map[string]string{
 	"collision_lookup":     "CZS",
 	"ball_probe":           "CZ",
 	"flipper_sweep":        "",
+	"ball_substep":         "",
 }
 
 // regsDead are registers a routine leaves behind that no caller reads.

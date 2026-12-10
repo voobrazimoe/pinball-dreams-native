@@ -128,7 +128,7 @@ func TestPortsMatchTranslation(t *testing.T) {
 					return m.Frame < n && bad < 10 && lost < 3
 				}
 				m.Run()
-				t.Logf("calls %v", calls)
+				t.Logf("calls %v, walk %v", calls, b.Paths)
 				for _, r := range Routines {
 					if calls[r] == 0 {
 						t.Errorf("%s never ran", r)

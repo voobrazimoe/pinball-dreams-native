@@ -26,12 +26,18 @@ type Ball struct {
 
 	names map[string]uint16
 	cells uint16 // segment of the collision row index and cell lists
+
+	// Paths counts how often the walk took each of its branches, for tests.
+	Paths map[string]int
 }
 
 // call runs a routine of the program that is not ported yet.
 func (b *Ball) call(name string) {
 	b.c.Push(0)
 	b.c.Call(b.names[name])
+	if b.c.Resume(0) { // a ret used as a jump (hit_dispatch) runs its target
+		panic("physics: " + name + " did not return")
+	}
 }
 
 // vars are the data segment offsets of the state, by hints name.
@@ -57,16 +63,17 @@ type vars struct {
 	rotCos, rotSin, along, sineTable    uint16
 	probeY, flipperShapes, cellArm      uint16
 	mirrorWidth                         uint16
+	ballHeld, leftFrame, rightFrame     uint16
 }
 
 // Routines are the names of the routines this package replaces.
-var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe", "flipper_sweep"}
+var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe", "flipper_sweep", "ball_substep"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
 func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 	names := prog.Names
-	b := &Ball{c: c, ds: prog.DataSeg, names: names}
+	b := &Ball{c: c, ds: prog.DataSeg, names: names, Paths: map[string]int{}}
 	if err := b.v.load(prog.Vars); err != nil {
 		return nil, err
 	}
@@ -87,6 +94,7 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"collision_lookup":     b.collisionLookup,
 		"ball_probe":           b.ballProbe,
 		"flipper_sweep":        b.flipperSweep,
+		"ball_substep":         b.ballSubstep,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -130,6 +138,8 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.along, "bounce_along"}, {&v.sineTable, "sine_table_ptr"},
 		{&v.probeY, "probe_y"}, {&v.flipperShapes, "flipper_shapes"},
 		{&v.cellArm, "cell_arm"}, {&v.mirrorWidth, "mirror_width"},
+		{&v.ballHeld, "ball_held"}, {&v.leftFrame, "left_flipper_frame"},
+		{&v.rightFrame, "right_flipper_frame"},
 	} {
 		a, ok := m[f.name]
 		if !ok {
