@@ -21,7 +21,14 @@ var flagsOut = map[string]string{
 	"ball_probe":           "CZ",
 	"flipper_sweep":        "",
 	"ball_substep":         "",
+	"hit_dispatch":         "",
+	"bounce_and_restep":    "",
 }
+
+// unchecked ports cannot be compared on their own: the translated
+// hit_dispatch ends with a ret into its handler, which its caller then
+// runs. It is checked as part of ball_substep.
+var unchecked = map[string]bool{"hit_dispatch": true}
 
 // regsDead are registers a routine leaves behind that no caller reads.
 var regsDead = map[string]string{
@@ -30,6 +37,9 @@ var regsDead = map[string]string{
 	"ball_bounce": "AX BX DX",
 	// ball_substep reloads AX from rot_cos right after
 	"flipper_sweep": "AX",
+	// every caller of hit_dispatch restores BX and DX from its stack and
+	// reads steps_left from memory
+	"bounce_and_restep": "AX BX DX",
 }
 
 // Check runs every port and its translated twin side by side: each call
@@ -42,6 +52,9 @@ func (b *Ball) Check(names map[string]uint16, report func(routine, what string))
 	var bufs [][4][]byte
 	depth := 0
 	for _, n := range Routines {
+		if unchecked[n] {
+			continue
+		}
 		a := names[n]
 		port, orig := c.Ports[a], c.Orig[a]
 		live := flagsOut[n]

@@ -27,7 +27,7 @@ func (b *Ball) ballSubstep() {
 	dispatch := func(ch, cl uint8) {
 		c.BX, c.DX = x, y
 		c.CX = uint16(ch)<<8 | uint16(cl)
-		b.call("hit_dispatch")
+		b.hitDispatch()
 	}
 
 	// the flippers
@@ -113,7 +113,7 @@ func (b *Ball) walkFrom(x, y uint16) {
 		} else if ox, oy := c.BX, c.DX; c.ZF {
 			b.Paths["bounce"]++
 			c.CX = uint16(c.AL())<<8 | c.CX&0xFF
-			b.call("hit_dispatch")
+			b.hitDispatch()
 			c.BX, c.DX = ox, oy
 			if b.rb(v.stepsLeft) == 0 {
 				return
@@ -217,7 +217,7 @@ func (b *Ball) freeStep(code uint8) {
 		if code&1 != 0 {
 			c.BX = v.stepX
 		}
-		b.call("hit_dispatch")
+		b.hitDispatch()
 		c.DX = y
 	}
 	c.CX &= 0xFF00
