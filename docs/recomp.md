@@ -95,7 +95,7 @@ return address); `x86.CPU.Orig` keeps the translated body.
 `internal/port` holds the hand-written routines, the ball physics first. It works on the
 game's memory in place, so it can replace routines one at a time:
 
-- `physics.Install` puts the ports in. The engine always uses them
+- `port.Install` puts the ports in. The engine always uses them
   (`PD_PORT=translated` turns them off); `pdrecomp -port` too.
 - `Ball.Check` runs every port and the translated routine on each call
   and reports any difference in memory, registers or the flags the callers
@@ -115,3 +115,20 @@ layer and gravity switches), `collision_lookup`, `flipper_sweep`,
 each branch of the walk, the gates and the events ran. `hit_dispatch` is
 checked as part of `ball_substep`, because the translated one returns
 into its handler.
+
+Ported too: the table rules. `rules_update` and everything it calls:
+`update_score_panel`, `mode_timers`, `hold_award` (with the panel
+messages), the hit search (`find_target_hit`, `find_bumper_hit`,
+`find_slingshot_hit`, `find_zone_hit`), `light_linked`, `light_target`,
+`award_hit_score` with `bcd_add`, `run_cell_event` (event list, lock and
+hold holes), `random_light_flash`, `light_random`, `mode_queue_update`,
+`light_update` (light animation, lamp palette, table 0's draining
+chains, ladder blinks), `check_target_banks`, `check_light_groups`,
+`target_bank_reset`, `light_group_flash`, `rotate_lane_lights`,
+`target_timers`, `hole_release` and `clear_hit_state`. Still translated
+and called from the ports: the award and mode triggers
+(`fire_award_trigger`, `fire_trigger`, the per-mode routines),
+`add_record_score`, `count_mode_progress`, `bcd_sub`, the message and
+panel text routines (`play_message`, `play_idle_message`, `show_text`,
+`show_player_score`) and the palette copies (`lamp_on_color`,
+`copy_palette_entry`).
