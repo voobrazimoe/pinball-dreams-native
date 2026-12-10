@@ -26,7 +26,7 @@ func LoadMenu(progs Programs, data string, ns int64) (*Engine, error) {
 		return nil, err
 	}
 	m.Sound = dos.NewSound()
-	m.Saves = progs.Saves
+	m.Saves, m.OnSave = progs.Saves, progs.OnSave
 	m.Mouse.Present = true
 	e := &Engine{progs: progs, data: data, pulses: map[uint8]int{}, menu: m}
 	m.Exec = e.exec

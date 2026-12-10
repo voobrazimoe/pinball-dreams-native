@@ -237,10 +237,26 @@ DOS keeps a current folder per drive. The machine runs the game from D:
 the sound driver, and goes back to D:, whose folder stays DREAMS1.
 
 Files the programs write (high scores on quitting a table, the options
-from the menu's F10 screen) go to `Programs.Saves`, laid out like the game
-folder with upper case names; a saved copy shadows the game's file when it
-is read. The desktop and macOS apps use `saves` in their state folder; an
-empty Saves drops the writes. The player's game folder is never changed.
+from the menu's F10 screen) go to `Programs.Saves`, flat by name
+(HISCORES.PD1, HISCORES.PD2, DDPCOPTN.BIN); a saved copy shadows the
+game's file when it is read. The player's game folder is never changed.
+
+The apps keep their state as Fantasies does, through the shared
+`trilogy/storage`: `userdata` beside the program, else the user's
+configuration folder (`PinballDreams` on Windows, `pinballdreams`
+elsewhere), under RecompLauncher `RECOMPLAUNCHER_DATA`. Without the game
+the first start offers to import it (`trilogy/launch`): from the GOG
+installation (the CD image `game.gog` is unpacked, the installation's own
+DELUXE saves are kept) or from the CD folder, into `Data` in that folder.
+`-data-dir` (as the launcher passes it) plays a game folder in place or
+imports a GOG installation once.
+
+Under RecompLauncher `settings.ini` (packaging/recomplauncher.json) carries
+balls, angle, music, screen, resolution, crt and fullscreen: at start it is
+written into DDPCOPTN.BIN, and when the options screen saves, DDPCOPTN.BIN
+goes back into it. `crt` is the app's own key in any case; S during play
+cycles the CRT profiles (as in Fantasies) and the name shows for two
+seconds (`trilogy/overlay`).
 
 `cmd/pdmenu` runs the menu headless with keys and screenshots:
 

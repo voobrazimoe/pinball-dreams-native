@@ -15,12 +15,17 @@ import (
 	"time"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/desktop"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/launch"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/storage"
 
 	"pinballdreams/build/gen/menu"
 	"pinballdreams/build/gen/pd"
 	"pinballdreams/build/gen/pd2"
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/engine"
+	"pinballdreams/internal/install"
+	"pinballdreams/internal/options"
 	"pinballdreams/internal/x86"
 )
 
@@ -30,55 +35,92 @@ var programs = engine.Programs{
 	Menu: dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment},
 }
 
-// gameDir is the folder holding DREAMS1 and DREAMS2: the -game flag, else
-// "game" beside the executable, else "game" in the working directory.
-func gameDir(flagValue string) (string, error) {
-	var tries []string
-	if flagValue != "" {
-		tries = append(tries, flagValue)
-	} else {
-		if exe, err := os.Executable(); err == nil {
-			tries = append(tries, filepath.Join(filepath.Dir(exe), "game"))
-		}
-		tries = append(tries, "game")
-	}
-	for _, dir := range tries {
-		if _, err := os.Stat(filepath.Join(dir, "DREAMS1")); err == nil {
-			return filepath.Abs(dir)
-		}
-	}
-	return "", fmt.Errorf("no Pinball Dreams Deluxe folder (with DREAMS1 and DREAMS2) at %v; pass -game", tries)
+// app names Dreams' folder in the user's configuration folder.
+var app = storage.App{Folder: "pinballdreams", WindowsFolder: "PinballDreams"}
+
+// importDialog is the first start without the game, as in Fantasies:
+// import the original files (an unpacked CD or a GOG installation with
+// game.gog) into the app's storage, or quit. There is no bundled demo.
+var importDialog = launch.Game{
+	Title: "Pinball Dreams",
+	Text: "Pinball Dreams needs the original Pinball Dreams Deluxe files.\n\n" +
+		"Import them from the GOG installation (the folder with game.gog)\n" +
+		"or from the CD (the folder with DELUXE, DREAMS1 and DREAMS2).\n" +
+		"They are copied into the game's own storage; the originals stay unchanged.",
+	PickTitle: "Choose the Pinball Dreams Deluxe folder (GOG installation or CD)",
+	Copy:      install.Copy,
+	Validate:  install.CheckSource,
 }
 
-func stateDir(flagValue string) (string, error) {
-	if flagValue != "" {
-		return flagValue, os.MkdirAll(flagValue, 0o700)
+// gameDir finds the game, in Fantasies' order: an explicit folder (as
+// RecompLauncher passes it), the game beside the executable (also in a
+// "game" folder there), the import in storage, else the import dialog.
+func gameDir(explicit, storageDir string) (string, error) {
+	if explicit != "" {
+		dir, err := filepath.Abs(explicit)
+		if err != nil {
+			return "", err
+		}
+		if install.Complete(dir) {
+			return dir, nil
+		}
+		// a GOG installation is imported once, then played from storage
+		imported := filepath.Join(storageDir, "Data")
+		if install.Complete(imported) {
+			return imported, nil
+		}
+		if err := launch.Import(importDialog, dir, imported); err != nil {
+			return "", fmt.Errorf("%s: %w", explicit, err)
+		}
+		return imported, nil
 	}
-	base, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
+	if root, err := storage.PortableRoot(); err == nil {
+		for _, dir := range []string{root, filepath.Join(root, "game")} {
+			if install.Complete(dir) {
+				return dir, nil
+			}
+		}
 	}
-	dir := filepath.Join(base, "pinball-dreams")
-	return dir, os.MkdirAll(dir, 0o700)
+	imported := filepath.Join(storageDir, "Data")
+	if install.Complete(imported) {
+		return imported, nil
+	}
+	dir, _, err := launch.Choose(importDialog, imported)
+	return dir, err
 }
 
 func run() error {
-	game := flag.String("game", "", "Pinball Dreams Deluxe folder (holds DREAMS1 and DREAMS2)")
-	state := flag.String("state", "", "folder for the last table and the fullscreen setting")
+	dataFlag := flag.String("data-dir", "", "Pinball Dreams Deluxe folder (DELUXE, DREAMS1, DREAMS2) or a GOG installation with game.gog")
+	game := flag.String("game", "", "same as -data-dir")
+	configDir := flag.String("config-dir", "", "folder for settings, high scores and the imported game (default: userdata beside the program)")
 	duration := flag.Duration("duration", 0, "close after this long (smoke tests)")
 	flag.Parse()
-	data, err := gameDir(*game)
+	if *dataFlag == "" {
+		*dataFlag = *game
+	}
+	dir, err := app.StateDirectory(*configDir)
 	if err != nil {
 		return err
 	}
-	dir, err := stateDir(*state)
+	data, err := gameDir(*dataFlag, dir)
+	if errors.Is(err, launch.ErrQuit) {
+		return nil
+	}
 	if err != nil {
 		return err
+	}
+	if err := storage.CheckSeparate(data, dir); err != nil {
+		return err
+	}
+	if storage.Launched() {
+		// the launcher's settings.ini wins over the game's options record
+		seed := filepath.Join(data, "DELUXE")
+		if err := options.FromLauncher(dir, seed); err != nil {
+			fmt.Fprintln(os.Stderr, "Could not apply settings.ini:", err)
+		}
 	}
 	desktop.Title = "Pinball Dreams"
 	desktop.TabKey = 0x0F // Tab: next table
-	// The art has square pixels; the 400-line low resolution mode doubles 200
-	// lines (as hosts/macos/game.h).
 	start := time.Now()
 	clock := func() int64 { return int64(time.Since(start)) }
 	core, err := engine.LoadCore(programs, data, dir, clock())
@@ -86,20 +128,17 @@ func run() error {
 		return err
 	}
 	o := desktop.Options{Clock: clock, Duration: *duration}
-	fullscreen := filepath.Join(dir, "fullscreen.cfg")
 	o.LoadFullscreen = func() (bool, error) {
-		b, err := os.ReadFile(fullscreen)
-		if errors.Is(err, os.ErrNotExist) {
-			return false, nil
+		if storage.Launched() {
+			return settings.LoadLauncherFullscreen(dir)
 		}
-		return string(b) == "1\n", err
+		return settings.LoadFullscreen(dir)
 	}
 	o.SaveFullscreen = func(on bool) error {
-		v := "0\n"
-		if on {
-			v = "1\n"
+		if storage.Launched() {
+			return settings.SaveLauncherFullscreen(dir, on)
 		}
-		return os.WriteFile(fullscreen, []byte(v), 0o600)
+		return settings.SaveFullscreen(dir, on)
 	}
 	if a, err := desktop.OpenAudio(); err != nil {
 		fmt.Fprintln(os.Stderr, "Audio output unavailable:", err)

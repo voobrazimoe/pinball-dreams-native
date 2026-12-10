@@ -39,6 +39,7 @@ type Program struct {
 }
 
 type file struct {
+	name string // the saved file's path, when written
 	r    io.ReadSeeker
 	w    io.Writer // nil: writes are dropped
 	c    io.Closer
@@ -53,8 +54,10 @@ type Machine struct {
 	Prog Program
 	Dir  string // folder of the EXE
 	Root string // folder above it (c:\deluxe\...)
-	// Saves takes the files the program writes (high scores, options), laid
-	// out like Root; they shadow Root's files. Empty drops writes, so the
+	// OnSave, when set, hears of each file the program wrote and closed.
+	OnSave func(path string)
+	// Saves takes the files the program writes (high scores, options),
+	// flat by name; they shadow Root's files. Empty drops writes, so the
 	// player's game folder is never changed.
 	Saves   string
 	DataSeg uint16
@@ -409,7 +412,7 @@ func (m *Machine) int21() {
 		if c.AL()&3 != 0 && m.Saves != "" {
 			// opened for writing: work on the copy in Saves
 			if w, err := m.writable(p, false); err == nil {
-				f = &file{r: w, w: w, c: w}
+				f = &file{name: w.Name(), r: w, w: w, c: w}
 			}
 		}
 		if f == nil {
@@ -431,7 +434,7 @@ func (m *Machine) int21() {
 			c.AX, c.CF = 3, true
 			return
 		}
-		m.open(&file{r: w, w: w, c: w})
+		m.open(&file{name: w.Name(), r: w, w: w, c: w})
 	case 0x3F:
 		f := m.files[c.BX]
 		if f == nil {
@@ -462,6 +465,9 @@ func (m *Machine) int21() {
 				f.c.Close()
 			}
 			delete(m.files, c.BX)
+			if f.w != nil && m.OnSave != nil {
+				m.OnSave(f.name)
+			}
 		}
 		c.CF = false
 	case 0x42:
@@ -626,14 +632,16 @@ func (m *Machine) openRead(p string) *file {
 	return nil
 }
 
-// saved is where p (a file under Root) goes in Saves: the same folders,
-// upper case like DOS names. Outside Root or without Saves it is p.
+// saved is where p (a file under Root) goes in Saves: flat, by its upper
+// case name, as Fantasies keeps PINBALL.CFG and TABLEn.HI (the games write
+// HISCORES.PD1, HISCORES.PD2 and DDPCOPTN.BIN). Outside Root or without
+// Saves it is p.
 func (m *Machine) saved(p string) string {
 	rel, err := filepath.Rel(m.Root, p)
 	if m.Saves == "" || err != nil || strings.HasPrefix(rel, "..") {
 		return p
 	}
-	return filepath.Join(m.Saves, strings.ToUpper(rel))
+	return filepath.Join(m.Saves, strings.ToUpper(filepath.Base(p)))
 }
 
 // writable opens p's copy in Saves for reading and writing: emptied when

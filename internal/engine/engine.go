@@ -52,6 +52,8 @@ type Programs struct {
 	// Saves is the folder for what the games write (high scores, options);
 	// empty drops the writes.
 	Saves string
+	// OnSave hears of each file a program saved.
+	OnSave func(path string)
 }
 
 type Engine struct {
@@ -157,7 +159,7 @@ func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Mac
 		return nil, err
 	}
 	m.Sound = dos.NewSound()
-	m.Saves = e.progs.Saves
+	m.Saves, m.OnSave = e.progs.Saves, e.progs.OnSave
 	// the hand-written routines; PD_PORT=translated keeps the translation
 	if prog.DataSeg != 0 && os.Getenv("PD_PORT") != "translated" {
 		b, err := port.Install(m.C, prog)
@@ -425,4 +427,14 @@ func drawPointer(img *image.RGBA, px, py int) {
 			img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = v, v, v, 0xFF
 		}
 	}
+}
+
+// Playing reports whether a table is in play: not the menu, the attract
+// mode or the high score entry, where S is a letter.
+func (e *Engine) Playing() bool {
+	if e.ended || e.m == e.menu {
+		return false
+	}
+	st := e.m.DataByte("game_state") & 0x0F
+	return st != 2 && st != 7
 }

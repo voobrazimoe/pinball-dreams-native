@@ -5,6 +5,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"pinballdreams/build/gen/pd"
@@ -194,5 +195,57 @@ func TestMousePlunger(t *testing.T) {
 	run(3 * sec)
 	if s := e.m.DataByte("game_state") & 0x0F; s != 5 {
 		t.Fatalf("after the click: state %d, want the ball in play", s)
+	}
+}
+
+// S during play cycles the CRT profiles (where the host draws them), saves
+// the choice in settings.ini and shows its name; in the attract mode S does
+// nothing to them.
+func TestSCyclesCRT(t *testing.T) {
+	dir := os.Getenv("PD_GAME_DIR")
+	if dir == "" {
+		t.Skip("PD_GAME_DIR not set")
+	}
+	progs := Programs{
+		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
+		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+	}
+	state := t.TempDir()
+	c, err := LoadCore(progs, dir, state, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.SetCRTSupport(true)
+	sec := int64(1e9)
+	now := int64(0)
+	run := func(d int64) {
+		for until := now + d; now < until; now += sec / 100 {
+			c.Advance(now, func([]byte) error { return nil })
+		}
+	}
+	run(2 * sec)
+	c.Key(0x1F)
+	run(sec / 10)
+	if c.State().CRT != 0 {
+		t.Fatal("S in the attract mode changed the CRT profile")
+	}
+	c.Key(0x1C) // Enter: a game
+	run(sec)
+	plain := append([]byte(nil), c.e.Frame().Pix...)
+	c.Key(0x1F)
+	run(sec / 10)
+	if c.State().CRT != 1 {
+		t.Fatalf("CRT %d after S, want 1", c.State().CRT)
+	}
+	if b, _ := os.ReadFile(filepath.Join(state, "settings.ini")); !strings.Contains(string(b), "crt=lottes") {
+		t.Fatalf("settings.ini %q", b)
+	}
+	if f := c.Frame(); string(f.Pix[:4*320*12]) == string(plain[:4*320*12]) {
+		t.Fatal("no name shown over the frame")
+	}
+	c.SetCRTSupport(false)
+	if c.State().CRT != 0 {
+		t.Fatal("CRT reported without the host's shader")
 	}
 }

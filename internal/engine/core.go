@@ -5,8 +5,13 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/overlay"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/storage"
+
+	"pinballdreams/internal/options"
 )
 
 // the table played last is kept in the state folder
@@ -31,24 +36,40 @@ func saveTable(state string, n int) {
 type Core struct {
 	e     *Engine
 	state string
+	// CRT: the profile from settings.ini, drawn where the host has its GPU
+	// shader; S cycles it during play, as in Fantasies, and its name shows
+	// for a moment
+	crt         uint32
+	crtOK       bool
+	notice      overlay.Notice
+	noticeFrame *image.RGBA
+	now         int64
 }
 
 // LoadCore starts the Deluxe menu when the build has it and the game has
 // DELUXE, else the table played last of the game in data.
 func LoadCore(progs Programs, data, state string, ns int64) (*Core, error) {
-	if progs.Saves == "" && state != "" {
-		progs.Saves = filepath.Join(state, "saves")
+	if progs.Saves == "" {
+		progs.Saves = state // flat beside fullscreen.cfg, as in Fantasies
+	}
+	if progs.OnSave == nil && state != "" && storage.Launched() {
+		// the options screen saved DDPCOPTN.BIN: the launcher sees it
+		progs.OnSave = func(path string) {
+			if strings.EqualFold(filepath.Base(path), options.Name) {
+				options.ToLauncher(state)
+			}
+		}
 	}
 	if progs.Menu.New != nil && os.Getenv("PD_MENU") != "off" {
 		if e, err := LoadMenu(progs, data, ns); err == nil {
-			return &Core{e: e, state: state}, nil
+			return &Core{e: e, state: state, crt: options.LoadCRT(state), now: ns}, nil
 		}
 	}
 	e, err := Load(progs, data, savedTable(state), ns)
 	if err != nil {
 		return nil, err
 	}
-	return &Core{e: e, state: state}, nil
+	return &Core{e: e, state: state, crt: options.LoadCRT(state), now: ns}, nil
 }
 
 // Next is the host clock of the next frame, for hosts that sleep until it.
@@ -63,6 +84,15 @@ func (c *Core) Resume(ns int64) error {
 }
 func (c *Core) SetAction(a uint32, down bool) error { return c.e.SetAction(Action(a), down) }
 func (c *Core) Key(code uint8) {
+	if code == 0x1F && c.crtOK && c.e.Playing() {
+		// S during play cycles the CRT profiles, as in Fantasies
+		c.crt = (c.crt + 1) % uint32(len(options.CRTNames))
+		if c.state != "" {
+			options.SaveCRT(c.state, c.crt)
+		}
+		c.notice.Show("CRT "+options.CRTNames[c.crt], c.now)
+		return
+	}
 	before := c.e.Table()
 	c.e.Key(code)
 	if t := c.e.Table(); t != before {
@@ -77,16 +107,19 @@ func (c *Core) PlungerDelta(d int32) { c.e.MouseMove(0, int(d)) }
 func (c *Core) MouseDelta(dx, dy int32) { c.e.MouseMove(int(dx), int(dy)) }
 func (c *Core) PlungerTarget(int32)     {}
 func (c *Core) PlungerFire()            { c.e.Click() }
-func (c *Core) SetCRTSupport(bool)      {}
+func (c *Core) SetCRTSupport(ok bool)   { c.crtOK = ok }
 func (c *Core) SetPresentation(bool)    {}
-func (c *Core) Frame() *image.RGBA      { return c.e.Frame() }
+func (c *Core) Frame() *image.RGBA {
+	return c.notice.Over(&c.noticeFrame, c.e.Frame(), c.now)
+}
 func (c *Core) Advance(ns int64, pcm func([]byte) error) error {
+	c.now = ns
 	c.e.Advance(ns, func(p []byte) { pcm(p) })
 	return nil
 }
 func (c *Core) State() hostabi.State {
 	t, m, tb, quit := c.e.State()
-	return hostabi.State{Tick: t, Mode: m, Table: tb, Suspended: c.e.Suspended, Done: quit, MouseActive: c.e.InMenu() || c.e.MousePlunger()}
+	return hostabi.State{Tick: t, Mode: m, Table: tb, Suspended: c.e.Suspended, Done: quit, MouseActive: c.e.InMenu() || c.e.MousePlunger(), CRT: c.displayCRT()}
 }
 
 // Gamepad: shoulders and triggers are the flippers, A or Down the plunger,
@@ -122,4 +155,12 @@ func (c *Core) Gamepad(kind, a, b int) error {
 		}
 	}
 	return nil
+}
+
+// displayCRT is the saved profile where the host draws CRT, else off.
+func (c *Core) displayCRT() uint32 {
+	if !c.crtOK {
+		return 0
+	}
+	return c.crt
 }

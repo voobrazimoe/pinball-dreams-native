@@ -100,7 +100,7 @@ func TestMenuRunsTable(t *testing.T) {
 		t.Fatalf("after quitting the table: mode %d, want the menu", m)
 	}
 	// quitting saved the high scores in Saves, not in the game folder
-	if st, err := os.Stat(filepath.Join(progs.Saves, "DELUXE", "HISCORES.PD1")); err != nil || st.Size() == 0 {
+	if st, err := os.Stat(filepath.Join(progs.Saves, "HISCORES.PD1")); err != nil || st.Size() == 0 {
 		t.Fatalf("high scores not saved: %v", err)
 	}
 }
@@ -152,7 +152,7 @@ func TestOptionsScreen(t *testing.T) {
 	run(2 * sec)
 	click(135, 183) // OK
 	run(3 * sec)
-	b, err := os.ReadFile(filepath.Join(progs.Saves, "DELUXE", "DDPCOPTN.BIN"))
+	b, err := os.ReadFile(filepath.Join(progs.Saves, "DDPCOPTN.BIN"))
 	if err != nil || len(b) != 13 {
 		t.Fatalf("options not saved: %v % x", err, b)
 	}

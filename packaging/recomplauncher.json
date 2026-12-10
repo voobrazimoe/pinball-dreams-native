@@ -1,0 +1,231 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "voobrazimoe/pinball-dreams-native",
+  "name": "Pinball Dreams Native",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your Pinball Dreams Deluxe (GOG installation or CD folder)",
+      "help": "The GOG installation (the folder with game.gog) or the CD folder with DELUXE, DREAMS1 and DREAMS2. It is imported once into the launcher's data folder and never changed.",
+      "formats": [
+        {
+          "type": "folder"
+        }
+      ]
+    }
+  ],
+  "start": {
+    "program": [
+      "pinballdreams.exe",
+      "AppRun",
+      "Pinball Dreams.app"
+    ],
+    "args": [
+      "-data-dir={input:game}"
+    ]
+  },
+  "saves": [
+    "{data}/HISCORES.PD1",
+    "{data}/HISCORES.PD2",
+    "{data}/DDPCOPTN.BIN",
+    "{data}/fullscreen.cfg",
+    "{data}/settings.ini"
+  ],
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/settings.ini"
+        }
+      ],
+      "new": {
+        "balls": "3",
+        "angle": "low",
+        "music": "on",
+        "screen": "colour",
+        "resolution": "low",
+        "crt": "off",
+        "fullscreen": "off"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "balls",
+      "label": "Balls",
+      "help": "Balls per game, as in the Deluxe menu's options (F10).",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "3",
+          "set": {
+            "balls": "3"
+          }
+        },
+        {
+          "label": "5",
+          "set": {
+            "balls": "5"
+          }
+        }
+      ],
+      "defaults": {
+        "balls": "3"
+      }
+    },
+    {
+      "id": "angle",
+      "label": "Table angle",
+      "help": "Low is the original default; High makes the ball fall faster.",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "Low",
+          "set": {
+            "angle": "low"
+          }
+        },
+        {
+          "label": "High",
+          "set": {
+            "angle": "high"
+          }
+        }
+      ],
+      "defaults": {
+        "angle": "low"
+      }
+    },
+    {
+      "id": "music",
+      "label": "In-game music",
+      "help": "Table music during play. Effects always play; M toggles it in the game too.",
+      "group": "Game",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "music": "on"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "music": "off"
+          }
+        }
+      ],
+      "defaults": {
+        "music": "on"
+      }
+    },
+    {
+      "id": "fullscreen",
+      "label": "Fullscreen",
+      "help": "Start in fullscreen. The in-game fullscreen key changes it too.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "fullscreen": "off"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "fullscreen": "on"
+          }
+        }
+      ],
+      "defaults": {
+        "fullscreen": "off"
+      }
+    },
+    {
+      "id": "screen",
+      "label": "Screen",
+      "help": "Colour or the original's mono mode.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Colour",
+          "set": {
+            "screen": "colour"
+          }
+        },
+        {
+          "label": "Mono",
+          "set": {
+            "screen": "mono"
+          }
+        }
+      ],
+      "defaults": {
+        "screen": "colour"
+      }
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "help": "Low shows 200 lines of the table, High 350, as in DOS.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Low",
+          "set": {
+            "resolution": "low"
+          }
+        },
+        {
+          "label": "High",
+          "set": {
+            "resolution": "high"
+          }
+        }
+      ],
+      "defaults": {
+        "resolution": "low"
+      }
+    },
+    {
+      "id": "crt",
+      "label": "CRT",
+      "help": "A CRT look over the picture; S changes it during play. Off is the plain DOS image.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "crt": "off"
+          }
+        },
+        {
+          "label": "Lottes",
+          "set": {
+            "crt": "lottes"
+          }
+        },
+        {
+          "label": "Hyllian",
+          "set": {
+            "crt": "hyllian"
+          }
+        },
+        {
+          "label": "Pi",
+          "set": {
+            "crt": "pi"
+          }
+        }
+      ],
+      "defaults": {
+        "crt": "off"
+      }
+    }
+  ]
+}
