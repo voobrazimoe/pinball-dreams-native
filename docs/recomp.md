@@ -102,11 +102,16 @@ game's memory in place, so it can replace routines one at a time:
   read. `go test -tags recomp ./internal/physics` plays three full games
   on each of the 8 tables with the check on (`-short`: one shorter game).
 
-Ported: the whole ball substep. `ball_substep` (the flipper sweeps and
-the pixel walk with its bounce, slide and stop branches), `ball_probe`,
-`collision_lookup`, `flipper_sweep`, `ball_step_deltas`,
-`flippers_and_gravity`, `flipper_update`, `udiv16`, `sdiv16` and
-`ball_bounce` (with `bounce_params`, the flipper push and the kicker hit).
-Still translated inside it: `hit_dispatch` and `bounce_and_restep` (they
-call the ported bounce), `special_cell` with `table_layer_event`, and
-`flipper_sprites`. The test logs how often each walk branch ran.
+Ported: the whole ball frame. `ball_frame` (pause key, three substeps,
+the ball's sprite record and screen position, the lost ball),
+`ball_substep` (flipper sweeps, the pixel walk with its bounce, slide and
+stop branches), `hit_dispatch`, `bounce_and_restep`, `ball_bounce` (with
+`bounce_params`, the flipper push and the kicker hit), `ball_probe`,
+`special_cell` with `table_layer_event` (one-way gates, event cells,
+layer and gravity switches), `collision_lookup`, `flipper_sweep`,
+`ball_step_deltas`, `flippers_and_gravity`, `flipper_update`, `udiv16` and
+`sdiv16`. Still translated and called from the ports:
+`build_collision_index` and `flipper_sprites`. The test logs how often
+each branch of the walk, the gates and the events ran. `hit_dispatch` is
+checked as part of `ball_substep`, because the translated one returns
+into its handler.

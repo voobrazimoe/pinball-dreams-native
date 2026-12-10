@@ -155,16 +155,9 @@ func (b *Ball) ballProbe() {
 		return
 	}
 	b.wb(v.cellKind, cl.kind)
-	if cl.kind&0xF == 0xF {
-		c.AX = uint16(cl.kind)
-		c.DX = uint16(cl.angle) << 8
-		bx := c.BX
-		b.call("special_cell")
-		c.BX = bx
-		if !c.CF {
-			free()
-			return
-		}
+	if cl.kind&0xF == 0xF && !b.specialCell(cl.angle) {
+		free()
+		return
 	}
 	hit(cl.angle)
 }
