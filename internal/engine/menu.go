@@ -26,6 +26,7 @@ func LoadMenu(progs Programs, data string, ns int64) (*Engine, error) {
 		return nil, err
 	}
 	m.Sound = dos.NewSound()
+	m.Mouse.Present = true
 	e := &Engine{progs: progs, data: data, pulses: map[uint8]int{}, menu: m}
 	m.Exec = e.exec
 	e.launch(m, ns)
@@ -61,4 +62,23 @@ func (e *Engine) exec(menu *dos.Machine, path, tail string) error {
 		menu.Stop()
 	}
 	return nil
+}
+
+// InMenu tells whether the menu runs now (not a table).
+func (e *Engine) InMenu() bool { return !e.ended && e.menu != nil && e.m == e.menu }
+
+// MouseMove moves the menu's mouse pointer by dy host pixels; the menu
+// scrolls when the pointer reaches the top or bottom edge.
+func (e *Engine) MouseMove(dx, dy int) {
+	if e.InMenu() {
+		e.m.Mouse.Move(dx, dy)
+	}
+}
+
+// Click presses the menu's left mouse button for a few frames.
+func (e *Engine) Click() {
+	if e.InMenu() {
+		e.m.Mouse.Buttons |= 1
+		e.clickFrames = keyPulseTick
+	}
 }

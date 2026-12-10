@@ -72,6 +72,7 @@ type Engine struct {
 	nudgeDown, nudgeUp uint64
 	nudgeHeld          bool
 	musicOff           bool   // M, as in Fantasies
+	clickFrames        int    // frames the menu's mouse button stays down
 	samples            uint64 // sample frames handed to the sink
 	now                int64  // the host's clock at the last Advance
 
@@ -185,6 +186,11 @@ func (e *Engine) step() {
 		e.m.SetBinding("key_nudge", false)
 		e.nudgeHeld, e.nudgeUp = false, 0
 	}
+	if e.clickFrames > 0 {
+		if e.clickFrames--; e.clickFrames == 0 {
+			e.m.Mouse.Buttons &^= 1
+		}
+	}
 	for code, n := range e.pulses {
 		if n--; n <= 0 {
 			e.m.SetKey(code, false)
@@ -277,6 +283,11 @@ func (e *Engine) SetAction(a Action, down bool) error {
 		binding = "key_right_flipper"
 	case Spring:
 		binding = "key_plunger"
+		if e.InMenu() {
+			// the menu moves its pointer with the cursor keys
+			e.m.SetKey(0xD0, down)
+			return nil
+		}
 	case Tilt:
 		binding = "key_nudge"
 		if e.ended {
