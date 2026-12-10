@@ -407,3 +407,5 @@ seg 1279 collision_index ; row index of the current collision layer: per row a w
 var 9785 probe_y ; y of the pixel ball_probe tests (its x is in rot_cos, which the probe borrows)
 var 9706 flipper_shapes ; per frame pointer to its collision spans
 var 974F left_flipper_frame ; target frame 0..16
+var 8255 layer_lo ; collision layer descriptor of TBLDETLO for build_collision_index
+var 8259 layer_hi ; collision layer descriptor of TBLDETHI
