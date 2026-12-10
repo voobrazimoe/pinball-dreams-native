@@ -82,9 +82,15 @@ Tab switches to the next of the 8 tables.
 ## Sound
 
 `internal/dos/sound.go` answers the game's calls to its sound driver
-(int 66h, the interface of the .SDR drivers): 12h loads the table's module,
-10h moves the song position and returns the old one, 11h plays an effect
-sample on one of the four voices, 6 sets the volume. The music player is
+(int 66h, the interface of the .SDR drivers, checked against SB16.SDR):
+12h loads the table's module, 10h moves to order BX (0-based) and returns
+the old one, 11h plays an effect sample on one of the four voices, 6 sets
+the volume, 13h registers the game's far callback. The driver calls that
+callback at every position jump (Bxx) with the target in AL and plays the
+order it returns: every jingle in the modules jumps onto itself, and the
+callback is how the game goes back to the music that played before it.
+8 (driver tick), 0Bh (timer callback, run by the machine) and 4 need no
+answer. The music player is
 the shared Fantasies one (`trilogy/modplayer`, Amiga panning, 48 kHz). The engine
 renders the sound frame by frame; `pdrecomp -wav out.wav` writes it to a
 file. A machine without `Sound` answers every call with 0, like the oracle.
