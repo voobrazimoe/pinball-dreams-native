@@ -168,7 +168,9 @@ func (b *Ball) stateBallLost() {
 			b.wb(c.BX+1, c.AL())
 			c.AX = ax
 		}
-		b.waitFrames(0x23)
+		if !b.QuickServe {
+			b.waitFrames(0x23)
+		}
 		c.DI = v.finalText
 	}
 	if b.rb(v.extraBalls) == 0 {
@@ -282,7 +284,10 @@ func (b *Ball) endOfBallBonus() {
 	}
 	b.waitFrames(0x1E)
 	b.call("show_tally_score")
-	b.waitFrames(0x1E)
+	// the quick serve goes on to the next ball without the last pauses
+	if !b.QuickServe {
+		b.waitFrames(0x1E)
+	}
 }
 
 // addCountPoints adds count_points to the player's score.
