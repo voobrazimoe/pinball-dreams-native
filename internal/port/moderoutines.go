@@ -160,3 +160,27 @@ func (b *Ball) showJackpot() {
 		b.ww(v.shownScore+i, c.AX)
 	}
 }
+
+// checkHoleCapture: once the locks are lit, the mode's hole keeps the
+// ball (game state 4, music 0Eh). The _2 and _3 variants also mark
+// their hole. ZF comes from mode_done_flag.
+func (b *Ball) checkHoleCapture(mark uint16) {
+	v := &b.v
+	if b.rb(v.locksArmed) != 0 {
+		b.wb(v.musicRequest, 0x0E)
+		b.wb(v.lockChanged, 0xFF)
+		b.ww(v.gameState, 4)
+		b.wb(v.ballHeld, 0xFF)
+		b.wb(v.holeBusy, 0xFF)
+		if mark != 0 {
+			b.ww(mark, 1)
+		}
+	}
+	b.c.Sub8(b.rb(v.modeDone), 0, false)
+}
+
+// setBonusMultiplier returns the mode routine that sets the bonus
+// multiplier to n.
+func (b *Ball) setBonusMultiplier(n uint8) func() {
+	return func() { b.wb(b.v.bonusMultiplier, n) }
+}

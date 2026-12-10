@@ -460,3 +460,5 @@ var 6C68 roulette_text ; text shown for a roulette entry without its own
 var 89C8 mode_done_flag ; compared with 0 for the ZF a mode routine returns when it is done
 var 6654 mode_busy_flag ; compared with 0 for the ZF a running mode routine returns
 var 84F1 roulette_random ; 128 random entry numbers for the roulette start
+var 979A hole2_captured ; set by check_hole_capture_2
+var 979C hole3_captured ; set by check_hole_capture_3
