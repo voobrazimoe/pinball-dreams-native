@@ -25,7 +25,7 @@ func (b *Ball) checkTargetBanks() {
 				c.SI = b.rw(c.SI + 8)
 				c.BX = b.rw(c.SI)
 				b.ww(v.bankNext, c.BX)
-				b.call("fire_award_trigger")
+				b.fireAwardTrigger()
 				return
 			}
 		}
@@ -66,7 +66,7 @@ func (b *Ball) checkLightGroups() {
 			break
 		}
 	}
-	b.call("fire_award_trigger")
+	b.fireAwardTrigger()
 }
 
 // groupLit walks the light chain of group AX and reports whether every

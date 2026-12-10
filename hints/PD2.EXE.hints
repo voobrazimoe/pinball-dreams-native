@@ -443,3 +443,22 @@ var 84E3 score_text_d ; tables 2 and 3 only
 var 6630 shown_score ; BCD score the score texts show
 var 84AB bonus_text ; panel text with the bonus multiplier at +0Ah
 var 6E92 counter_text ; table 0: text with the player's counter (+10h of the record) at +5
+var 6638 hold_start ; BCD value the hold pool starts from when the hold mode starts
+var 8CD7 trigger_unused ; cleared by fire_trigger, read nowhere
+var 8CDF trigger_value ; step offset, then the word queued with the mode (FFFFh start, 0 finish)
+var 8CEB trigger_player ; player bit the trigger works for
+var 84D3 loop_mode ; mode that counts loops in the player record
+var 84D5 loop_award_mode
+var 84D7 count_mode_b ; second mode counted in the player record
+var 8CA6 double_scratch ; copy of the score the double routines add to itself
+var 84D9 progress_messages ; message per count of the loop mode
+var 66FA roulette_running ; FF while the roulette light chase runs
+var 66FB roulette_pos ; current entry of the roulette list (6 bytes: trigger, light, text)
+var 66FD roulette_delay ; frames to the next roulette step
+var 66FF roulette_speed ; grows each step; the chase stops at 32h (40h on table 3)
+var 6C68 roulette_text ; text shown for a roulette entry without its own
+var 89C8 mode_done_flag ; compared with 0 for the ZF a mode routine returns when it is done
+var 6654 mode_busy_flag ; compared with 0 for the ZF a running mode routine returns
+var 84F1 roulette_random ; 128 random entry numbers for the roulette start
+var 979A hole2_captured ; set by check_hole_capture_2
+var 979C hole3_captured ; set by check_hole_capture_3

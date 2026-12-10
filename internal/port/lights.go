@@ -137,7 +137,7 @@ func (b *Ball) randomLightFlash() {
 	}
 	if b.rb(c.BX)&2 != 0 {
 		c.SI = b.rw(b.rw(v.randomAward))
-		b.call("fire_award_trigger")
+		b.fireAwardTrigger()
 	}
 	for c.SI = b.rw(v.randomLights); ; {
 		c.DX = b.rw(c.SI)
