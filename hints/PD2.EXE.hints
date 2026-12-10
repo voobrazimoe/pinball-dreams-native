@@ -534,3 +534,28 @@ var 6749 player_up_text ; player digit at +13h
 var 84E5 serve_message ; text pointer for an extra ball, player digit at +13h
 var 8CEF serve_blink ; flips each time the serve text blinks
 var 8CF0 serve_blink_timer ; frames to the next blink of the serve text
+name 0000:021B attract_keys ; attract mode keys: Esc asks to quit, F1-F8 start a game for 1-8 players (last_player)
+name 0000:02A5 confirm_quit ; asks to quit and waits for a key without frames; CF set when the answer is yes
+name 0000:02D6 attract_step ; one frame of the attract mode: messages and scroll, on table 0 the light tour
+name 0000:0399 tour_scroll ; scrolls a step toward the tour's scroll position, then shows it
+name 0000:03D7 attract_scroll ; scrolls the attract mode up and down the table, then shows it
+name 0000:14AA show_scroll ; sets the screen start from scroll_pos and the nudge, and waits for it
+name 0000:437E sprite_rects ; screen rectangles of the changed sprites
+name 0000:2BC0 attract_lights_step ; light animation and attract light refresh
+name 0000:0D2D new_game ; resets the players, the scores and the jackpot for a new game
+name 0000:0DE8 clear_record_scores ; zeroes the scores of player record SI
+name 0000:29FC reset_players ; clears the lights of all player records and resets the rules for a game
+name 0000:2BA1 clear_shown_lights ; zeroes the 40h words of shown lights of the record DI points to (+18h)
+name 0000:4353 table_game_start ; table 3: sets a record flag at each new game
+var 89CA attract_tour_on ; FF while the light tour of table 0 runs
+var 89CB tour_pause ; frames left before the next tour step
+var 89CC tour_scroll_y ; scroll position the tour step wants
+var 89CE attract_scroll_down ; FF while the attract mode scrolls back up
+var 8AD4 attract_message_ptr ; current entry of attract_messages
+var 8AD6 attract_tour_ptr ; current entry of attract_tour
+var 6650 attract_light_list ; light list that light_refresh_attract shows
+var 8CF1 quit_request ; FF once Esc asked to quit
+var 84F3 player_records_data ; 8 player records of 98h bytes
+var 9729 random_seed_a
+var 972A random_seed_b
+var 312B table3_game_record
