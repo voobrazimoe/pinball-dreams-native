@@ -34,6 +34,11 @@ var flagsOut = map[string]string{
 	"award_hit_score":      "",
 	"clear_hit_state":      "",
 	"run_cell_event":       "",
+	"mode_timers":          "",
+	"target_timers":        "",
+	"rotate_lane_lights":   "",
+	"light_random":         "",
+	"random_light_flash":   "",
 	"hole_release":         "",
 }
 

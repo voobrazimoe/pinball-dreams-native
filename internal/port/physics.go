@@ -77,6 +77,8 @@ type vars struct {
 	queueStart, queueEnd                        uint16
 	eventList, lockHoles, locksArmed            uint16
 	lockChanged, multiballInterval              uint16
+	timedModes, laneGroups, tickCounter         uint16
+	randomLights, randomAward, randomFlash      uint16
 	rects, rectsLo, rectsHi                     [3]uint16 // bumpers (zone a), slingshots (zone b), targets
 }
 
@@ -84,7 +86,8 @@ type vars struct {
 var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe", "flipper_sweep", "ball_substep", "hit_dispatch", "bounce_and_restep", "ball_frame",
 	"find_zone_hit", "find_bumper_hit", "find_slingshot_hit", "find_target_hit",
 	"light_linked", "light_target", "bcd_add", "award_hit_score",
-	"clear_hit_state", "hole_release", "run_cell_event"}
+	"clear_hit_state", "hole_release", "run_cell_event",
+	"mode_timers", "target_timers", "rotate_lane_lights", "light_random", "random_light_flash"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -126,6 +129,11 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"clear_hit_state":      b.clearHitState,
 		"hole_release":         b.holeRelease,
 		"run_cell_event":       b.runCellEvent,
+		"mode_timers":          b.modeTimers,
+		"target_timers":        b.targetTimers,
+		"rotate_lane_lights":   b.rotateLaneLights,
+		"light_random":         b.lightRandom,
+		"random_light_flash":   b.randomLightFlash,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -191,6 +199,8 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.queueStart, "queue_start"}, {&v.queueEnd, "queue_end"},
 		{&v.eventList, "event_list"}, {&v.lockHoles, "lock_holes"}, {&v.locksArmed, "locks_armed"},
 		{&v.lockChanged, "lock_changed"}, {&v.multiballInterval, "multiball_interval"},
+		{&v.timedModes, "timed_modes"}, {&v.laneGroups, "lane_groups"}, {&v.tickCounter, "tick_counter"},
+		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
 		{&v.rects[0], "bumper_rects"}, {&v.rects[1], "slingshot_rects"}, {&v.rects[2], "target_rects"},

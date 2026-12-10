@@ -443,3 +443,5 @@ var 8C53 queue_start ; first entry of the message queue
 var 8A8E locks_armed ; FF once the lock holes are lit: a lock hole then locks the ball
 var 8A8D lock_changed ; FF when a lock hole locked a ball this frame
 var 8A9F multiball_interval ; frames between the steps of the multiball release
+var 96F3 tick_counter ; counts frames, picks the random light
+var 8A9D random_flash ; FF while the random lights flash
