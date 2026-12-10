@@ -514,3 +514,6 @@ var 9739 nudge_key_held ; FF while the nudge key is still down from the last nud
 var 8CE3 plunger_lane_y ; the plunger only shoots a ball at or below this line (minus 1)
 var 8CE7 plunger_lane_x ; ... and at or right of this column
 var 7D60 plunger_draw ; sprite draw record of the plunger: +0 flags, +2 y, +4 x (pixels)
+var 96ED scroll_pos_hi ; high word of scroll_pos (32 bits, row = pos >> 13)
+var 96F1 scroll_speed_hi ; high word of scroll_speed
+var 9AA2 screen_mode ; 2: taller screen, the scroll stops higher
