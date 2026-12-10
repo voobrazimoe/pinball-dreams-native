@@ -176,7 +176,16 @@ or gives an extra ball, so `TestStatesForced` sets these up at the lost
 balls and plays each table twice, translated and ported, comparing every
 hint variable each frame.
 
-Still translated among the states: `state_attract`, `state_game_over`
-(the high score entry waits for keys outside the frame loop),
-`state_pause`, `state_load_table`, `state_quit`, `state_reload` and the
-table setups.
+Ported too: the attract mode (`state_attract` with `attract_keys`,
+`attract_step`, the light tour of table 0 and its `tour_scroll`,
+`attract_scroll`, `show_scroll`, `attract_lights_step`,
+`light_refresh_attract`), the start of a game (`new_game`,
+`reset_players`, `clear_shown_lights`, `clear_record_scores`,
+`table_game_start`) and game over (`state_game_over`,
+`check_high_scores`, `hiscore_texts`).
+
+Still translated among the states: `state_pause` and `confirm_quit`
+(both wait for keys in a loop without frames, so they cannot be
+compared here), `enter_high_score` (the high score entry, same reason),
+`state_load_table`, `state_quit`, `state_reload` and the table setups,
+which set the per-table data pointers and the palette.

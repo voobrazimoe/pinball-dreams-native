@@ -106,6 +106,15 @@ var flagsOut = map[string]string{
 	"light_groups_clear_all":    "",
 	"add_count_points":          "",
 	"serve_panel_text":          "Z",
+	"attract_keys":              "",
+	"attract_lights_step":       "",
+	"light_refresh_attract":     "",
+	"new_game":                  "",
+	"clear_record_scores":       "",
+	"reset_players":             "",
+	"clear_shown_lights":        "",
+	"table_game_start":          "",
+	"hiscore_texts":             "",
 	"run_cell_event":            "",
 	"mode_timers":               "",
 	"target_timers":             "",
@@ -120,7 +129,7 @@ var flagsOut = map[string]string{
 // runs (it is checked as part of ball_substep); tally_bonus, the states and
 // scroll_update wait for frames inside, and a frame cannot be run twice.
 // The dumps of whole games cover them.
-var unchecked = map[string]bool{"hit_dispatch": true, "tally_bonus": true, "scroll_update": true, "state_play": true, "state_tilt": true, "state_ball_lost": true, "end_of_ball_bonus": true, "state_serve_ball": true, "state_ball_held": true}
+var unchecked = map[string]bool{"hit_dispatch": true, "tally_bonus": true, "scroll_update": true, "state_play": true, "state_tilt": true, "state_ball_lost": true, "end_of_ball_bonus": true, "state_serve_ball": true, "state_ball_held": true, "state_attract": true, "attract_step": true, "tour_scroll": true, "attract_scroll": true, "show_scroll": true, "state_game_over": true, "check_high_scores": true}
 
 // regsDead are registers a routine leaves behind that no caller reads.
 var regsDead = map[string]string{
