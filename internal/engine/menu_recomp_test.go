@@ -172,3 +172,56 @@ func TestOptionsScreen(t *testing.T) {
 		t.Fatalf("frame height %d, want 350 for the high resolution", h)
 	}
 }
+
+// TestHistoryScreens goes through F9: the language flags, the history
+// browser, its table list (mode 12h) and a table's page (VESA 101h).
+func TestHistoryScreens(t *testing.T) {
+	dir := os.Getenv("PD_GAME_DIR")
+	if dir == "" {
+		t.Skip("PD_GAME_DIR not set")
+	}
+	progs := Programs{
+		PD:    dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
+		PD2:   dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+		Menu:  dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment},
+		Saves: t.TempDir(),
+	}
+	const epoch = 123456789 * int64(1e9)
+	e, err := LoadMenu(progs, dir, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Destroy()
+	sec := int64(1e9)
+	now := epoch
+	run := func(d int64) {
+		for until := now + d; now < until; now += sec / 100 {
+			e.Advance(now, nil)
+		}
+	}
+	run(5 * sec)
+	e.Key(0x43) // F9: the flags
+	run(3 * sec)
+	e.Click() // the pointer starts on the British flag
+	run(4 * sec)
+	e.MouseMove(-2000, -2000)
+	e.MouseMove(150, 65) // Name
+	run(sec / 2)
+	e.Click()
+	run(2 * sec)
+	v := e.m.VGA
+	if !v.Mode12 || e.Frame().Bounds().Dx() != 640 || e.Frame().Bounds().Dy() != 480 {
+		t.Fatalf("table list: mode 12h %v, frame %v", v.Mode12, e.Frame().Bounds())
+	}
+	e.Click() // the table under the pointer
+	run(3 * sec)
+	lit := 0
+	for _, b := range v.Linear {
+		if b != 0 {
+			lit++
+		}
+	}
+	if !v.SVGA || lit < 100000 {
+		t.Fatalf("table page: VESA %v, %d pixels drawn", v.SVGA, lit)
+	}
+}

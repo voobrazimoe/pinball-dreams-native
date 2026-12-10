@@ -26,9 +26,12 @@ Names are in `hints/DDPCMAIN.EXE.hints`.
      it reloads the screen and the hiscores.
    - 9 (F9): `language_screen` (five flags), then `after_language`: a
      pinball history browser (Name, Factory, Design, Year, Exit; picture
-     `DDPCHIST.VGA`). Its item screens switch to a VESA 640x480 mode
-     (int 10h 4F00/4F01/4F02, banks with 4F05), which the port does not
-     emulate yet: they stay black. The item handlers are reached through a
+     `DDPCHIST.VGA`). Its lists (by name, factory, designer, year) run in
+     BIOS mode 12h (640x480, 16 colours) with the mouse driver's own
+     pointer (int 33h AX=1/2); a table's page is a picture and its text in
+     VESA mode 101h (640x480, 256 colours; int 10h 4F00/4F01/4F02, 64 KB
+     windows with 4F05), or mode 12h without VESA. The port emulates both
+     (internal/vga) and draws the driver's pointer itself. The item handlers are reached through a
      word table (DS:D2ED of the image), listed as entries in the hints.
    - 10 (F10): `other_screen`, the options: number of balls, in-game music,
      colour or mono, table angle (difficulty), the four game keys, low or

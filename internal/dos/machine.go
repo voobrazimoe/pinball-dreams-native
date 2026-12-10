@@ -289,8 +289,13 @@ func (m *Machine) interrupt(n byte) {
 	case 0x21:
 		m.int21()
 	case 0x10:
-		if c.AX == 0x13 {
+		switch {
+		case c.AX == 0x13:
 			m.VGA.Mode13()
+		case c.AX == 0x12:
+			m.VGA.SetMode12()
+		case c.AH() == 0x4F:
+			m.vesa()
 		}
 	case 0x33:
 		m.mouse()
@@ -502,9 +507,12 @@ func (m *Machine) int21() {
 // Mouse is the int 33h mouse: when Present, the program sees a two-button
 // mouse at X, Y (clamped to the range it sets) with Buttons down.
 type Mouse struct {
-	Present    bool
-	X, Y       int
-	Buttons    uint16
+	Present bool
+	X, Y    int
+	Buttons uint16
+	// Shown is the driver's cursor counter: the driver draws its own
+	// pointer while it is 0 (int 33h AX=1 raises it, AX=2 lowers it)
+	Shown      int
 	minX, maxX int
 	minY, maxY int
 }
@@ -523,9 +531,13 @@ func (m *Machine) mouse() {
 			c.AX, c.BX = 0, 0
 			return
 		}
-		*o = Mouse{Present: true, Buttons: o.Buttons, maxX: 639, maxY: 199}
+		*o = Mouse{Present: true, Buttons: o.Buttons, Shown: -1, maxX: 639, maxY: 199}
 		o.X, o.Y = 320, 100
 		c.AX, c.BX = 0xFFFF, 2
+	case 1:
+		o.Shown = min(o.Shown+1, 0)
+	case 2:
+		o.Shown--
 	case 3:
 		c.BX, c.CX, c.DX = o.Buttons, uint16(o.X), uint16(o.Y)
 	case 4:
@@ -538,6 +550,66 @@ func (m *Machine) mouse() {
 		o.minY, o.maxY = int(int16(c.CX)), int(int16(c.DX))
 		o.Move(0, 0)
 	}
+}
+
+// vesa answers the VBE calls the menu's history pages make: a VBE 1.2
+// card whose only mode is 101h (640x480, 256 colours, one 64 KB window).
+func (m *Machine) vesa() {
+	c := m.C
+	fill := func(off uint16, n int) {
+		for i := 0; i < n; i++ {
+			c.WB(c.ES, c.DI+off+uint16(i), 0)
+		}
+	}
+	switch c.AL() {
+	case 0x00: // controller info at ES:DI, the mode list inside it
+		fill(0, 256)
+		for i, b := range []byte("VESA") {
+			c.WB(c.ES, c.DI+uint16(i), b)
+		}
+		c.WW(c.ES, c.DI+4, 0x0102)
+		c.WW(c.ES, c.DI+0x0E, c.DI+0x22)
+		c.WW(c.ES, c.DI+0x10, c.ES)
+		c.WW(c.ES, c.DI+0x12, 5) // 64 KB blocks of memory
+		c.WW(c.ES, c.DI+0x22, 0x101)
+		c.WW(c.ES, c.DI+0x24, 0xFFFF)
+	case 0x01: // mode info at ES:DI
+		if c.CX&0x1FF != 0x101 {
+			c.AX = 0x014F
+			return
+		}
+		fill(0, 256)
+		c.WW(c.ES, c.DI, 0x1B) // supported, colour, graphics
+		c.WB(c.ES, c.DI+2, 7)  // window A: there, readable, writable
+		c.WW(c.ES, c.DI+4, 64) // granularity, KB
+		c.WW(c.ES, c.DI+6, 64) // window size, KB
+		c.WW(c.ES, c.DI+8, 0xA000)
+		c.WW(c.ES, c.DI+0x10, vga.SVGAWidth)
+		c.WW(c.ES, c.DI+0x12, vga.SVGAWidth)
+		c.WW(c.ES, c.DI+0x14, vga.SVGAHeight)
+		c.WB(c.ES, c.DI+0x16, 8)
+		c.WB(c.ES, c.DI+0x17, 16)
+		c.WB(c.ES, c.DI+0x18, 1)
+		c.WB(c.ES, c.DI+0x19, 8)
+		c.WB(c.ES, c.DI+0x1A, 1)
+		c.WB(c.ES, c.DI+0x1B, 4) // packed pixels
+	case 0x02:
+		if c.BX&0x1FF != 0x101 {
+			c.AX = 0x014F
+			return
+		}
+		m.VGA.SetSVGA()
+	case 0x05:
+		if c.BH() == 0 {
+			m.VGA.Bank = int(c.DX)
+		} else {
+			c.DX = uint16(m.VGA.Bank)
+		}
+	default:
+		c.AX = 0x014F
+		return
+	}
+	c.AX = 0x004F
 }
 
 // openRead opens p for reading: the copy in Saves first, then Root.
