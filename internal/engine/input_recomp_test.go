@@ -155,3 +155,44 @@ func TestEnterStartsGame(t *testing.T) {
 		t.Fatal("a second M did not turn the music on")
 	}
 }
+
+// The mouse works the plunger while a ball waits in the lane: pulled back
+// it pulls, a click shoots.
+func TestMousePlunger(t *testing.T) {
+	dir := os.Getenv("PD_GAME_DIR")
+	if dir == "" {
+		t.Skip("PD_GAME_DIR not set")
+	}
+	progs := Programs{
+		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
+		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+	}
+	e, err := Load(progs, dir, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Destroy()
+	sec := int64(1e9)
+	now := int64(0)
+	run := func(d int64) {
+		for until := now + d; now < until; now += sec / 100 {
+			e.Advance(now, nil)
+		}
+	}
+	run(2 * sec)
+	e.Key(0x1C)
+	run(sec)
+	if !e.MousePlunger() {
+		t.Fatal("no ball in the lane for the mouse")
+	}
+	e.MouseMove(0, 40)
+	run(sec / 2)
+	if pull := e.m.C.RW(e.m.DataSeg, pd.Vars["plunger_pull"]); pull == 0 {
+		t.Fatal("the mouse did not pull the plunger")
+	}
+	e.Click()
+	run(3 * sec)
+	if s := e.m.DataByte("game_state") & 0x0F; s != 5 {
+		t.Fatalf("after the click: state %d, want the ball in play", s)
+	}
+}

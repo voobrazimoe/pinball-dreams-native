@@ -83,7 +83,7 @@ func (c *Core) Advance(ns int64, pcm func([]byte) error) error {
 }
 func (c *Core) State() hostabi.State {
 	t, m, tb, quit := c.e.State()
-	return hostabi.State{Tick: t, Mode: m, Table: tb, Suspended: c.e.Suspended, Done: quit, MouseActive: c.e.InMenu()}
+	return hostabi.State{Tick: t, Mode: m, Table: tb, Suspended: c.e.Suspended, Done: quit, MouseActive: c.e.InMenu() || c.e.MousePlunger()}
 }
 
 // Gamepad: shoulders and triggers are the flippers, A or Down the plunger,

@@ -72,6 +72,8 @@ type Engine struct {
 	nudgeDown, nudgeUp uint64
 	nudgeHeld          bool
 	musicOff           bool   // M, as in Fantasies
+	mousePull          int    // the plunger pull the mouse asks for (host counts)
+	mouseHeld          bool   // the mouse works the plunger
 	clickFrames        int    // frames the menu's mouse button stays down
 	samples            uint64 // sample frames handed to the sink
 	now                int64  // the host's clock at the last Advance
@@ -186,6 +188,7 @@ func (e *Engine) step() {
 		e.m.SetBinding("key_nudge", false)
 		e.nudgeHeld, e.nudgeUp = false, 0
 	}
+	e.mousePlunger()
 	if e.clickFrames > 0 {
 		if e.clickFrames--; e.clickFrames == 0 {
 			e.m.Mouse.Buttons &^= 1

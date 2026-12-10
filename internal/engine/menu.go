@@ -70,15 +70,53 @@ func (e *Engine) InMenu() bool { return !e.ended && e.menu != nil && e.m == e.me
 // MouseMove moves the menu's mouse pointer by dy host pixels; the menu
 // scrolls when the pointer reaches the top or bottom edge.
 func (e *Engine) MouseMove(dx, dy int) {
-	if e.InMenu() {
+	switch {
+	case e.InMenu():
 		e.m.Mouse.Move(dx, dy)
+	case e.MousePlunger():
+		// pulling the mouse back pulls the plunger, as in Fantasies
+		e.mousePull = max(0, min(mousePullMax, e.mousePull+dy))
+		e.mouseHeld = true
 	}
 }
 
 // Click presses the menu's left mouse button for a few frames.
 func (e *Engine) Click() {
-	if e.InMenu() {
+	switch {
+	case e.InMenu():
 		e.m.Mouse.Buttons |= 1
 		e.clickFrames = keyPulseTick
+	case e.MousePlunger():
+		// a click lets the plunger go
+		e.mousePull = 0
+	}
+}
+
+// mousePullMax caps how far back the mouse counts (host counts), so that
+// a short move forward lets the plunger go.
+const mousePullMax = 64
+
+// MousePlunger tells whether the mouse works the plunger now: a ball
+// waits in the plunger lane (game state 3).
+func (e *Engine) MousePlunger() bool {
+	return !e.ended && e.m != e.menu && e.m.DataByte("game_state")&0x0F == 3
+}
+
+// mousePlunger holds the plunger key while the mouse is pulled back, as
+// Fantasies does: the game pulls a step a frame while the key is down (the
+// mouse cannot pull faster) and shoots when it goes up, on a click or when
+// the mouse goes forward again.
+func (e *Engine) mousePlunger() {
+	if !e.mouseHeld {
+		return
+	}
+	if !e.MousePlunger() {
+		e.mouseHeld, e.mousePull = false, 0
+		return
+	}
+	down := e.mousePull > 0
+	e.m.SetBinding("key_plunger", down)
+	if !down {
+		e.mouseHeld = false
 	}
 }

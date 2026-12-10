@@ -1,8 +1,12 @@
 # Changes from the original
 
 The port keeps the table logic of PD.EXE and PD2.EXE as it is. The changes
-below are deliberate quality-of-life changes, mostly taken over from
-Pinball Fantasies and the shared trilogy app. Each one is checked against
+below are deliberate: controls the Amiga version of Pinball Dreams has and
+the PC version lacks, and quality-of-life changes taken over from Pinball
+Fantasies and the shared trilogy app. The Amiga game's in-game instructions
+(on its disks, PowerPacker-crunched) list Enter to add players, the mouse
+or Down for the spring, Alt, Shift or Amiga to flip, and M for the in-game
+music. Each one is checked against
 the translated original; the hand-written port keeps the original
 behaviour behind a switch for those checks.
 
@@ -23,13 +27,13 @@ the engine.)
 
 ## M turns the music off
 
-As in Fantasies and the Amiga versions, M switches the background music
+As in the Amiga version and in Fantasies, M switches the background music
 off and on during a game. Jingles and the game's effects still play. The
-original PC version has no music switch.
+PC version has no music switch.
 
 ## Enter starts a game
 
-As in Fantasies and the Amiga versions, Enter starts a game for one player
+As in the Amiga version and in Fantasies, Enter starts a game for one player
 in the attract mode (as F1), and takes the shown letter in the high score
 entry (as the nudge key).
 
@@ -38,3 +42,9 @@ entry (as the nudge key).
 The high score entry reads the keys every 6 frames. A key press from the
 host lasts 8 frames, and a short tap of the nudge key stays down for 8
 frames, so typed letters and the confirmation are not missed.
+
+## The mouse works the plunger
+
+As in the Amiga version and in Fantasies, while a ball waits in the
+plunger lane the mouse pulled back holds the plunger, and a click or a
+move forward lets it go. The pull grows a step a frame, as with the key.
