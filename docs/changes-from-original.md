@@ -1,0 +1,38 @@
+# Changes from the original
+
+The port keeps the table logic of PD.EXE and PD2.EXE as it is. The changes
+below are deliberate quality-of-life changes, mostly taken over from
+Pinball Fantasies and the shared trilogy app. Each one is checked against
+the translated original; the hand-written port keeps the original
+behaviour behind a switch for those checks.
+
+## A new ball comes at once
+
+The original pauses for about 6 seconds before each ball (`serve_ball`:
+105 frames of silence, the serve jingle, 180 frames, the ball's sound,
+45 frames, the panel text for 70 frames, 15 frames). The flippers stay
+still until the ball has left the plunger lane.
+
+The port gives the ball to the player at once, with the flippers live, as
+Fantasies does. The serve jingle, the ball's sound and the music that waits
+for the plunger play on their original timing while the ball waits in the
+lane. If the ball leaves the lane first, the rest is not played.
+(`port.Ball.QuickServe`, set by the engine.)
+
+## M turns the music off
+
+As in Fantasies and the Amiga versions, M switches the background music
+off and on during a game. Jingles and the game's effects still play. The
+original PC version has no music switch.
+
+## Enter starts a game
+
+As in Fantasies and the Amiga versions, Enter starts a game for one player
+in the attract mode (as F1), and takes the shown letter in the high score
+entry (as the nudge key).
+
+## Keys are held long enough to be seen
+
+The high score entry reads the keys every 6 frames. A key press from the
+host lasts 8 frames, and a short tap of the nudge key stays down for 8
+frames, so typed letters and the confirmation are not missed.

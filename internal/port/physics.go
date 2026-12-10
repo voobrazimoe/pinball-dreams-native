@@ -33,6 +33,12 @@ type Ball struct {
 
 	// Paths counts how often the walk took each of its branches, for tests.
 	Paths map[string]int
+
+	// QuickServe gives a new ball to the player at once, as Fantasies
+	// does: the serve jingle plays while the ball waits in the plunger
+	// lane, instead of a pause of about 6 seconds with no control. Off,
+	// the serve is the original's (the checks against the translation).
+	QuickServe bool
 }
 
 // call runs a routine of the program that is not ported yet.

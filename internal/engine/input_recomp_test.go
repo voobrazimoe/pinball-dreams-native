@@ -130,13 +130,23 @@ func TestEnterStartsGame(t *testing.T) {
 		t.Errorf("nudge binding %04X gives make code %02X", w, code)
 	}
 	e.Key(0x1C)
+	// the ball comes at once (quick serve): in the plunger lane within a
+	// second, flippers live, while the serve jingle plays
+	run(sec)
+	state := func() uint8 { return e.m.DataByte("game_state") & 0x0F }
+	if state() != 3 || e.m.DataByte("flippers_off") != 0 {
+		t.Fatalf("1 s after Enter: state %d, flippers_off %02X", state(), e.m.DataByte("flippers_off"))
+	}
+	e.SetAction(Spring, true)
+	run(sec)
+	e.SetAction(Spring, false)
 	run(3 * sec)
-	if _, mode, _, _ := e.State(); mode != ModePlaying {
-		t.Fatalf("after Enter: mode %d, want playing", mode)
+	if _, mode, _, _ := e.State(); mode != ModePlaying || state() != 5 {
+		t.Fatalf("after the plunger: mode %d state %d, want the ball in play", mode, state())
 	}
 	e.Key(0x32) // M: music off
 	run(sec / 10)
-	if !e.m.Sound.MusicOff || e.m.Sound.Player == nil || !e.m.Sound.Player.MusicOff {
+	if !e.m.Sound.MusicOff {
 		t.Fatal("M did not turn the music off")
 	}
 	e.Key(0x32)

@@ -151,9 +151,12 @@ func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Mac
 	m.Sound = dos.NewSound()
 	// the hand-written routines; PD_PORT=translated keeps the translation
 	if prog.DataSeg != 0 && os.Getenv("PD_PORT") != "translated" {
-		if _, err := port.Install(m.C, prog); err != nil {
+		b, err := port.Install(m.C, prog)
+		if err != nil {
 			return nil, err
 		}
+		// a new ball comes at once, as in Fantasies (mess, 2026-12-10)
+		b.QuickServe = true
 	}
 	return m, nil
 }

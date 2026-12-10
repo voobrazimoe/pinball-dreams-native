@@ -844,3 +844,4 @@ var 679C entry_text ; panel text of the high score entry
 var 6701 pause_text ; panel text of the pause
 var 6716 quit_text ; panel text of the quit question
 seg 123B save_flags ; word +3: set when the high scores changed
+seg 123B music_state ; sound_driver_play_music state: byte 0 the last music track (0 and 1 are the background music, the rest jingles), word 1 the order to return to, word 3 music stopped
