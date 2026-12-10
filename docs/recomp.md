@@ -148,3 +148,12 @@ runs it on every table.
 
 Still translated and called from the ports: `draw_char` (VGA planes),
 `flipper_sprites`, `build_collision_index`, and the frame waits.
+
+Ported too, from the game states: `check_tilt` (nudges and the tilt),
+`plunger_update`, `scroll_follow_ball`, `scroll_update`,
+`light_groups_clear_forced` and the resets at the start of a ball and a
+game (`reset_modes_for_ball`, `reset_triggers_for_ball`,
+`reset_modes_for_game`, `reset_triggers_for_game`). `scroll_update` ends
+in `set_screen_start`, which waits for a frame, so like `tally_bonus` it
+is covered by the dumps (they hold every hint variable each frame), not
+by the call check.
