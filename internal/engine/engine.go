@@ -7,9 +7,11 @@ package engine
 import (
 	"errors"
 	"image"
+	"os"
 
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/gamedata"
+	"pinballdreams/internal/physics"
 )
 
 type Action uint32
@@ -66,7 +68,7 @@ type Engine struct {
 	now     int64  // the host's clock at the last Advance
 
 	Suspended bool
-	silence   []byte
+	pcm       []byte // sound of the frames stepped in this Advance
 }
 
 // Load starts table (0-7) of the game in data.
@@ -104,6 +106,13 @@ func (e *Engine) SetTable(table int, ns int64) error {
 	m, err := dos.Load(path, prog, table%4)
 	if err != nil {
 		return err
+	}
+	m.Sound = dos.NewSound()
+	// the hand-written physics; PD_PHYSICS=translated keeps the translation
+	if prog.DataSeg != 0 && os.Getenv("PD_PHYSICS") != "translated" {
+		if _, err := physics.Install(m.C, prog.Names, prog.Vars, prog.DataSeg); err != nil {
+			return err
+		}
 	}
 	e.table, e.m, e.ended = table, m, false
 	e.run, e.done = make(chan bool), make(chan bool)
@@ -156,6 +165,9 @@ func (e *Engine) step() {
 		e.ended = true
 	}
 	e.ticks++
+	total := uint64(float64(e.ticks) * SampleRate / TickHz)
+	e.pcm = append(e.pcm, e.m.Sound.Render(int(total-e.samples))...)
+	e.samples = total
 }
 
 func (e *Engine) render() {
@@ -178,20 +190,15 @@ func (e *Engine) Advance(ns int64, sink func([]byte)) {
 		due = e.ticks + 8
 	}
 	stepped := 0
+	e.pcm = e.pcm[:0]
 	for e.ticks < due && !e.ended {
 		e.step()
 		stepped++
 	}
 	if stepped > 0 {
 		e.render()
-		if sink != nil {
-			total := uint64(float64(e.ticks) * SampleRate / TickHz)
-			n := int(total-e.samples) * 4
-			e.samples = total
-			if cap(e.silence) < n {
-				e.silence = make([]byte, n)
-			}
-			sink(e.silence[:n])
+		if sink != nil && len(e.pcm) > 0 {
+			sink(e.pcm)
 		}
 	}
 }

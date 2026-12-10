@@ -368,7 +368,16 @@ class Gen:
 
     def routine(self, entry):
         addrs, targets = self.body(entry)
-        out = ['func (p *Prog) f%04X() {' % entry, 'c := p.C']
+        name = self.labels.get(entry, '')
+        out = []
+        if name and not name.startswith('L_'):
+            # a named routine can be replaced by a hand-written port
+            out = ['func (p *Prog) f%04X() {' % entry,
+                   'if f := p.C.Ports[0x%04X]; f != nil {' % entry,
+                   'f()', 'return', '}', 'p.o%04X()' % entry, '}',
+                   '// %s' % name]
+        out += ['func (p *Prog) %s%04X() {' % ('o' if out else 'f', entry),
+                'c := p.C']
         if entry != addrs[0]:
             out.append('goto l%04X' % entry)
             targets.add(entry)
@@ -410,6 +419,11 @@ class Gen:
                'p := &Prog{C: c}', 'c.Funcs = map[uint16]func(){']
         for e in sorted(self.entries):
             reg.append('0x%04X: p.f%04X,' % (e, e))
+        reg += ['}', 'c.Orig = map[uint16]func(){']
+        for e in sorted(self.entries):
+            n = self.labels.get(e, '')
+            if n and not n.startswith('L_'):
+                reg.append('0x%04X: p.o%04X,' % (e, e))
         reg += ['}', 'return p', '}']
         parts.append('\n'.join(reg) + '\n')
         nm = ['// Names of the routines from the hints file.',

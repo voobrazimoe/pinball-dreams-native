@@ -388,3 +388,18 @@ var 9AAD key_right_flipper ; default right shift
 var 9AAF key_nudge ; default space
 var 9AB1 key_plunger ; default cursor down (extended scancodes have bit 7 set)
 var 89D0 plunger_exit_x ; the ball is in play once its screen x is left of this
+; --- ball walk (physics port) ---
+var 978F step_x ; whole pixels the ball crosses in x this substep
+var 9790 step_y ; whole pixels in y
+var 9791 dir_x ; +1 or -1
+var 9792 dir_y ; +1 or -1
+var 9793 steps_left ; pixel steps left in this substep
+var 9794 walk_balance ; Bresenham balance between the x and y steps
+var 9795 div_count ; loop counter of udiv16 (1 after every division)
+var 9783 rot_cos ; 24-bit cosine of the bounce frame: magnitude word, sign in the angle byte
+var 9789 rot_sin ; 24-bit sine of the bounce frame
+var 978D bounce_along ; speed along the surface during a bounce
+var 973C bounce_bias_y ; word added to the y speed before a bounce and taken off after it
+var 825D sine_table_ptr ; far pointer to the quarter-wave sine table
+var 823B kicker_a ; hit record used by cell kinds 10h-1Fh
+var 8246 kicker_b ; hit record used by cell kinds 20h-2Fh

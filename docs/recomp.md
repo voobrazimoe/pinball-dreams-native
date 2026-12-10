@@ -76,3 +76,33 @@ builds `build/macos-<arch>/Pinball Dreams.app`. It holds the translated
 game code: keep it to yourself. Keys: shifts or Z and / flippers, Down the
 plunger, Space nudge, F1-F4 (or 1-4) start a game for 1-4 players, Esc,
 Tab switches to the next of the 8 tables.
+
+## Sound
+
+`internal/dos/sound.go` answers the game's calls to its sound driver
+(int 66h, the interface of the .SDR drivers): 12h loads the table's module,
+10h moves the song position and returns the old one, 11h plays an effect
+sample on one of the four voices, 6 sets the volume. The music player is
+the Fantasies one (`internal/audio`, Amiga panning, 48 kHz). The engine
+renders the sound frame by frame; `pdrecomp -wav out.wav` writes it to a
+file. A machine without `Sound` answers every call with 0, like the oracle.
+
+## Replacing routines by hand
+
+Every named routine of the translation is a wrapper: if `x86.CPU.Ports`
+holds a function for its address, that runs instead (it pops its own
+return address); `x86.CPU.Orig` keeps the translated body.
+`internal/physics` holds the hand-written ball physics. It works on the
+game's memory in place, so it can replace routines one at a time:
+
+- `physics.Install` puts the ports in. The engine always uses them
+  (`PD_PHYSICS=translated` turns them off); `pdrecomp -physics` too.
+- `Ball.Check` runs every port and the translated routine on each call
+  and reports any difference in memory, registers or the flags the callers
+  read. `go test -tags recomp ./internal/physics` plays three full games
+  on each of the 8 tables with the check on (`-short`: one shorter game).
+
+Ported so far: `ball_step_deltas`, `flippers_and_gravity`,
+`flipper_update`, `udiv16`, `sdiv16`, `ball_bounce` (with
+`bounce_params`, the flipper push and the kicker hit). Next:
+`collision_lookup`, `ball_probe`, `flipper_sweep`, then `ball_substep`.

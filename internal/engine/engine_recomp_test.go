@@ -18,8 +18,8 @@ func TestEngineRunsEveryTable(t *testing.T) {
 		t.Skip("PD_GAME_DIR not set")
 	}
 	progs := Programs{
-		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars},
-		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars},
+		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment},
+		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment},
 	}
 	// a host clock far from zero, like mach_absolute_time
 	const epoch = 123456789 * int64(1e9)
@@ -52,7 +52,8 @@ func TestEngineRunsEveryTable(t *testing.T) {
 		if want := int(10 * SampleRate * 4); pcm < want-2744 || pcm > want+2744 {
 			t.Errorf("table %d: %d PCM bytes for 10 s", table, pcm)
 		}
-		if f := e.Frame(); f.Rect.Dx() != 320 || f.Rect.Dy() != 400 {
+		// 400 scanlines in the low resolution option, 350 in the high one
+		if f := e.Frame(); f.Rect.Dx() != 320 || (f.Rect.Dy() != 400 && f.Rect.Dy() != 350) {
 			t.Errorf("table %d: frame %v", table, f.Rect)
 		}
 	}

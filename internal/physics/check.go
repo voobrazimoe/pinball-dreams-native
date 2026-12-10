@@ -1,0 +1,142 @@
+package physics
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+
+	"pinballdreams/internal/x86"
+)
+
+// flagsOut are the flags a routine's callers test after it returns; the
+// others are not compared by Check.
+var flagsOut = map[string]string{
+	"ball_step_deltas":     "",
+	"flippers_and_gravity": "",
+	"flipper_update":       "",
+	"udiv16":               "",
+	"sdiv16":               "",
+	"ball_bounce":          "",
+}
+
+// regsDead are registers a routine leaves behind that no caller reads.
+var regsDead = map[string]string{
+	// bounce_and_restep calls ball_step_deltas next (AX) and the walk
+	// in ball_substep restores BX and DX from its stack
+	"ball_bounce": "AX BX DX",
+}
+
+// Check runs every port and its translated twin side by side: each call
+// runs the port, keeps its result, rewinds and runs the translation, and
+// reports any difference in the data segment, the stack segment, the
+// registers or the flags its callers use. The game goes on with the
+// translation's result.
+func (b *Ball) Check(names map[string]uint16, report func(routine, what string)) {
+	c := b.c
+	var bufs [][4][]byte
+	depth := 0
+	for _, n := range Routines {
+		a := names[n]
+		port, orig := c.Ports[a], c.Orig[a]
+		live := flagsOut[n]
+		name := n
+		c.Ports[a] = func() {
+			if depth == len(bufs) {
+				bufs = append(bufs, [4][]byte{})
+				for i := range bufs[depth] {
+					bufs[depth][i] = make([]byte, 0x10000)
+				}
+			}
+			buf := &bufs[depth]
+			depth++
+			defer func() { depth-- }()
+			save := *c
+			ds, ss, gotDS, gotSS := buf[0], buf[1], buf[2], buf[3]
+			region(c, b.ds, ds)
+			region(c, c.SS, ss)
+			port()
+			got := *c
+			region(c, b.ds, gotDS)
+			region(c, c.SS, gotSS)
+			*c = save
+			restore(c, b.ds, ds)
+			restore(c, c.SS, ss)
+			orig()
+			for _, d := range diffCPU(&got, c, live, regsDead[name]) {
+				report(name, d)
+			}
+			// the stack below SP is free memory: what calls left there is
+			// not part of a routine's result
+			free := func(seg uint16, off int) bool {
+				p := int(seg)*16 + off
+				return p >= int(c.SS)*16 && p < int(c.SS)*16+int(min(c.SP, got.SP))
+			}
+			if d := diffMem(gotDS, c.Mem[int(b.ds)*16:int(b.ds)*16+0x10000], "ds", b.ds, free); d != "" {
+				report(name, d)
+			}
+			if d := diffMem(gotSS, c.Mem[int(c.SS)*16:int(c.SS)*16+0x10000], "ss", c.SS, free); d != "" {
+				report(name, d)
+			}
+		}
+	}
+}
+
+func region(c *x86.CPU, seg uint16, into []byte) { copy(into, c.Mem[int(seg)*16:]) }
+
+func restore(c *x86.CPU, seg uint16, b []byte) { copy(c.Mem[int(seg)*16:], b) }
+
+func diffMem(got, want []byte, seg string, at uint16, free func(uint16, int) bool) string {
+	if bytes.Equal(got, want) {
+		return ""
+	}
+	for i := range got {
+		if got[i] != want[i] && !free(at, i) {
+			return fmt.Sprintf("%s:%04X port %02X translation %02X", seg, i, got[i], want[i])
+		}
+	}
+	return ""
+}
+
+func diffCPU(got, want *x86.CPU, flags, dead string) []string {
+	var out []string
+	regs := []struct {
+		n    string
+		g, w uint16
+	}{
+		{"AX", got.AX, want.AX}, {"BX", got.BX, want.BX}, {"CX", got.CX, want.CX},
+		{"DX", got.DX, want.DX}, {"SI", got.SI, want.SI}, {"DI", got.DI, want.DI},
+		{"BP", got.BP, want.BP}, {"SP", got.SP, want.SP}, {"DS", got.DS, want.DS},
+		{"ES", got.ES, want.ES}, {"Ret", got.Ret, want.Ret},
+	}
+	for _, r := range regs {
+		if r.g != r.w && !strings.Contains(dead, r.n) {
+			out = append(out, fmt.Sprintf("%s port %04X translation %04X", r.n, r.g, r.w))
+		}
+	}
+	for _, f := range flags {
+		var g, w bool
+		switch f {
+		case 'C':
+			g, w = got.CF, want.CF
+		case 'Z':
+			g, w = got.ZF, want.ZF
+		case 'S':
+			g, w = got.SF, want.SF
+		case 'O':
+			g, w = got.OF, want.OF
+		}
+		if g != w {
+			out = append(out, fmt.Sprintf("%cF port %v translation %v", f, g, w))
+		}
+	}
+	return out
+}
+
+// Count counts the calls of every port into calls.
+func (b *Ball) Count(names map[string]uint16, calls map[string]int) {
+	for _, n := range Routines {
+		a, name := names[n], n
+		f := b.c.Ports[a]
+		b.c.Ports[a] = func() { calls[name]++; f() }
+	}
+}

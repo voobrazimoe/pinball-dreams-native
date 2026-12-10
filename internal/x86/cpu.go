@@ -22,6 +22,11 @@ type CPU struct {
 	Ret uint16
 
 	Funcs map[uint16]func()
+	// Ports replace named routines with hand-written ones: a port is
+	// entered with the return address on the stack and pops it itself.
+	// Orig holds the translated body of every named routine.
+	Ports map[uint16]func()
+	Orig  map[uint16]func()
 	Int   func(n byte)
 	In    func(port uint16) uint8
 	Out   func(port uint16, v uint8)
