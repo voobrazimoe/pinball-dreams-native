@@ -38,7 +38,7 @@ func (b *Ball) holdAward() {
 	b.ww(v.currentMessage, 0)
 	b.wb(v.messagePrio, 0)
 	c.DI = b.rw(v.holdMessage)
-	b.call("show_text")
+	b.showText()
 }
 
 // panelMessages plays the current message; without one, the panel
@@ -47,7 +47,7 @@ func (b *Ball) holdAward() {
 func (b *Ball) panelMessages() {
 	c, v := b.c, &b.v
 	if c.DI = b.rw(v.currentMessage); c.DI != 0 {
-		b.call("play_message")
+		b.playMessage()
 		if c.ZF {
 			b.ww(v.currentMessage, 0)
 			b.wb(v.messagePrio, 0)
@@ -70,7 +70,7 @@ func (b *Ball) panelMessages() {
 	if idle {
 		c.DI = b.rw(b.rw(v.idlePtr))
 		if c.DI != 0xFFFF {
-			b.call("play_idle_message")
+			b.playIdleMessage()
 			if c.ZF {
 				b.ww(v.idlePtr, b.rw(v.idlePtr)+2)
 			}
@@ -93,6 +93,6 @@ func (b *Ball) panelMessages() {
 	c.DI = v.playerText
 	c.DX = c.DX&0xFF00 | uint16(b.rb(v.playerNumber)+'1')
 	b.wb(c.DI+7, c.DL())
-	b.call("show_text")
-	b.call("show_player_score")
+	b.showText()
+	b.showPlayerScore()
 }

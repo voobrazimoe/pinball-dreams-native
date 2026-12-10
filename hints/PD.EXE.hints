@@ -481,3 +481,32 @@ var 89B7 mode_done_flag ; compared with 0 for the ZF a mode routine returns when
 var 6581 mode_busy_flag ; compared with 0 for the ZF a running mode routine returns
 var 9789 hole2_captured ; set by check_hole_capture_2
 var 978B hole3_captured ; set by check_hole_capture_3
+seg 0570 lamp_colors ; segment of the table palettes the lamp colors come from
+var 89C7 lamp_palette ; palette entries of the lamps (3 bytes each, by lamp index)
+name 0000:4AA0 draw_char ; draws character DL in panel column text_column (VGA planes; keeps every register)
+name 0000:2EC4 show_total_score ; draws the player's second total (+8) on the panel
+name 0000:2ED5 show_tally_score ; draws the bonus tally score on the panel
+var 8CEC text_column ; panel column of the next character
+var 8AC7 msg_idle ; FF while an idle message plays (its end does not clear current_message)
+var 8AC8 msg_blink_reload
+var 8AC9 msg_blink_count ; frames to the next blink (fade steps for flag 10h)
+var 8ACA msg_blink_phase ; nonzero shows the blank text
+var 8ACB msg_blink_times ; blinks left
+var 8ACD msg_scroll ; frames the message has scrolled
+var 8ACF msg_time ; frames the message stays
+var 8CB5 msg_fade ; fade level: characters above it show as it (from 30h)
+var 8CB6 msg_fade_src ; next character of the text being faded in
+var 8CD2 msg_fade_more ; FFFF while some character is still above the fade level
+var 8CD6 msg_chars ; characters left to draw, minus one
+var 669F blank_text ; text drawn in the off phase of a blink
+var 658C fade_text ; the faded text being drawn
+var 8AAD tally_score ; BCD bonus being counted into the score
+name 0000:3F99 tally_step ; one frame of the bonus tally; AX FFFFh when it is done
+var 84DA tally_message ; text shown while the bonus is counted (same word as msg_bonus)
+var 8AA1 tally_timer ; frames to the next tally step
+var 8AA3 tally_digit ; BCD digits of the tally unit left (from 0Fh)
+var 8AA5 tally_unit ; 8 bytes: amount counted per step, shifted a digit up when a digit of the bonus is done
+var 6582 tally_unit_start
+var 8CBE tally_unit_ptr ; scratch pointer of the subtraction
+var 8CC2 tally_score_ptr ; scratch pointer to tally_score
+var 8CD2 tally_nibble ; the bonus digit being counted

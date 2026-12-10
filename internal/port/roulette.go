@@ -52,7 +52,7 @@ func (b *Ball) spinRoulette() {
 	}
 	di := c.DI
 	c.DI = c.BP
-	b.call("show_text")
+	b.showText()
 	c.DI = di
 	d := b.rw(v.rouletteDelay) - 1
 	b.ww(v.rouletteDelay, d)

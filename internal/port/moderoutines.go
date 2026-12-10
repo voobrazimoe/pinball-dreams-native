@@ -72,7 +72,7 @@ func (b *Ball) collectLockJackpot() {
 		c.AX = b.rw(v.jackpotStart + i)
 		b.ww(v.jackpot+i, c.AX)
 	}
-	b.call("reset_locks")
+	b.resetLocks()
 	b.wb(v.locksArmed, 0)
 	b.wb(v.lockChanged, 0)
 }
