@@ -238,6 +238,16 @@ func (m *Machine) SetBinding(v string, down bool) {
 	m.C.WB(m.DataSeg, a, b)
 }
 
+// BindingCode is the make code of the key a binding variable names.
+func (m *Machine) BindingCode(v string) uint8 {
+	w := m.C.RW(m.DataSeg, m.Prog.Vars[v])
+	code := uint8(w) << 3
+	for mask := uint8(w >> 8); mask > 1; mask >>= 1 {
+		code++
+	}
+	return code
+}
+
 func (m *Machine) in(port uint16) uint8 {
 	if port >= 0x3C0 && port <= 0x3DF {
 		return m.VGA.In(port)
