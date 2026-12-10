@@ -138,7 +138,13 @@ per-mode routines (`mode_step_and_light`, `award_extra_ball`,
 the mode routines, so `TestModeRoutinesForced` calls each of them during
 a game on every table, with the check on.
 
-Still translated and called from the ports: `tally_bonus` (it runs
-frames of its own), the message and panel text routines (`play_message`,
-`play_idle_message`, `show_text`, `show_player_score`), `reset_locks` and
-the palette copies (`lamp_on_color`, `copy_palette_entry`).
+Ported too: the panel and the lamps. `show_text`, `show_player_score`,
+`show_total_score`, `show_tally_score`, `play_message`,
+`play_idle_message` (scroll, blink and fade effects), `tally_bonus` with
+`tally_step`, `lamp_on_color`, `copy_palette_entry` and `reset_locks`.
+`tally_bonus` runs frames of its own, so it is not checked call by call;
+`tally_step` and the panel routines it calls are, and the forced test
+runs it on every table.
+
+Still translated and called from the ports: `draw_char` (VGA planes),
+`flipper_sprites`, `build_collision_index`, and the frame waits.
