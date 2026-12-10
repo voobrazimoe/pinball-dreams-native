@@ -1,4 +1,4 @@
-package physics
+package port
 
 import (
 	"bytes"
@@ -24,6 +24,31 @@ var flagsOut = map[string]string{
 	"hit_dispatch":         "",
 	"bounce_and_restep":    "",
 	"ball_frame":           "",
+	"find_zone_hit":        "",
+	"find_bumper_hit":      "",
+	"find_slingshot_hit":   "",
+	"find_target_hit":      "",
+	"light_linked":         "",
+	"light_target":         "",
+	"bcd_add":              "",
+	"award_hit_score":      "",
+	"clear_hit_state":      "",
+	"check_target_banks":   "",
+	"check_light_groups":   "",
+	"target_bank_reset":    "",
+	"light_group_flash":    "",
+	"light_update":         "",
+	"mode_queue_update":    "",
+	"hold_award":           "",
+	"update_score_panel":   "",
+	"rules_update":         "",
+	"run_cell_event":       "",
+	"mode_timers":          "",
+	"target_timers":        "",
+	"rotate_lane_lights":   "",
+	"light_random":         "",
+	"random_light_flash":   "",
+	"hole_release":         "",
 }
 
 // unchecked ports cannot be compared on their own: the translated

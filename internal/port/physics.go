@@ -1,6 +1,7 @@
-// Package physics is the hand-written port of the ball physics of PD.EXE
-// and PD2.EXE. While the rest of the game still runs as the translation
-// (docs/recomp.md), each ported routine replaces its translated twin
+// Package port is the hand-written port of the game logic of PD.EXE and
+// PD2.EXE, starting with the ball physics. While the rest of the game
+// still runs as the translation (docs/recomp.md), each ported routine
+// replaces its translated twin
 // through x86.CPU.Ports and works on the same memory, so the two can be
 // checked against each other call by call (Check).
 //
@@ -8,7 +9,7 @@
 // docs/mechanics.md, not instruction by instruction: only the results the
 // rest of the game reads (memory and the registers its callers use) are
 // kept the same.
-package physics
+package port
 
 import (
 	"fmt"
@@ -40,6 +41,15 @@ func (b *Ball) call(name string) {
 	}
 }
 
+// callAt runs the routine at addr (a handler from a table record).
+func (b *Ball) callAt(addr uint16) {
+	b.c.Push(0)
+	b.c.Call(addr)
+	if b.c.Resume(0) {
+		panic(fmt.Sprintf("port: routine %04X did not return", addr))
+	}
+}
+
 // vars are the data segment offsets of the state, by hints name.
 type vars struct {
 	ballX, ballY, ballDX, ballDY uint16
@@ -65,15 +75,39 @@ type vars struct {
 	mirrorWidth                         uint16
 	ballHeld, leftFrame, rightFrame     uint16
 
-	pendingEvent, detailLayer, layerLo, layerHi uint16
-	hitHandlers                                 uint16
-	gameState, ballSprite, screenX, screenY     uint16
-	spriteFlags, ballLost                       uint16
-	rects, rectsLo, rectsHi                     [3]uint16 // bumpers (zone a), slingshots (zone b), targets
+	pendingEvent, detailLayer, layerLo, layerHi       uint16
+	hitHandlers                                       uint16
+	gameState, ballSprite, screenX, screenY           uint16
+	spriteFlags, ballLost                             uint16
+	playerBit, musicRequest                           uint16
+	holdInterval, holdCountdown, holdRecord           uint16
+	holdSteps, playerRecord, panelTimer               uint16
+	holeReleasing, holeBusy, currentMessage           uint16
+	queueStart, queueEnd                              uint16
+	eventList, lockHoles, locksArmed                  uint16
+	lockChanged, multiballInterval                    uint16
+	timedModes, laneGroups, tickCounter               uint16
+	randomLights, randomAward, randomFlash            uint16
+	ballText, ballsLeft, shownScore, bonusText        uint16
+	bonusMultiplier, counterText                      uint16
+	scoreTexts                                        [4]uint16
+	holdMode, holdPool, holdStep, holdMessage         uint16
+	idleMessages, idlePtr, playerText                 uint16
+	activeMode, modeScript, triggerQueue, messagePrio uint16
+	attractLights, drainStack, drainChains            uint16
+	ladderGroups, tableNumber, playerNumber           uint16
+	bankDelay, bankNext, groupFlashTimer              uint16
+	groupFlash, lightGroups                           uint16
+	rects, rectsLo, rectsHi                           [3]uint16 // bumpers (zone a), slingshots (zone b), targets
 }
 
 // Routines are the names of the routines this package replaces.
-var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe", "flipper_sweep", "ball_substep", "hit_dispatch", "bounce_and_restep", "ball_frame"}
+var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe", "flipper_sweep", "ball_substep", "hit_dispatch", "bounce_and_restep", "ball_frame",
+	"find_zone_hit", "find_bumper_hit", "find_slingshot_hit", "find_target_hit",
+	"light_linked", "light_target", "bcd_add", "award_hit_score",
+	"clear_hit_state", "hole_release", "run_cell_event",
+	"mode_timers", "target_timers", "rotate_lane_lights", "light_random", "random_light_flash",
+	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update", "hold_award", "update_score_panel", "rules_update"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -104,6 +138,31 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"hit_dispatch":         b.hitDispatch,
 		"bounce_and_restep":    b.bounceAndRestep,
 		"ball_frame":           b.ballFrame,
+		"find_zone_hit":        func() { b.findZoneHit(c.SI, c.CL()) },
+		"find_bumper_hit":      func() { b.findZoneHit(b.rw(b.v.rects[0]), 2) },
+		"find_slingshot_hit":   func() { b.findZoneHit(b.rw(b.v.rects[1]), 6) },
+		"find_target_hit":      b.findTargetHit,
+		"light_linked":         b.lightLinked,
+		"light_target":         b.lightTarget,
+		"bcd_add":              func() { b.bcdAdd(c.DI, c.BP) },
+		"award_hit_score":      b.awardHitScore,
+		"clear_hit_state":      b.clearHitState,
+		"hole_release":         b.holeRelease,
+		"run_cell_event":       b.runCellEvent,
+		"mode_timers":          b.modeTimers,
+		"target_timers":        b.targetTimers,
+		"rotate_lane_lights":   b.rotateLaneLights,
+		"light_random":         b.lightRandom,
+		"random_light_flash":   b.randomLightFlash,
+		"check_target_banks":   b.checkTargetBanks,
+		"check_light_groups":   b.checkLightGroups,
+		"target_bank_reset":    b.targetBankReset,
+		"light_group_flash":    b.lightGroupFlash,
+		"light_update":         b.lightUpdate,
+		"mode_queue_update":    b.modeQueueUpdate,
+		"hold_award":           b.holdAward,
+		"update_score_panel":   b.updateScorePanel,
+		"rules_update":         b.rulesUpdate,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -160,6 +219,29 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.gameState, "game_state"}, {&v.ballSprite, "ball_sprite"},
 		{&v.screenX, "ball_screen_x"}, {&v.screenY, "ball_screen_y"},
 		{&v.spriteFlags, "sprite_flags"}, {&v.ballLost, "ball_lost"},
+		{&v.playerBit, "player_bit"}, {&v.musicRequest, "music_track_request"},
+		{&v.holdInterval, "hold_award_interval"}, {&v.holdCountdown, "hold_award_countdown"},
+		{&v.holdRecord, "hold_award_record"}, {&v.holdSteps, "hold_award_steps"},
+		{&v.playerRecord, "player_record"}, {&v.panelTimer, "panel_score_timer"},
+		{&v.holeReleasing, "hole_releasing"}, {&v.holeBusy, "hole_busy"},
+		{&v.currentMessage, "current_message"},
+		{&v.queueStart, "queue_start"}, {&v.queueEnd, "queue_end"},
+		{&v.eventList, "event_list"}, {&v.lockHoles, "lock_holes"}, {&v.locksArmed, "locks_armed"},
+		{&v.lockChanged, "lock_changed"}, {&v.multiballInterval, "multiball_interval"},
+		{&v.timedModes, "timed_modes"}, {&v.laneGroups, "lane_groups"}, {&v.tickCounter, "tick_counter"},
+		{&v.bankDelay, "bank_reset_delay"}, {&v.bankNext, "bank_reset_next"},
+		{&v.groupFlashTimer, "group_flash_timer"}, {&v.groupFlash, "group_flash"}, {&v.lightGroups, "light_groups"},
+		{&v.attractLights, "attract_lights"}, {&v.drainStack, "drain_stack"}, {&v.drainChains, "drain_chains"},
+		{&v.ladderGroups, "ladder_groups"}, {&v.tableNumber, "table_number"}, {&v.playerNumber, "player_number"},
+		{&v.activeMode, "active_mode"}, {&v.modeScript, "mode_script_running"},
+		{&v.triggerQueue, "trigger_queue"}, {&v.messagePrio, "current_message_prio"},
+		{&v.holdMode, "hold_mode"}, {&v.holdPool, "hold_pool"}, {&v.holdStep, "hold_step"},
+		{&v.holdMessage, "hold_message"}, {&v.idleMessages, "idle_messages"}, {&v.idlePtr, "idle_ptr"},
+		{&v.playerText, "player_text"},
+		{&v.ballText, "ball_text"}, {&v.ballsLeft, "balls_left"}, {&v.shownScore, "shown_score"},
+		{&v.scoreTexts[0], "score_text_a"}, {&v.scoreTexts[1], "score_text_b"}, {&v.scoreTexts[2], "score_text_c"}, {&v.scoreTexts[3], "score_text_d"},
+		{&v.bonusText, "bonus_text"}, {&v.bonusMultiplier, "bonus_multiplier"}, {&v.counterText, "counter_text"},
+		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
 		{&v.rects[0], "bumper_rects"}, {&v.rects[1], "slingshot_rects"}, {&v.rects[2], "target_rects"},

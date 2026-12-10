@@ -20,7 +20,7 @@ import (
 	"pinballdreams/build/gen/pd"
 	"pinballdreams/build/gen/pd2"
 	"pinballdreams/internal/dos"
-	"pinballdreams/internal/physics"
+	"pinballdreams/internal/port"
 	"pinballdreams/internal/x86"
 )
 
@@ -38,7 +38,7 @@ func main() {
 	dump := flag.String("dump", "", "JSON lines output")
 	shots := flag.String("shots", "", "frames to save as build/shot_FRAME.png")
 	wav := flag.String("wav", "", "also play the sound driver and write it as a 48 kHz WAV")
-	ported := flag.Bool("physics", false, "run the hand-written physics instead of the translated routines")
+	ported := flag.Bool("port", false, "run the hand-written routines (internal/port) instead of the translated ones")
 	flag.Parse()
 	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs}
 	if strings.HasSuffix(strings.ToUpper(*exe), "PD2.EXE") {
@@ -103,7 +103,7 @@ func main() {
 		}
 	}
 	if *ported {
-		if _, err := physics.Install(m.C, prog); err != nil {
+		if _, err := port.Install(m.C, prog); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}

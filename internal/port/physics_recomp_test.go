@@ -1,6 +1,6 @@
 //go:build recomp
 
-package physics
+package port
 
 import (
 	"fmt"

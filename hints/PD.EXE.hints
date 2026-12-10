@@ -434,3 +434,36 @@ var 9774 probe_y ; y of the pixel ball_probe tests (its x is in rot_cos, which t
 var 8222 layer_lo ; collision layer descriptor of TBLDETLO for build_collision_index
 var 8226 layer_hi ; collision layer descriptor of TBLDETHI
 var 7D00 sprite_flags ; bit 1: the ball sprite moved this frame
+var 8A92 hold_award_countdown ; frames to the next step of a hold award
+var 8A94 hold_award_record ; record whose score each hold award step pays
+var 658A panel_score_timer ; set to 348h when a score changes
+var 8A8F hole_releasing ; FF while a hole waits for its messages before letting the ball go
+var 8A8C hole_busy ; nonzero while a hole keeps the ball
+var 8C53 queue_start ; first entry of the message queue
+var 8A8E locks_armed ; FF once the lock holes are lit: a lock hole then locks the ball
+var 8A8D lock_changed ; FF when a lock hole locked a ball this frame
+var 8A9F multiball_interval ; frames between the steps of the multiball release
+var 96F3 tick_counter ; counts frames, picks the random light
+var 8A9D random_flash ; FF while the random lights flash
+name 0000:2BC3 light_update ; per-frame light work of the rules: animation, lamp palette, draining chains, ladder blinks (keeps every register)
+var 89B8 attract_lights ; FF in attract mode: every light shows its blink state
+var 65A7 drain_stack ; scratch list of the lit lights of a draining chain
+var 8AB9 active_mode ; mode record whose routine runs every frame until it reports done
+var 8ACC mode_script_running ; FF while a mode script runs
+name 0000:429F bcd_sub ; [DI] -= [BP], BCD score; SF set when it went below zero
+name 0000:2E75 show_text ; draws the FFh-ended text at DI on the panel
+name 0000:2EE3 show_player_score ; draws the current player's score on the panel
+name 0000:2D0B play_idle_message ; one step of idle message DI; ZF when it is done
+var 6575 hold_step ; BCD amount the hold pool changes by each frame
+var 84CC hold_message ; text that shows the hold pool
+var 8AC1 idle_ptr ; next entry of the idle message list
+var 666D player_text ; "PLAYER n" text of the panel
+var 8496 ball_text ; panel text with the player (+8) and ball (+12h) digits
+var 971B balls_left ; balls left after this one (ball number = 3 - balls_left + 1)
+var 8498 score_text_a ; panel texts that show the score just awarded (digits end at +13h)
+var 84CE score_text_b
+var 84D0 score_text_c
+var 84D2 score_text_d ; tables 2 and 3 only
+var 655D shown_score ; BCD score the score texts show
+var 849A bonus_text ; panel text with the bonus multiplier at +0Ah
+var 6DBF counter_text ; table 0: text with the player's counter (+10h of the record) at +5
