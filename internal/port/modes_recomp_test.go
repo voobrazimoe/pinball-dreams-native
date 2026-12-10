@@ -18,6 +18,7 @@ var forced = []string{
 	"show_progress_message", "collect_jackpot", "raise_jackpot",
 	"check_hole_capture", "check_hole_capture_2", "check_hole_capture_3",
 	"count_mode_progress", "add_record_score", "bcd_sub",
+	"tally_bonus", // runs frames of its own: the frames inside only play
 }
 
 // TestModeRoutinesForced calls each mode routine once a frame in turn
@@ -45,6 +46,7 @@ func TestModeRoutinesForced(t *testing.T) {
 				play(m, int64(table))
 				inner := m.OnFrame
 				c := m.C
+				nested := false
 				run := func(name string) {
 					save := *c
 					c.BP = b.rw(b.v.playerRecord)
@@ -52,7 +54,9 @@ func TestModeRoutinesForced(t *testing.T) {
 					if name == "bcd_sub" {
 						c.DI, c.BP = c.BP, b.v.jackpotStep
 					}
+					nested = true
 					b.callAt(p.prog.Names[name])
+					nested = false
 					zf := c.ZF
 					*c = save
 					c.ZF = zf
@@ -64,6 +68,9 @@ func TestModeRoutinesForced(t *testing.T) {
 				lost := 0
 				m.OnFrame = func(m *dos.Machine) bool {
 					inner(m)
+					if nested {
+						return true
+					}
 					// stop at the third lost ball, before the high score
 					// entry that waits for keys outside the frame loop
 					st := m.DataByte("game_state") & 0x0F
@@ -86,7 +93,7 @@ func TestModeRoutinesForced(t *testing.T) {
 					return m.Frame < 8000 && bad < 10 && lost < 3
 				}
 				m.Run()
-				for _, n := range append(forced, "spin_roulette") {
+				for _, n := range append(forced, "spin_roulette", "tally_step") {
 					if calls[n] == 0 {
 						t.Errorf("%s never ran", n)
 					}

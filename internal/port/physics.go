@@ -89,6 +89,8 @@ type vars struct {
 	lockChanged, multiballInterval                                      uint16
 	timedModes, laneGroups, tickCounter                                 uint16
 	randomLights, randomAward, randomFlash                              uint16
+	tallyMessage, tallyTimer, tallyDigit, tallyUnit, tallyUnitStart     uint16
+	tallyUnitPtr, tallyScorePtr, tallyNibble                            uint16
 	textColumn, msgIdle, msgBlinkReload, msgBlinkCount, msgBlinkPhase   uint16
 	msgBlinkTimes, msgScroll, msgTime, msgFade, msgFadeSrc, msgFadeMore uint16
 	msgChars, blankText, fadeText, tallyScore                           uint16
@@ -124,7 +126,7 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"mode_step_and_light", "award_extra_ball", "collect_lock_jackpot", "add_hold_pool",
 	"double_score", "double_bonus", "hold_bonus", "show_progress_message", "collect_jackpot", "raise_jackpot", "spin_roulette",
 	"check_hole_capture", "check_hole_capture_2", "check_hole_capture_3", "set_bonus_multiplier_2", "set_bonus_multiplier_3", "set_bonus_multiplier_4", "set_bonus_multiplier_5", "set_bonus_multiplier_6", "set_bonus_multiplier_7", "set_bonus_multiplier_8", "set_bonus_multiplier_9", "set_bonus_multiplier_10", "lamp_on_color", "copy_palette_entry", "reset_locks",
-	"show_text", "show_player_score", "show_total_score", "show_tally_score", "play_message", "play_idle_message", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
+	"show_text", "show_player_score", "show_total_score", "show_tally_score", "play_message", "play_idle_message", "tally_bonus", "tally_step", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -223,6 +225,8 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"show_tally_score":        b.showTallyScore,
 		"play_message":            b.playMessage,
 		"play_idle_message":       b.playIdleMessage,
+		"tally_bonus":             b.tallyBonus,
+		"tally_step":              b.tallyStep,
 		"add_hold_pool":           b.addHoldPool,
 	}
 	for _, n := range Routines {
@@ -317,6 +321,7 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.hole2, "hole2_captured"}, {&v.hole3, "hole3_captured"},
 		{&v.lampOnPalette, "lamp_on_palette"}, {&v.lampOffPalette, "lamp_off_palette"}, {&v.lampPalette, "lamp_palette"},
 		{&v.textColumn, "text_column"}, {&v.msgIdle, "msg_idle"}, {&v.msgBlinkReload, "msg_blink_reload"}, {&v.msgBlinkCount, "msg_blink_count"}, {&v.msgBlinkPhase, "msg_blink_phase"}, {&v.msgBlinkTimes, "msg_blink_times"}, {&v.msgScroll, "msg_scroll"}, {&v.msgTime, "msg_time"}, {&v.msgFade, "msg_fade"}, {&v.msgFadeSrc, "msg_fade_src"}, {&v.msgFadeMore, "msg_fade_more"}, {&v.msgChars, "msg_chars"}, {&v.blankText, "blank_text"}, {&v.fadeText, "fade_text"}, {&v.tallyScore, "tally_score"},
+		{&v.tallyMessage, "tally_message"}, {&v.tallyTimer, "tally_timer"}, {&v.tallyDigit, "tally_digit"}, {&v.tallyUnit, "tally_unit"}, {&v.tallyUnitStart, "tally_unit_start"}, {&v.tallyUnitPtr, "tally_unit_ptr"}, {&v.tallyScorePtr, "tally_score_ptr"}, {&v.tallyNibble, "tally_nibble"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},

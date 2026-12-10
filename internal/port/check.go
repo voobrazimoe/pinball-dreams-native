@@ -83,6 +83,8 @@ var flagsOut = map[string]string{
 	"show_tally_score":        "",
 	"play_message":            "Z",
 	"play_idle_message":       "Z",
+	"tally_bonus":             "",
+	"tally_step":              "",
 	"run_cell_event":          "",
 	"mode_timers":             "",
 	"target_timers":           "",
@@ -95,7 +97,7 @@ var flagsOut = map[string]string{
 // unchecked ports cannot be compared on their own: the translated
 // hit_dispatch ends with a ret into its handler, which its caller then
 // runs. It is checked as part of ball_substep.
-var unchecked = map[string]bool{"hit_dispatch": true}
+var unchecked = map[string]bool{"hit_dispatch": true, "tally_bonus": true}
 
 // regsDead are registers a routine leaves behind that no caller reads.
 var regsDead = map[string]string{

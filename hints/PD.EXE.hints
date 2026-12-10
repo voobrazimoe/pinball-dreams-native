@@ -501,3 +501,12 @@ var 8CD6 msg_chars ; characters left to draw, minus one
 var 669F blank_text ; text drawn in the off phase of a blink
 var 658C fade_text ; the faded text being drawn
 var 8AAD tally_score ; BCD bonus being counted into the score
+name 0000:3F99 tally_step ; one frame of the bonus tally; AX FFFFh when it is done
+var 84DA tally_message ; text shown while the bonus is counted (same word as msg_bonus)
+var 8AA1 tally_timer ; frames to the next tally step
+var 8AA3 tally_digit ; BCD digits of the tally unit left (from 0Fh)
+var 8AA5 tally_unit ; 8 bytes: amount counted per step, shifted a digit up when a digit of the bonus is done
+var 6582 tally_unit_start
+var 8CBE tally_unit_ptr ; scratch pointer of the subtraction
+var 8CC2 tally_score_ptr ; scratch pointer to tally_score
+var 8CD2 tally_nibble ; the bonus digit being counted
