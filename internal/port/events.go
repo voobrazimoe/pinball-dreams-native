@@ -59,7 +59,7 @@ func (b *Ball) runCellEvent() {
 		c.SI = b.rw(rec + 4)
 		if b.rb(rec) == 0x14 && c.SI != 0 {
 			si := c.SI
-			b.call("fire_award_trigger")
+			b.fireAwardTrigger()
 			c.SI = si
 		}
 		b.ww(v.hitAward, c.SI)
@@ -118,7 +118,7 @@ func (b *Ball) holdBall(rec uint16) {
 	c.AX = b.rw(v.queueEnd)
 	b.ww(v.queueStart, c.AX)
 	if c.SI != 0 {
-		b.call("fire_award_trigger")
+		b.fireAwardTrigger()
 	}
 	c.BX = rec
 }

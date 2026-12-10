@@ -60,3 +60,69 @@ func (b *Ball) awardHitScore() {
 	c.BP, c.DI = rec+4, player
 	b.bcdAdd(c.DI, c.BP)
 }
+
+// bcdSub subtracts the 6 BCD bytes at BP from those at DI; SF tells
+// whether it went below zero. It leaves AX 0, like the original.
+func (b *Ball) bcdSub() {
+	c := b.c
+	borrow := false
+	for i := uint16(0); i < 6; i++ {
+		c.SetAL(c.Sub8(b.rb(c.DI+i), b.rb(c.BP+i), borrow))
+		c.Das()
+		b.wb(c.DI+i, c.AL())
+		borrow = c.CF
+	}
+	c.AX = 0
+}
+
+// addRecordScore adds the two scores of record DI to the player: +0Eh
+// to the record's second total (+8), +6 to the score (+0).
+func (b *Ball) addRecordScore() {
+	c := b.c
+	c.BX = b.rw(b.v.playerRecord)
+	b.bcdAdd(c.BX+8, c.DI+0x0E)
+	b.bcdAdd(c.BX, c.DI+6)
+}
+
+// countModeProgress counts the loop mode and the second counted mode in
+// the player record when mode DI ends: +16h loops (binary) and +14h
+// (BCD); enough loops fire the loop award mode and start over. The other
+// mode counts +12h (binary) and +10h (BCD).
+func (b *Ball) countModeProgress() {
+	c, v := b.c, &b.v
+	c.SI = b.rw(v.playerRecord)
+	switch c.DI {
+	case b.rw(v.loopMode):
+		c.DX = b.rw(c.SI + 0x16)
+		if c.DX >= b.rw(v.loopsForAward) {
+			si := c.SI
+			c.DI = b.rw(b.rw(v.loopAwardMode) + 2)
+			b.fireTrigger()
+			c.SI = si
+			b.ww(c.SI+0x14, 0)
+			b.ww(c.SI+0x16, 0)
+			return
+		}
+		c.DX++
+		b.ww(c.SI+0x16, c.DX)
+		b.bcdInc(c.SI + 0x14)
+	case b.rw(v.countModeB):
+		b.ww(c.SI+0x12, b.rw(c.SI+0x12)+1)
+		b.bcdInc(c.SI + 0x10)
+	}
+}
+
+// bcdInc adds 1 to the 2 BCD bytes at a, leaving the old word in DX and
+// AX as it was.
+func (b *Ball) bcdInc(a uint16) {
+	c := b.c
+	c.DX = b.rw(a)
+	ax := c.AX
+	c.SetAL(c.Add8(c.DL(), 1, false))
+	c.Daa()
+	b.wb(a, c.AL())
+	c.SetAL(c.Add8(c.DH(), 0, c.CF))
+	c.Daa()
+	b.wb(a+1, c.AL())
+	c.AX = ax
+}

@@ -24,7 +24,7 @@ func (b *Ball) holdAward() {
 	if b.rb(v.tableNumber) != 3 {
 		b.bcdAdd(c.DI, c.BP)
 	} else {
-		b.call("bcd_sub")
+		b.bcdSub()
 		if c.SF {
 			b.wb(v.musicRequest, 0)
 			c.SetAL(^b.rb(v.playerBit))

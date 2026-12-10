@@ -34,10 +34,10 @@ func (b *Ball) modeQueueUpdate() {
 		b.startMode()
 		return
 	}
-	b.call("add_record_score")
+	b.addRecordScore()
 	c.DX = b.rw(c.DI + 4)
 	b.requestSound(c.DX)
-	b.call("count_mode_progress")
+	b.countModeProgress()
 	if l := b.rw(c.DI + 0x18); l != 0 {
 		c.DX = c.DX&0xFF00 | uint16(b.rb(v.playerBit))
 		c.SI = l

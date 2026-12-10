@@ -447,3 +447,6 @@ var 6638 hold_start ; BCD value the hold pool starts from when the hold mode sta
 var 8CD7 trigger_unused ; cleared by fire_trigger, read nowhere
 var 8CDF trigger_value ; step offset, then the word queued with the mode (FFFFh start, 0 finish)
 var 8CEB trigger_player ; player bit the trigger works for
+var 84D3 loop_mode ; mode that counts loops in the player record
+var 84D5 loop_award_mode
+var 84D7 count_mode_b ; second mode counted in the player record
