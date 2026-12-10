@@ -102,7 +102,11 @@ game's memory in place, so it can replace routines one at a time:
   read. `go test -tags recomp ./internal/physics` plays three full games
   on each of the 8 tables with the check on (`-short`: one shorter game).
 
-Ported so far: `ball_step_deltas`, `flippers_and_gravity`,
-`flipper_update`, `udiv16`, `sdiv16`, `ball_bounce` (with
-`bounce_params`, the flipper push and the kicker hit). Next:
-`collision_lookup`, `ball_probe`, `flipper_sweep`, then `ball_substep`.
+Ported: the whole ball substep. `ball_substep` (the flipper sweeps and
+the pixel walk with its bounce, slide and stop branches), `ball_probe`,
+`collision_lookup`, `flipper_sweep`, `ball_step_deltas`,
+`flippers_and_gravity`, `flipper_update`, `udiv16`, `sdiv16` and
+`ball_bounce` (with `bounce_params`, the flipper push and the kicker hit).
+Still translated inside it: `hit_dispatch` and `bounce_and_restep` (they
+call the ported bounce), `special_cell` with `table_layer_event`, and
+`flipper_sprites`. The test logs how often each walk branch ran.

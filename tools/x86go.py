@@ -440,6 +440,13 @@ class Gen:
             if len(q) == 3 and q[0] == 'var':
                 nm.append('"%s": 0x%s,' % (q[2], q[1]))
         nm.append('}')
+        nm.append('// Segments named in the hints file, as loaded.')
+        nm.append('var Segs = map[string]uint16{')
+        for line in open(self.hints):
+            q = line.split(';')[0].split()
+            if len(q) == 3 and q[0] == 'seg':
+                nm.append('"%s": 0x%04X,' % (q[2], int(q[1], 16) + LOAD))
+        nm.append('}')
         parts.append('\n'.join(nm) + '\n')
         bodies = []
         for e in sorted(self.entries):

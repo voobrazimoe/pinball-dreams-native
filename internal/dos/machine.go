@@ -33,6 +33,7 @@ type Program struct {
 	Vars  map[string]uint16
 	// DataSeg is the program's data segment as loaded (its DataSegment).
 	DataSeg uint16
+	Segs    map[string]uint16
 }
 
 type file struct {
