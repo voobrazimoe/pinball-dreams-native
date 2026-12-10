@@ -434,3 +434,6 @@ var 9774 probe_y ; y of the pixel ball_probe tests (its x is in rot_cos, which t
 var 8222 layer_lo ; collision layer descriptor of TBLDETLO for build_collision_index
 var 8226 layer_hi ; collision layer descriptor of TBLDETHI
 var 7D00 sprite_flags ; bit 1: the ball sprite moved this frame
+var 8A92 hold_award_countdown ; frames to the next step of a hold award
+var 8A94 hold_award_record ; record whose score each hold award step pays
+var 658A panel_score_timer ; set to 348h when a score changes

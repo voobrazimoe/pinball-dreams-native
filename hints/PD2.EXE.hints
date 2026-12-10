@@ -410,3 +410,6 @@ var 974F left_flipper_frame ; target frame 0..16
 var 8255 layer_lo ; collision layer descriptor of TBLDETLO for build_collision_index
 var 8259 layer_hi ; collision layer descriptor of TBLDETHI
 var 7D74 sprite_flags ; bit 1: the ball sprite moved this frame
+var 8AA3 hold_award_countdown ; frames to the next step of a hold award
+var 8AA5 hold_award_record ; record whose score each hold award step pays
+var 665D panel_score_timer ; set to 348h when a score changes
