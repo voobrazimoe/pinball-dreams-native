@@ -13,6 +13,9 @@ import (
 // (P), the quit question answered N, and the high score entry after the
 // last ball with a record score. In PD.EXE these loops wait without
 // frames; the ports must keep the frames running and end on the keys.
+// nudge stands for the key_nudge binding in the key list below.
+const nudge = 0x7F
+
 func TestPauseAndHighScore(t *testing.T) {
 	for _, p := range programs(t) {
 		for table := 0; table < 4; table++ {
@@ -54,8 +57,8 @@ func TestPauseAndHighScore(t *testing.T) {
 						}
 					}
 					if s == 7 && last != 7 {
-						for _, k := range []uint8{0x2A, 0x36, 0xD0} {
-							m.SetKey(k, false) // play() releases them no more
+						for _, k := range flipperKeys {
+							m.SetBinding(k, false) // play() releases them no more
 						}
 					}
 					// a ball stuck on the table for long is taken as lost
@@ -68,11 +71,16 @@ func TestPauseAndHighScore(t *testing.T) {
 						if entryAt == 0 {
 							entryAt = m.Frame
 						}
-						at(m.Frame, [...]uint8{0x32, 0x1F, 0x39, 0x39, 0x39}[min(typed, 4)])
+						at(m.Frame, [...]uint8{0x32, 0x1F, nudge, nudge, nudge}[min(typed, 4)])
 						typed++
 					}
 					if code, ok := press[m.Frame]; ok {
-						if code&0x80 != 0 {
+						if code&0x7F == nudge {
+							m.SetBinding("key_nudge", code&0x80 == 0)
+							if code&0x80 == 0 {
+								press[m.Frame+8] = code | 0x80
+							}
+						} else if code&0x80 != 0 {
 							m.SetKey(code&0x7F, false)
 						} else {
 							m.SetKey(code, true)

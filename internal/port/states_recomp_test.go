@@ -43,10 +43,31 @@ func TestStatesForced(t *testing.T) {
 					lost := 0
 					released := 0
 					var frames [][]uint16
+					// A random game can leave the ball resting where no flipper
+					// reaches it (PD table 1 with the shipped options: top right,
+					// from frame 2250). Like a player, nudge after 300 frames still.
+					var px, py uint16
+					still, nudging := 0, 0
 					r := func(v string) uint16 { return m.C.RW(m.DataSeg, p.prog.Vars[v]) }
 					m.OnFrame = func(m *dos.Machine) bool {
 						inner(m)
 						st := m.DataByte("game_state") & 0x0F
+						x := m.C.RW(m.DataSeg, p.prog.Vars["ball_x"]+1) >> 2
+						y := m.C.RW(m.DataSeg, p.prog.Vars["ball_y"]+1) >> 2
+						if st == 5 && x == px && y == py {
+							still++
+						} else {
+							still = 0
+						}
+						px, py = x, y
+						if still == 300 {
+							m.SetBinding("key_nudge", true)
+							nudging, still = 4, 0
+						} else if nudging > 0 {
+							if nudging--; nudging == 0 {
+								m.SetBinding("key_nudge", false)
+							}
+						}
 						if st == 6 && last != 6 {
 							lost++
 							switch lost {
