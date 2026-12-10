@@ -512,3 +512,5 @@ var 8AAC ball_flag_9b ; cleared for each ball
 var 0E23 table1_start_trigger ; trigger fired at each ball on table 1
 var 29F9 table3_start_trigger ; trigger fired at each ball on table 3
 var 2DF5 table3_start_mode ; mode stopped at each ball on table 3
+name 0000:2922 light_groups_clear_all ; switches every light of the light groups off for all players
+var 6787 tilt_text ; panel text shown while tilted

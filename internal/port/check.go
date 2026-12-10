@@ -103,6 +103,7 @@ var flagsOut = map[string]string{
 	"reset_lamp_palette":        "",
 	"serve_next_ball":           "",
 	"next_player_or_game_over":  "",
+	"light_groups_clear_all":    "",
 	"run_cell_event":            "",
 	"mode_timers":               "",
 	"target_timers":             "",
@@ -114,10 +115,10 @@ var flagsOut = map[string]string{
 
 // unchecked ports cannot be compared on their own: the translated
 // hit_dispatch ends with a ret into its handler, which its caller then
-// runs (it is checked as part of ball_substep); tally_bonus, state_play and
+// runs (it is checked as part of ball_substep); tally_bonus, the states and
 // scroll_update wait for frames inside, and a frame cannot be run twice.
 // The dumps of whole games cover them.
-var unchecked = map[string]bool{"hit_dispatch": true, "tally_bonus": true, "scroll_update": true, "state_play": true}
+var unchecked = map[string]bool{"hit_dispatch": true, "tally_bonus": true, "scroll_update": true, "state_play": true, "state_tilt": true}
 
 // regsDead are registers a routine leaves behind that no caller reads.
 var regsDead = map[string]string{
