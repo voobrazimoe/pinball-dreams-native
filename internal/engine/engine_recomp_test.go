@@ -52,8 +52,9 @@ func TestEngineRunsEveryTable(t *testing.T) {
 		if want := int(10 * SampleRate * 4); pcm < want-2744 || pcm > want+2744 {
 			t.Errorf("table %d: %d PCM bytes for 10 s", table, pcm)
 		}
-		// 400 scanlines in the low resolution option, 350 in the high one
-		if f := e.Frame(); f.Rect.Dx() != 320 || (f.Rect.Dy() != 400 && f.Rect.Dy() != 350) {
+		// 200 lines (doubled to 400 scanlines) in the low resolution
+		// option, 350 in the high one
+		if f := e.Frame(); f.Rect.Dx() != 320 || (f.Rect.Dy() != 200 && f.Rect.Dy() != 350) {
 			t.Errorf("table %d: frame %v", table, f.Rect)
 		}
 	}

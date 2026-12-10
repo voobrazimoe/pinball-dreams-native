@@ -6,6 +6,7 @@ package engine
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"os"
 
@@ -31,6 +32,7 @@ const (
 	ModePaused   = 6
 	ModeGameEnd  = 8
 	ModeQuit     = 11
+	ModeMenu     = 12 // the Deluxe menu
 	TableCount   = 8
 	TickHz       = 70.086 // VGA 400-line refresh; the driver's timer follows it
 	SampleRate   = 48000
@@ -41,6 +43,9 @@ const (
 // code now, the hand-written port later).
 type Programs struct {
 	PD, PD2 dos.Program
+	// Menu is DDPCMAIN.EXE; when set and the game has DELUXE, the engine
+	// starts in the menu, which runs the tables.
+	Menu dos.Program
 }
 
 type Engine struct {
@@ -48,11 +53,14 @@ type Engine struct {
 	data  string // folder that holds DREAMS1 and DREAMS2
 	table int
 
-	m       *dos.Machine
-	run     chan bool // true: run one frame; false: stop
-	done    chan bool // false once the program has ended
+	m       *dos.Machine // the program running now: the menu or a table
+	menu    *dos.Machine // the menu while it runs
+	quit    bool         // stop asked: the menu stops when its table does
+	run     chan bool    // true: run one frame; false: stop
+	done    chan bool    // false once the program has ended
 	ended   bool
 	img     *image.RGBA
+	scan    *image.RGBA // the visible scanlines
 	start   int64
 	ticks   uint64
 	pulses  map[uint8]int
@@ -95,23 +103,20 @@ func (e *Engine) SetTable(table int, ns int64) error {
 	if err != nil {
 		return err
 	}
-	m, err := dos.Load(path, prog, table%4)
+	m, err := e.loadTable(path, prog, fmt.Sprintf(" %d", table%4))
 	if err != nil {
 		return err
 	}
-	m.Sound = dos.NewSound()
-	// the hand-written routines; PD_PORT=translated keeps the translation
-	if prog.DataSeg != 0 && os.Getenv("PD_PORT") != "translated" {
-		if _, err := port.Install(m.C, prog); err != nil {
-			return err
-		}
-	}
-	e.table, e.m, e.ended = table, m, false
+	e.table = table
+	e.launch(m, ns)
+	return nil
+}
+
+// launch runs m on its own goroutine, one frame per step.
+func (e *Engine) launch(m *dos.Machine, ns int64) {
+	e.m, e.ended, e.quit = m, false, false
 	e.run, e.done = make(chan bool), make(chan bool)
-	m.OnFrame = func(*dos.Machine) bool {
-		e.done <- true
-		return <-e.run
-	}
+	m.OnFrame = e.handshake
 	go func() {
 		m.Run()
 		close(e.done)
@@ -122,13 +127,34 @@ func (e *Engine) SetTable(table int, ns int64) error {
 	e.start, e.ticks, e.samples, e.now = ns, 0, 0, ns
 	e.img = image.NewRGBA(image.Rect(0, 0, 320, 400))
 	e.render()
-	return nil
+}
+
+func (e *Engine) handshake(*dos.Machine) bool {
+	e.done <- true
+	return <-e.run
+}
+
+// table loads table (0-7) as a machine ready to run.
+func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Machine, error) {
+	m, err := dos.LoadArgs(path, prog, args)
+	if err != nil {
+		return nil, err
+	}
+	m.Sound = dos.NewSound()
+	// the hand-written routines; PD_PORT=translated keeps the translation
+	if prog.DataSeg != 0 && os.Getenv("PD_PORT") != "translated" {
+		if _, err := port.Install(m.C, prog); err != nil {
+			return nil, err
+		}
+	}
+	return m, nil
 }
 
 func (e *Engine) stop() {
 	if e.m == nil || e.ended {
 		return
 	}
+	e.quit = true
 	e.run <- false
 	for range e.done {
 	}
@@ -162,11 +188,30 @@ func (e *Engine) step() {
 	e.samples = total
 }
 
+// render draws the frame with one row per line of video memory: the
+// tables' 200 lines doubled to 400 scanlines come out as 320x200, the
+// menu's 400 real lines as 320x400, the high resolution option as 320x350.
 func (e *Engine) render() {
-	if n := e.m.VGA.Scanlines(); n != e.img.Rect.Dy() && n > 0 && n <= 600 {
-		e.img = image.NewRGBA(image.Rect(0, 0, 320, n))
+	v := e.m.VGA
+	n := v.Scanlines()
+	if n <= 0 || n > 600 {
+		return
 	}
-	e.m.VGA.Render(e.img)
+	if e.scan == nil || e.scan.Rect.Dy() != n {
+		e.scan = image.NewRGBA(image.Rect(0, 0, 320, n))
+	}
+	v.Render(e.scan)
+	r := max(v.Repeat(), 1)
+	if r == 1 {
+		e.img = e.scan
+		return
+	}
+	if e.img == nil || e.img == e.scan || e.img.Rect.Dy() != n/r {
+		e.img = image.NewRGBA(image.Rect(0, 0, 320, n/r))
+	}
+	for y := 0; y < n/r; y++ {
+		copy(e.img.Pix[y*e.img.Stride:(y+1)*e.img.Stride], e.scan.Pix[y*r*e.scan.Stride:])
+	}
 }
 
 // Advance runs the frames due at ns and hands their sound to sink.
@@ -230,7 +275,7 @@ func (e *Engine) SetAction(a Action, down bool) error {
 // Key presses a DOS make code for a few frames (F1-F4, Esc, letters).
 // Tab switches to the next table, on the host's clock of the last Advance.
 func (e *Engine) Key(code uint8) {
-	if code == 0x0F {
+	if code == 0x0F && e.menu == nil {
 		e.SetTable((e.table+1)%TableCount, e.now)
 		return
 	}
@@ -245,6 +290,9 @@ func (e *Engine) Key(code uint8) {
 func (e *Engine) State() (tick uint64, mode uint32, table uint32, quit bool) {
 	if e.ended {
 		return e.ticks, ModeQuit, uint32(e.table), true
+	}
+	if e.m == e.menu {
+		return e.ticks, ModeMenu, uint32(e.table), false
 	}
 	switch e.m.DataByte("game_state") & 0x0F {
 	case 0, 0x0A:

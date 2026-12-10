@@ -259,7 +259,7 @@ class Gen:
                 o(self.set(ins, ops[0], ea))
         elif m == 'les':
             seg, ea = self.mem(ins, ops[1])
-            o('{ s, a := %s, %s; %s; c.ES = c.RW(s, a+2) }' % (
+            o('{ s, a := %s, uint16(%s); %s; c.ES = c.RW(s, a+2) }' % (
                 seg, ea, self.set(ins, ops[0], 'c.RW(s, a)')))
         elif m == 'xchg':
             a, b = self.get(ins, ops[0]), self.get(ins, ops[1])
@@ -299,7 +299,7 @@ class Gen:
             else:
                 o('c.AX = c.RW(c.CS, c.SI); c.SI += c.Step(2)')
         elif m in ('movsb', 'movsw', 'stosb', 'stosw', 'lodsb', 'lodsw',
-                   'scasb', 'scasw', 'outsb'):
+                   'scasb', 'scasw', 'outsb', 'insb'):
             if ':' in ins.op_str and 'es:[di]' not in ins.op_str.replace(
                     'ptr ', '').split(',')[0] and m not in ('stosb', 'stosw',
                                                            'scasb', 'scasw'):

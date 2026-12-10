@@ -1,0 +1,72 @@
+//go:build recomp
+
+package engine
+
+import (
+	"image/png"
+	"os"
+	"testing"
+
+	"pinballdreams/build/gen/menu"
+	"pinballdreams/build/gen/pd"
+	"pinballdreams/build/gen/pd2"
+	"pinballdreams/internal/dos"
+	"pinballdreams/internal/x86"
+)
+
+// The menu starts a table on F2, and comes back when the table quits.
+func TestMenuRunsTable(t *testing.T) {
+	dir := os.Getenv("PD_GAME_DIR")
+	if dir == "" {
+		t.Skip("PD_GAME_DIR not set")
+	}
+	progs := Programs{
+		PD:   dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
+		PD2:  dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+		Menu: dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment},
+	}
+	const epoch = 123456789 * int64(1e9)
+	e, err := LoadMenu(progs, dir, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Destroy()
+	sec := int64(1e9)
+	now := epoch
+	run := func(d int64) {
+		for until := now + d; now < until; now += sec / 100 {
+			e.Advance(now, nil)
+		}
+	}
+	shot := func(name string) {
+		if os.Getenv("PD_SHOTS") == "" {
+			return
+		}
+		f, _ := os.Create("../../build/" + name + ".png")
+		png.Encode(f, e.Frame())
+		f.Close()
+	}
+	mode := func() uint32 { _, m, _, _ := e.State(); return m }
+	run(6 * sec)
+	shot("menu")
+	if m := mode(); m != ModeMenu {
+		t.Fatalf("mode %d, want the menu", m)
+	}
+	e.Key(0x3C) // F2: Steel Wheel
+	run(10 * sec)
+	shot("menu_table")
+	if m := mode(); m == ModeMenu || e.Table() != 1 {
+		t.Fatalf("after F2: mode %d table %d", m, e.Table())
+	}
+	for _, k := range []uint8{0x01, 0x15} { // Esc, then Y
+		e.Key(k)
+		run(2 * sec)
+		shot("menu_quit")
+		t.Logf("after %02X: mode %d", k, mode())
+	}
+	run(5 * sec)
+	shot("menu_back")
+	if m := mode(); m != ModeMenu {
+		t.Fatalf("after quitting the table: mode %d, want the menu", m)
+	}
+}

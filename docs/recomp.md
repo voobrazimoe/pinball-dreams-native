@@ -17,6 +17,8 @@ Build it:
         --hook wait_vsync,wait_vsync+13
     python3 tools/x86go.py game/DREAMS2/PD2.EXE pd2 build/gen/pd2 \
         --hook wait_vsync,wait_vsync+13
+    python3 tools/x86go.py game/DELUXE/DDPCMAIN.EXE menu build/gen/menu \
+        --hook wait_frame,wait_frame+14,wait_keys_released+B,wait_key_down+B
     gofmt -w build/gen
     go build -tags recomp -o build/pdrecomp ./cmd/pdrecomp
 
@@ -215,3 +217,26 @@ the palette and layer routines. `tools/setuphints.py` lists these steps
 in order as `setup` lines in the hints files (table 4 is the common
 start), the generator passes them on as `Setup`, and `runSetup` runs
 them. The palette and layer routines they call stay translated.
+
+## The Deluxe menu
+
+DDPCMAIN.EXE is translated like the games (package `menu`). The engine
+starts in the menu when the build has it (`PD_MENU=off` starts the last
+table instead). The menu's exec of PD.EXE or PD2.EXE (int 21h 4Bh) runs the
+table as a second machine on the same goroutine; when the table quits,
+the menu goes on. The intro (DDPCINTR.EXE) and the table clips
+(DDFLIPLY.EXE) are skipped for now: their exec reports success.
+
+A frame in the menu is the wait in `wait_frame` (the retrace, or the music
+tick while music plays). The menu also waits for keys in two loops that
+see no frame (`wait_keys_released`, `wait_key_down`); the hooks there run
+a frame, so the host can deliver the keys.
+
+DOS keeps a current folder per drive. The machine runs the game from D:
+(the CD in the GOG setup): PD.EXE selects C:, changes to \DELUXE to load
+the sound driver, and goes back to D:, whose folder stays DREAMS1.
+
+`cmd/pdmenu` runs the menu headless with keys and screenshots:
+
+    go run -tags recomp ./cmd/pdmenu -frames 900 \
+        -keys 400:0x3C:1,410:0x3C:0 -shots 399,600

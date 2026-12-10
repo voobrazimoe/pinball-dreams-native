@@ -205,6 +205,16 @@ func (v *VGA) Scanlines() int {
 	return end + 1
 }
 
+// Repeat is how many scanlines show each line of video memory: 2 when
+// the 400-line mode doubles 200 lines, 1 for 400 or 350 real lines.
+func (v *VGA) Repeat() int {
+	r := int(v.CRTC[9]&0x1F) + 1
+	if v.CRTC[9]&0x80 != 0 {
+		r *= 2
+	}
+	return r
+}
+
 // Render draws the visible screen, one image row per scanline, 320
 // pixels wide.
 func (v *VGA) Render(img *image.RGBA) {
