@@ -38,3 +38,9 @@ entry (as the nudge key).
 The high score entry reads the keys every 6 frames. A key press from the
 host lasts 8 frames, and a short tap of the nudge key stays down for 8
 frames, so typed letters and the confirmation are not missed.
+
+## The mouse works the plunger
+
+As in Fantasies and the Amiga CD32 version, while a ball waits in the
+plunger lane the mouse pulled back holds the plunger, and a click or a
+move forward lets it go. The pull grows a step a frame, as with the key.
