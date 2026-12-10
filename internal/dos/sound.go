@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"pinballdreams/internal/audio"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/modplayer"
 )
 
 // Sound answers int 66h like the game's .SDR sound driver (the SB16.SDR
@@ -12,15 +12,15 @@ import (
 // plays the game's effect samples on a music voice. A machine without one
 // answers every call with 0, as tools/oracle.py does.
 type Sound struct {
-	Player *audio.Player
+	Player *modplayer.Player
 	Volume int // 0-256, set by the game (function 6)
 	Log    bool
 
-	mods map[string]*audio.Module
+	mods map[string]*modplayer.Module
 }
 
 func NewSound() *Sound {
-	return &Sound{Volume: 256, mods: map[string]*audio.Module{}, Log: os.Getenv("PD_SNDLOG") != ""}
+	return &Sound{Volume: 256, mods: map[string]*modplayer.Module{}, Log: os.Getenv("PD_SNDLOG") != ""}
 }
 
 func (s *Sound) int66(m *Machine) {
@@ -51,7 +51,7 @@ func (s *Sound) int66(m *Machine) {
 			}
 			break
 		}
-		s.Player = audio.New(mod)
+		s.Player = modplayer.New(mod)
 	}
 	if s.Log {
 		fmt.Fprintf(os.Stderr, "int66 frame %d AX=%04X BX=%04X CX=%04X DX=%04X\n", m.Frame, c.AX, c.BX, c.CX, c.DX)
@@ -63,7 +63,7 @@ func (s *Sound) int66(m *Machine) {
 	}
 }
 
-func (s *Sound) load(path string) (*audio.Module, error) {
+func (s *Sound) load(path string) (*modplayer.Module, error) {
 	if mod, ok := s.mods[path]; ok {
 		return mod, nil
 	}
@@ -71,7 +71,7 @@ func (s *Sound) load(path string) (*audio.Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	mod, err := audio.Decode(d)
+	mod, err := modplayer.Decode(d)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
@@ -82,7 +82,7 @@ func (s *Sound) load(path string) (*audio.Module, error) {
 // Render mixes n stereo frames of the driver's output.
 func (s *Sound) Render(n int) []byte {
 	if s.Player == nil {
-		return make([]byte, n*audio.BytesPerFrame)
+		return make([]byte, n*modplayer.BytesPerFrame)
 	}
 	out := s.Player.Render(n)
 	if s.Volume < 256 {

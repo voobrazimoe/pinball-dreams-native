@@ -28,6 +28,8 @@ export SDKROOT="$sdk"
 export CGO_CFLAGS="-isysroot $sdk -arch $target -mmacosx-version-min=13.0"
 export CGO_LDFLAGS="-isysroot $sdk -arch $target -mmacosx-version-min=13.0"
 mkdir -p "$build"
+# The host, like the engine ABI, is shared with Pinball Fantasies (trilogy module).
+shared=$(go list -m -f '{{.Dir}}' github.com/voobrazimoe/pinball-fantasies-native/trilogy)/hosts/macos
 go build -tags recomp -trimpath -buildmode=c-archive -o "$build/libpdengine.a" ./cmd/pdengine
 app="$build/Pinball Dreams.app"
 rm -rf "$app"
@@ -37,6 +39,6 @@ cp hosts/macos/Info.plist "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :PFHostArchitecture string $target" "$app/Contents/Info.plist"
 common=(-arch "$target" -isysroot "$sdk" -mmacosx-version-min=13.0 -Wall -Wextra -O2)
 objc=(-fobjc-arc -fblocks -framework AppKit -framework AudioToolbox -framework CoreAudio -framework IOKit -framework Security -framework CoreFoundation -framework CoreGraphics -framework QuartzCore -framework Metal -framework CoreVideo -framework GameController)
-"$CC" "${common[@]}" "${objc[@]}" hosts/macos/main.m hosts/macos/gamepad.m hosts/macos/frame_view.m hosts/macos/storage.m hosts/macos/audio_host.m hosts/macos/native_input.m hosts/macos/host_logic.c "$build/libpdengine.a" -o "$app/Contents/MacOS/pinballdreams"
+"$CC" "${common[@]}" "${objc[@]}" -Ihosts/macos -I"$shared" "$shared/main.m" "$shared/gamepad.m" "$shared/frame_view.m" hosts/macos/storage.m "$shared/audio_host.m" "$shared/native_input.m" "$shared/host_logic.c" "$build/libpdengine.a" -o "$app/Contents/MacOS/pinballdreams"
 codesign --force --sign - "$app"
 echo "built $app (private: holds the translated game code)"
