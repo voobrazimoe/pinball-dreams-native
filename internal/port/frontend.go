@@ -189,7 +189,9 @@ func (b *Ball) compareScore() {
 
 // enterInitials lets the player pick 3 initials: the flippers step
 // through letter_set, the nudge key takes the letter shown, Esc leaves
-// the initials blank. The letter blinks, 3 frames on and 3 off.
+// the initials blank. The letter blinks, 3 frames on and 3 off. As in
+// the Fantasies port, a letter or digit typed on the keyboard is taken
+// at once (not in PD.EXE; the flippers stay for gamepads).
 func (b *Ball) enterInitials() {
 	c, v := b.c, &b.v
 	ax, bx, cx, ds, es, di, si := c.AX, c.BX, c.CX, c.DS, c.ES, c.DI, c.SI
@@ -218,7 +220,7 @@ func (b *Ball) enterInitials() {
 				l = 0
 			}
 			b.wb(v.entryLetter, uint8(l))
-		case b.keyBit(b.rw(v.keyNudge)):
+		case b.typedLetter() || b.keyBit(b.rw(v.keyNudge)):
 			b.call("clear_keyboard_state")
 			c.DX = uint16(b.rb(v.letterSet + uint16(b.rb(v.entryLetter))))
 			b.call("draw_char")
@@ -259,4 +261,32 @@ func (b *Ball) clearKeyboardState() {
 		}
 		b.call("wait_vsync")
 	}
+}
+
+// scanLetters are the set 1 make codes of A-Z and 0-9.
+var scanLetters = map[uint8]byte{
+	0x1E: 'A', 0x30: 'B', 0x2E: 'C', 0x20: 'D', 0x12: 'E', 0x21: 'F', 0x22: 'G',
+	0x23: 'H', 0x17: 'I', 0x24: 'J', 0x25: 'K', 0x26: 'L', 0x32: 'M', 0x31: 'N',
+	0x18: 'O', 0x19: 'P', 0x10: 'Q', 0x13: 'R', 0x1F: 'S', 0x14: 'T', 0x16: 'U',
+	0x2F: 'V', 0x11: 'W', 0x2D: 'X', 0x15: 'Y', 0x2C: 'Z',
+	0x0B: '0', 0x02: '1', 0x03: '2', 0x04: '3', 0x05: '4', 0x06: '5',
+	0x07: '6', 0x08: '7', 0x09: '8', 0x0A: '9',
+}
+
+// typedLetter reports a letter or digit key that is down and in
+// letter_set, and makes it the letter shown.
+func (b *Ball) typedLetter() bool {
+	v := &b.v
+	for code, ch := range scanLetters {
+		if b.rb(v.keyState+uint16(code>>3))&(1<<(code&7)) == 0 {
+			continue
+		}
+		for i := uint16(0); i <= 0x24; i++ {
+			if b.rb(v.letterSet+i) == ch {
+				b.wb(v.entryLetter, uint8(i))
+				return true
+			}
+		}
+	}
+	return false
 }
