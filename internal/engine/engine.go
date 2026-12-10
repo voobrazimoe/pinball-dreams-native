@@ -71,6 +71,7 @@ type Engine struct {
 	// down until then, for the same reason (Space confirms a letter)
 	nudgeDown, nudgeUp uint64
 	nudgeHeld          bool
+	musicOff           bool   // M, as in Fantasies
 	samples            uint64 // sample frames handed to the sink
 	now                int64  // the host's clock at the last Advance
 
@@ -194,6 +195,7 @@ func (e *Engine) step() {
 		e.ended = true
 	}
 	e.ticks++
+	e.m.Sound.MusicOff = e.musicOff
 	total := uint64(float64(e.ticks) * SampleRate / TickHz)
 	e.pcm = append(e.pcm, e.m.Sound.Render(int(total-e.samples))...)
 	e.samples = total
@@ -311,6 +313,12 @@ func (e *Engine) Key(code uint8) {
 		case 7:
 			code = e.m.BindingCode("key_nudge")
 		}
+	}
+	if code == 0x32 && !e.ended && e.m != e.menu && e.m.DataByte("game_state")&0x0F != 7 {
+		// M turns the music off and on, as in Fantasies; in the high score
+		// entry it is a letter
+		e.musicOff = !e.musicOff
+		return
 	}
 	if e.ended {
 		return

@@ -14,7 +14,10 @@ import (
 type Sound struct {
 	Player *modplayer.Player
 	Volume int // 0-256, set by the game (function 6)
-	Log    bool
+	// MusicOff silences the module's notes; the game's effects still play
+	// (the shared app's M key; the original has no music switch).
+	MusicOff bool
+	Log      bool
 
 	mods map[string]*modplayer.Module
 
@@ -118,6 +121,7 @@ func (s *Sound) Render(n int) []byte {
 	if s.Player == nil {
 		return make([]byte, n*modplayer.BytesPerFrame)
 	}
+	s.Player.MusicOff = s.MusicOff
 	out := s.Player.Render(n)
 	if s.Volume < 256 {
 		for i := 0; i+1 < len(out); i += 2 {
