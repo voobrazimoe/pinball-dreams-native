@@ -37,30 +37,41 @@ func programs(t *testing.T) []program {
 
 // play starts a game and keeps the ball moving: the plunger now and then,
 // the flippers at random.
+// flipperKeys are the bindings play() holds. They follow the options file
+// (the shipped DDPCOPTN.BIN puts the flippers on Ctrl), never fixed codes.
+var flipperKeys = []string{"key_left_flipper", "key_right_flipper", "key_plunger"}
+
 func play(m *dos.Machine, seed int64) {
 	r := rand.New(rand.NewSource(seed))
-	held := map[uint8]int{}
-	press := func(code uint8, n int) {
-		m.SetKey(code, true)
-		held[code] = n
+	held := map[string]int{}
+	f1 := 0
+	press := func(binding string, n int) {
+		m.SetBinding(binding, true)
+		held[binding] = n
 	}
 	m.OnFrame = func(m *dos.Machine) bool {
-		for code, n := range held {
+		for binding, n := range held {
 			if n--; n <= 0 {
-				m.SetKey(code, false)
-				delete(held, code)
+				m.SetBinding(binding, false)
+				delete(held, binding)
 			} else {
-				held[code] = n
+				held[binding] = n
+			}
+		}
+		if f1 > 0 {
+			if f1--; f1 == 0 {
+				m.SetKey(0x3B, false)
 			}
 		}
 		f := m.Frame
 		switch {
 		case f == 1500 || f == 1600:
-			press(0x3B, 4) // F1: one player
+			m.SetKey(0x3B, true) // F1: one player
+			f1 = 4
 		case f > 1700 && f%500 == 0:
-			press(0xD0, 60+r.Intn(30)) // plunger
+			press("key_plunger", 60+r.Intn(30))
 		case f > 1700 && r.Intn(25) == 0:
-			press([]uint8{0x2A, 0x36}[r.Intn(2)], 4+r.Intn(10))
+			press(flipperKeys[r.Intn(2)], 4+r.Intn(10))
 		}
 		return true
 	}
