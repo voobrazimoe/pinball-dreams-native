@@ -72,9 +72,9 @@ through its `trilogy` Go module (`trilogy/hostabi`, `trilogy/hosts/macos`):
 4:3 frames, Tab), the game-folder picker (`storage.m`) and `Info.plist`.
 The build script finds the shared host with `go list -m`.
 
-    tools/build_macos.sh /path/to/PinballDreamsDeluxe
+    tools/build_macos.sh /path/to/PinballDreamsDeluxe [universal|arm64|x86_64]
 
-builds `build/macos-<arch>/Pinball Dreams.app`. It holds the translated
+builds `build/macos-universal/Pinball Dreams.app` (Apple Silicon and Intel) and a `ditto` zip of it for copying to another Mac. It holds the translated
 game code: keep it to yourself. Keys: Shift, Ctrl, Option, the side arrows or Z and / flippers (the host sends flipper actions, and the engine presses the keys the game's options bind), Down the
 plunger, Space nudge, F1-F4 (or 1-4) start a game for 1-4 players, Esc,
 Tab switches to the next of the 8 tables.
