@@ -24,6 +24,12 @@ var flagsOut = map[string]string{
 	"hit_dispatch":         "",
 	"bounce_and_restep":    "",
 	"ball_frame":           "",
+	"find_zone_hit":        "",
+	"find_bumper_hit":      "",
+	"find_slingshot_hit":   "",
+	"find_target_hit":      "",
+	"light_linked":         "",
+	"light_target":         "",
 }
 
 // unchecked ports cannot be compared on their own: the translated
