@@ -88,6 +88,7 @@ type vars struct {
 	lockChanged, multiballInterval                        uint16
 	timedModes, laneGroups, tickCounter                   uint16
 	randomLights, randomAward, randomFlash                uint16
+	extraBallLight, extraBalls, jackpot, jackpotStart     uint16
 	loopMode, loopAwardMode, countModeB, loopsForAward    uint16
 	holdStart, triggerUnused, triggerValue, triggerPlayer uint16
 	ballText, ballsLeft, shownScore, bonusText            uint16
@@ -110,7 +111,8 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"clear_hit_state", "hole_release", "run_cell_event",
 	"mode_timers", "target_timers", "rotate_lane_lights", "light_random", "random_light_flash",
 	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update", "hold_award", "update_score_panel", "rules_update",
-	"fire_award_trigger", "fire_trigger", "bcd_sub", "add_record_score", "count_mode_progress"}
+	"fire_award_trigger", "fire_trigger", "bcd_sub", "add_record_score", "count_mode_progress",
+	"mode_step_and_light", "award_extra_ball", "collect_lock_jackpot", "add_hold_pool"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -171,6 +173,10 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"bcd_sub":              b.bcdSub,
 		"add_record_score":     b.addRecordScore,
 		"count_mode_progress":  b.countModeProgress,
+		"mode_step_and_light":  b.modeStepAndLight,
+		"award_extra_ball":     b.awardExtraBall,
+		"collect_lock_jackpot": b.collectLockJackpot,
+		"add_hold_pool":        b.addHoldPool,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -253,6 +259,8 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.triggerValue, "trigger_value"}, {&v.triggerPlayer, "trigger_player"},
 		{&v.loopMode, "loop_mode"}, {&v.loopAwardMode, "loop_award_mode"},
 		{&v.countModeB, "count_mode_b"}, {&v.loopsForAward, "loops_for_award"},
+		{&v.extraBallLight, "extra_ball_light"}, {&v.extraBalls, "extra_balls"},
+		{&v.jackpot, "jackpot"}, {&v.jackpotStart, "jackpot_start"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
