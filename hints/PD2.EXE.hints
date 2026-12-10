@@ -413,3 +413,6 @@ var 7D74 sprite_flags ; bit 1: the ball sprite moved this frame
 var 8AA3 hold_award_countdown ; frames to the next step of a hold award
 var 8AA5 hold_award_record ; record whose score each hold award step pays
 var 665D panel_score_timer ; set to 348h when a score changes
+var 8AA0 hole_releasing ; FF while a hole waits for its messages before letting the ball go
+var 8A9D hole_busy ; nonzero while a hole keeps the ball
+var 8C64 queue_start ; first entry of the message queue

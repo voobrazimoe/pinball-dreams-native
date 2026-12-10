@@ -73,13 +73,16 @@ type vars struct {
 	playerBit, musicRequest                     uint16
 	holdInterval, holdCountdown, holdRecord     uint16
 	holdSteps, playerRecord, panelTimer         uint16
+	holeReleasing, holeBusy, currentMessage     uint16
+	queueStart, queueEnd                        uint16
 	rects, rectsLo, rectsHi                     [3]uint16 // bumpers (zone a), slingshots (zone b), targets
 }
 
 // Routines are the names of the routines this package replaces.
 var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe", "flipper_sweep", "ball_substep", "hit_dispatch", "bounce_and_restep", "ball_frame",
 	"find_zone_hit", "find_bumper_hit", "find_slingshot_hit", "find_target_hit",
-	"light_linked", "light_target", "bcd_add", "award_hit_score"}
+	"light_linked", "light_target", "bcd_add", "award_hit_score",
+	"clear_hit_state", "hole_release"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -118,6 +121,8 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"light_target":         b.lightTarget,
 		"bcd_add":              func() { b.bcdAdd(c.DI, c.BP) },
 		"award_hit_score":      b.awardHitScore,
+		"clear_hit_state":      b.clearHitState,
+		"hole_release":         b.holeRelease,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -178,6 +183,9 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.holdInterval, "hold_award_interval"}, {&v.holdCountdown, "hold_award_countdown"},
 		{&v.holdRecord, "hold_award_record"}, {&v.holdSteps, "hold_award_steps"},
 		{&v.playerRecord, "player_record"}, {&v.panelTimer, "panel_score_timer"},
+		{&v.holeReleasing, "hole_releasing"}, {&v.holeBusy, "hole_busy"},
+		{&v.currentMessage, "current_message"},
+		{&v.queueStart, "queue_start"}, {&v.queueEnd, "queue_end"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
 		{&v.rects[0], "bumper_rects"}, {&v.rects[1], "slingshot_rects"}, {&v.rects[2], "target_rects"},

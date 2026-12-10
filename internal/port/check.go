@@ -32,6 +32,8 @@ var flagsOut = map[string]string{
 	"light_target":         "",
 	"bcd_add":              "",
 	"award_hit_score":      "",
+	"clear_hit_state":      "",
+	"hole_release":         "",
 }
 
 // unchecked ports cannot be compared on their own: the translated
