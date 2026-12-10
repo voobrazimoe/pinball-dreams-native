@@ -430,3 +430,4 @@ var 9778 rot_sin ; 24-bit sine of the bounce frame
 var 977C bounce_along ; speed along the surface during a bounce
 var 972B bounce_bias_y ; word added to the y speed before a bounce and taken off after it
 seg 12A6 collision_index ; row index of the current collision layer: per row a word offset and two cell counts
+var 9774 probe_y ; y of the pixel ball_probe tests (its x is in rot_cos, which the probe borrows)

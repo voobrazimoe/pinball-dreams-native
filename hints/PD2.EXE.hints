@@ -404,3 +404,5 @@ var 825D sine_table_ptr ; far pointer to the quarter-wave sine table
 var 823B kicker_a ; hit record used by cell kinds 10h-1Fh
 var 8246 kicker_b ; hit record used by cell kinds 20h-2Fh
 seg 1279 collision_index ; row index of the current collision layer: per row a word offset and two cell counts
+var 9785 probe_y ; y of the pixel ball_probe tests (its x is in rot_cos, which the probe borrows)
+var 9706 flipper_shapes ; per frame pointer to its collision spans

@@ -55,10 +55,12 @@ type vars struct {
 	hitX, hitY                          uint16
 	pushX, pushY, biasY, kickBoost      uint16
 	rotCos, rotSin, along, sineTable    uint16
+	probeY, flipperShapes, cellArm      uint16
+	mirrorWidth                         uint16
 }
 
 // Routines are the names of the routines this package replaces.
-var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup"}
+var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -83,6 +85,7 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"sdiv16":               b.sdiv16,
 		"ball_bounce":          b.ballBounce,
 		"collision_lookup":     b.collisionLookup,
+		"ball_probe":           b.ballProbe,
 	}
 	for _, n := range Routines {
 		a, ok := names[n]
@@ -124,6 +127,8 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.pushX, "flipper_push_x"}, {&v.pushY, "flipper_push_y"}, {&v.biasY, "bounce_bias_y"},
 		{&v.kickBoost, "kick_boost"}, {&v.rotCos, "rot_cos"}, {&v.rotSin, "rot_sin"},
 		{&v.along, "bounce_along"}, {&v.sineTable, "sine_table_ptr"},
+		{&v.probeY, "probe_y"}, {&v.flipperShapes, "flipper_shapes"},
+		{&v.cellArm, "cell_arm"}, {&v.mirrorWidth, "mirror_width"},
 	} {
 		a, ok := m[f.name]
 		if !ok {

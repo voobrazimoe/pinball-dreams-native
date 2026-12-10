@@ -18,6 +18,7 @@ var flagsOut = map[string]string{
 	"sdiv16":               "",
 	"ball_bounce":          "",
 	"collision_lookup":     "CZS",
+	"ball_probe":           "CZ",
 }
 
 // regsDead are registers a routine leaves behind that no caller reads.
@@ -73,7 +74,7 @@ func (b *Ball) Check(names map[string]uint16, report func(routine, what string))
 				return p >= int(c.SS)*16 && p < int(c.SS)*16+int(min(c.SP, got.SP))
 			}
 			if d := diffMem(gotDS, c.Mem[int(b.ds)*16:int(b.ds)*16+0x10000], "ds", b.ds, free); d != "" {
-				report(name, d)
+				report(name, d+fmt.Sprintf(" (in: AX %04X BX %04X CX %04X DX %04X; out AX %04X CF %v ZF %v BX %04X DX %04X)", save.AX, save.BX, save.CX, save.DX, c.AX, c.CF, c.ZF, c.BX, c.DX))
 			}
 			if d := diffMem(gotSS, c.Mem[int(c.SS)*16:int(c.SS)*16+0x10000], "ss", c.SS, free); d != "" {
 				report(name, d)
