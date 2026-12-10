@@ -56,6 +56,7 @@ func (e *Engine) exec(menu *dos.Machine, path, tail string) error {
 	m.Run()
 	e.m = menu
 	clear(e.pulses)
+	e.nudgeHeld, e.nudgeUp = false, 0
 	if e.quit {
 		menu.Stop()
 	}

@@ -97,3 +97,41 @@ func TestFlippersFollowOptions(t *testing.T) {
 		}
 	}
 }
+
+// Enter starts a game in the attract mode, as F1 does; the nudge binding
+// gives its make code for the high score entry.
+func TestEnterStartsGame(t *testing.T) {
+	dir := os.Getenv("PD_GAME_DIR")
+	if dir == "" {
+		t.Skip("PD_GAME_DIR not set")
+	}
+	progs := Programs{
+		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
+		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+	}
+	e, err := Load(progs, dir, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Destroy()
+	sec := int64(1e9)
+	now := int64(0)
+	run := func(d int64) {
+		for until := now + d; now < until; now += sec / 100 {
+			e.Advance(now, nil)
+		}
+	}
+	run(2 * sec)
+	if _, mode, _, _ := e.State(); mode != ModeAttract {
+		t.Fatalf("mode %d, want attract", mode)
+	}
+	w := e.m.C.RW(e.m.DataSeg, pd.Vars["key_nudge"])
+	if code := e.m.BindingCode("key_nudge"); code>>3 != uint8(w) || uint8(w>>8) != 1<<(code&7) {
+		t.Errorf("nudge binding %04X gives make code %02X", w, code)
+	}
+	e.Key(0x1C)
+	run(3 * sec)
+	if _, mode, _, _ := e.State(); mode != ModePlaying {
+		t.Fatalf("after Enter: mode %d, want playing", mode)
+	}
+}

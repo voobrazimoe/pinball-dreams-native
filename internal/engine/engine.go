@@ -26,17 +26,20 @@ const (
 
 // Modes reported to hosts, the same numbers as the Fantasies hosts use.
 const (
-	ModeStartup  = 0
-	ModeAttract  = 4
-	ModePlaying  = 5
-	ModePaused   = 6
-	ModeGameEnd  = 8
-	ModeQuit     = 11
-	ModeMenu     = 12 // the Deluxe menu
-	TableCount   = 8
-	TickHz       = 70.086 // VGA 400-line refresh; the driver's timer follows it
-	SampleRate   = 48000
-	keyPulseTick = 3 // frames a key press from Key stays down
+	ModeStartup = 0
+	ModeAttract = 4
+	ModePlaying = 5
+	ModePaused  = 6
+	ModeGameEnd = 8
+	ModeQuit    = 11
+	ModeMenu    = 12 // the Deluxe menu
+	TableCount  = 8
+	TickHz      = 70.086 // VGA 400-line refresh; the driver's timer follows it
+	SampleRate  = 48000
+	// keyPulseTick is how many frames a key press from Key stays down. The
+	// high score entry reads the keys every 6 frames, so a shorter press
+	// can be missed.
+	keyPulseTick = 8
 )
 
 // Programs are the two executables; a build provides them (the translated
@@ -53,19 +56,23 @@ type Engine struct {
 	data  string // folder that holds DREAMS1 and DREAMS2
 	table int
 
-	m       *dos.Machine // the program running now: the menu or a table
-	menu    *dos.Machine // the menu while it runs
-	quit    bool         // stop asked: the menu stops when its table does
-	run     chan bool    // true: run one frame; false: stop
-	done    chan bool    // false once the program has ended
-	ended   bool
-	img     *image.RGBA
-	scan    *image.RGBA // the visible scanlines
-	start   int64
-	ticks   uint64
-	pulses  map[uint8]int
-	samples uint64 // sample frames handed to the sink
-	now     int64  // the host's clock at the last Advance
+	m      *dos.Machine // the program running now: the menu or a table
+	menu   *dos.Machine // the menu while it runs
+	quit   bool         // stop asked: the menu stops when its table does
+	run    chan bool    // true: run one frame; false: stop
+	done   chan bool    // false once the program has ended
+	ended  bool
+	img    *image.RGBA
+	scan   *image.RGBA // the visible scanlines
+	start  int64
+	ticks  uint64
+	pulses map[uint8]int
+	// a nudge released sooner than keyPulseTick after it went down stays
+	// down until then, for the same reason (Space confirms a letter)
+	nudgeDown, nudgeUp uint64
+	nudgeHeld          bool
+	samples            uint64 // sample frames handed to the sink
+	now                int64  // the host's clock at the last Advance
 
 	Suspended bool
 	pcm       []byte // sound of the frames stepped in this Advance
@@ -170,6 +177,10 @@ func (e *Engine) step() {
 	if e.ended {
 		return
 	}
+	if e.nudgeHeld && !e.ended && e.nudgeUp != 0 && e.ticks >= e.nudgeUp {
+		e.m.SetBinding("key_nudge", false)
+		e.nudgeHeld, e.nudgeUp = false, 0
+	}
 	for code, n := range e.pulses {
 		if n--; n <= 0 {
 			e.m.SetKey(code, false)
@@ -263,6 +274,17 @@ func (e *Engine) SetAction(a Action, down bool) error {
 		binding = "key_plunger"
 	case Tilt:
 		binding = "key_nudge"
+		if e.ended {
+			return nil
+		}
+		if down {
+			e.nudgeDown, e.nudgeUp, e.nudgeHeld = e.ticks, 0, true
+		} else if e.nudgeHeld && e.ticks < e.nudgeDown+keyPulseTick {
+			e.nudgeUp = e.nudgeDown + keyPulseTick
+			return nil
+		} else {
+			e.nudgeHeld = false
+		}
 	default:
 		return errors.New("unknown action")
 	}
@@ -278,6 +300,17 @@ func (e *Engine) Key(code uint8) {
 	if code == 0x0F && e.menu == nil {
 		e.SetTable((e.table+1)%TableCount, e.now)
 		return
+	}
+	if code == 0x1C && !e.ended && e.m != e.menu {
+		// Enter, as in Fantasies: starts a game for one player in the
+		// attract mode (F1) and takes the letter in the high score entry
+		// (the nudge key)
+		switch e.m.DataByte("game_state") & 0x0F {
+		case 2:
+			code = 0x3B
+		case 7:
+			code = e.m.BindingCode("key_nudge")
+		}
 	}
 	if e.ended {
 		return
