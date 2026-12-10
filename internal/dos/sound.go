@@ -17,6 +17,12 @@ type Sound struct {
 	Log    bool
 
 	mods map[string]*modplayer.Module
+
+	// the game's far callback (function 13h), which the driver calls at
+	// every position jump (Bxx) of the module
+	m            *Machine
+	callback     uint16
+	callbackSeen bool
 }
 
 func NewSound() *Sound {
@@ -30,13 +36,15 @@ func (s *Sound) int66(m *Machine) {
 	switch fn {
 	case 0x06:
 		s.Volume = min(int(c.CX), 256)
-	case 0x10: // song position, 1-based; returns the old one
+	case 0x10: // BX: the order to play (SB16.SDR keeps BX-1 and advances); returns the old one
 		old := 0
 		if s.Player != nil {
 			old = s.Player.Order
-			s.Player.Force(max(int(c.BX)-1, 0) % max(s.Player.Module.Length, 1))
+			s.Player.Force(int(c.BX) & 0x7F)
 		}
 		status = old & 0xFF
+	case 0x13: // ES:DX: the game's far callback for position jumps
+		s.m, s.callback, s.callbackSeen = m, c.DX, true
 	case 0x11: // BL note, BH volume, CL sample, DL channel (all 1-based)
 		if s.Player != nil {
 			s.Player.Trigger(int(c.DX&0xFF)-1, int(c.CX&0xFF), int(c.BX&0xFF), int(c.BX>>8))
@@ -52,6 +60,7 @@ func (s *Sound) int66(m *Machine) {
 			break
 		}
 		s.Player = modplayer.New(mod)
+		s.Player.Jump = s.jump
 	}
 	if s.Log {
 		fmt.Fprintf(os.Stderr, "int66 frame %d AX=%04X BX=%04X CX=%04X DX=%04X\n", m.Frame, c.AX, c.BX, c.CX, c.DX)
@@ -61,6 +70,31 @@ func (s *Sound) int66(m *Machine) {
 	} else {
 		c.AX = uint16(status)
 	}
+}
+
+// jump runs the game's callback at a position jump to order next, as
+// SB16.SDR does: AL (and AH) hold the jump's target, and the order played
+// next is the AL the callback returns. The game returns there to the music
+// that played before a jingle, whose module position jumps onto itself.
+func (s *Sound) jump(next int) int {
+	if !s.callbackSeen || s.m == nil {
+		return next
+	}
+	c := s.m.C
+	saved := *c
+	c.AX = uint16(next)<<8 | uint16(next)
+	c.Push(c.CS)
+	c.Push(0)
+	c.Call(s.callback)
+	if c.Resume(0) {
+		panic("sound: the driver callback did not return")
+	}
+	al := int(c.AL())
+	*c = saved
+	if s.Log {
+		fmt.Fprintf(os.Stderr, "jump frame %d to %d, callback %d\n", s.m.Frame, next, al)
+	}
+	return al & 0x7F
 }
 
 func (s *Sound) load(path string) (*modplayer.Module, error) {
