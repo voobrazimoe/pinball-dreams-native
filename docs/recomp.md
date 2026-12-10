@@ -187,5 +187,12 @@ Ported too: the attract mode (`state_attract` with `attract_keys`,
 Still translated among the states: `state_pause` and `confirm_quit`
 (both wait for keys in a loop without frames, so they cannot be
 compared here), `enter_high_score` (the high score entry, same reason),
-`state_load_table`, `state_quit`, `state_reload` and the table setups,
-which set the per-table data pointers and the palette.
+`state_load_table`, `state_quit` and `state_reload` (file loading and
+the exit).
+
+The table setups are ported as data: `table_setup_0..3` and the start of
+`table_setup` only store numbers and addresses into DS, set SI and call
+the palette and layer routines. `tools/setuphints.py` lists these steps
+in order as `setup` lines in the hints files (table 4 is the common
+start), the generator passes them on as `Setup`, and `runSetup` runs
+them. The palette and layer routines they call stay translated.

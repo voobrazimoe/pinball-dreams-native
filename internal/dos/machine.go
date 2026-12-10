@@ -34,6 +34,8 @@ type Program struct {
 	// DataSeg is the program's data segment as loaded (its DataSegment).
 	DataSeg uint16
 	Segs    map[string]uint16
+	// Setup lists the steps of the table setups (see tools/setuphints.py).
+	Setup [][4]uint16
 }
 
 type file struct {

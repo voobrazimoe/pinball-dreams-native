@@ -569,3 +569,267 @@ var 8A96 game_over_rounds ; times the final scores are shown in turn
 var 8A98 game_over_player ; player whose final score is shown (counts down)
 var 8A9A game_over_last_player ; last_player of the game that ended
 var 6808 hiscore_text ; 4 texts of 15h bytes: initials, then the score from +5
+name 0000:4CD5 load_lamp_palette ; with VGA palette option 1: lamp palette from the lamp_colors segment
+name 0000:4B54 copy_lamp_palette ; lamp off palette = lamp on palette at half brightness
+name 0000:0D04 init_layer_sprites ; puts the mirror width and the list at SI into the sprite records of the layer
+; table setups in order (tools/setuphints.py): word ADDR VALUE, si ADDR, call NAME; table 4 = common start of table_setup
+setup 0 word 845D 0009
+setup 0 word 8CFB 1EB8
+setup 0 word 89D4 1F78
+setup 0 word 89D6 21B8
+setup 0 word 89D2 003D
+setup 0 call load_lamp_palette
+setup 0 call copy_lamp_palette
+setup 0 word 8CFE 0000
+setup 0 word 89C6 000B
+setup 0 word 9765 479F
+setup 0 word 84A5 47B9
+setup 0 word 84AD 47CB
+setup 0 word 84AF 47DB
+setup 0 word 84B1 4813
+setup 0 word 84B3 483B
+setup 0 word 84B5 4845
+setup 0 word 84B7 4859
+setup 0 word 84B9 4863
+setup 0 word 84BB 4877
+setup 0 word 84BD 4881
+setup 0 word 84BF 48AB
+setup 0 word 84C1 3C03
+setup 0 word 84C3 48AF
+setup 0 word 84C5 48B3
+setup 0 word 84C7 48B9
+setup 0 word 84C9 48C3
+setup 0 word 84CB 48C5
+setup 0 word 84CD 48D1
+setup 0 word 84CF 491F
+setup 0 word 84D1 4921
+setup 0 word 84DB 1697
+setup 0 word 84DD 7336
+setup 0 word 84DF 6B6C
+setup 0 word 84E1 6B6C
+setup 0 word 84A7 6E53
+setup 0 word 84A9 6E68
+setup 0 word 84AB 6E7D
+setup 0 word 84D3 022D
+setup 0 word 84D5 0179
+setup 0 word 84D7 03A7
+setup 0 word 84D9 0A19
+setup 0 word 84EF 0E53
+setup 0 word 84F1 0E7D
+setup 0 word 84E5 7042
+setup 0 word 84E7 7057
+setup 0 word 84E9 706C
+setup 0 word 84EB 7081
+setup 0 word 84ED 7096
+setup 0 word 89D0 0109
+setup 0 word 8CF4 0025
+setup 0 word 8CF2 C000
+setup 0 word 8CF8 0039
+setup 0 word 8CF6 4000
+setup 0 si 8D01
+setup 0 word 8D05 000A
+setup 0 si 8D27
+setup 0 word 8D2B 0014
+setup 0 word 7DF4 7DF6
+setup 0 word 976E 0128
+setup 0 word 9770 0050
+setup 0 si 8261
+setup 0 call init_layer_sprites
+setup 1 word 845D 0004
+setup 1 word 8CFB 2278
+setup 1 word 89D4 2338
+setup 1 word 89D6 2578
+setup 1 word 89D2 002E
+setup 1 call load_lamp_palette
+setup 1 call copy_lamp_palette
+setup 1 word 8CFE 0000
+setup 1 word 89C6 0014
+setup 1 word 9765 492D
+setup 1 word 84A5 494F
+setup 1 word 84AD 47CB
+setup 1 word 84AF 47DB
+setup 1 word 84B1 49BB
+setup 1 word 84B3 49CF
+setup 1 word 84B5 4975
+setup 1 word 84B7 4993
+setup 1 word 84B9 499D
+setup 1 word 84BB 49B1
+setup 1 word 84BD 49D9
+setup 1 word 84BF 49F3
+setup 1 word 84C1 3F31
+setup 1 word 84C3 49F7
+setup 1 word 84C5 49F9
+setup 1 word 84C7 4A01
+setup 1 word 84C9 49FF
+setup 1 word 84CB 4A09
+setup 1 word 84CD 4A1B
+setup 1 word 84CF 4A8D
+setup 1 word 84D1 4A93
+setup 1 word 84DB 1697
+setup 1 word 84DD 7336
+setup 1 word 84DF 7264
+setup 1 word 84E1 7264
+setup 1 word 84A7 734B
+setup 1 word 84A9 7360
+setup 1 word 84AB 7375
+setup 1 word 84E5 74C4
+setup 1 word 84E7 74D9
+setup 1 word 84E9 74EE
+setup 1 word 84EB 7503
+setup 1 word 84ED 7518
+setup 1 word 84D3 0EFD
+setup 1 word 84D5 0E29
+setup 1 word 84D7 1065
+setup 1 word 84D9 1867
+setup 1 word 84EF 0E53
+setup 1 word 84F1 0E7D
+setup 1 word 89D0 0113
+setup 1 word 8CF4 0025
+setup 1 word 8CF2 C000
+setup 1 word 8CF8 0039
+setup 1 word 8CF6 4000
+setup 1 si 8D01
+setup 1 word 8D05 000A
+setup 1 si 8D27
+setup 1 word 8D2B 0014
+setup 1 word 7DF4 7DF6
+setup 1 word 976E 0127
+setup 1 word 9770 0050
+setup 1 si 8261
+setup 1 call init_layer_sprites
+setup 2 word 845D 0001
+setup 2 word 8CFB 2638
+setup 2 word 89D4 26F8
+setup 2 word 89D6 2938
+setup 2 word 89D2 0033
+setup 2 call load_lamp_palette
+setup 2 call copy_lamp_palette
+setup 2 word 8CFE 0000
+setup 2 word 89C6 000A
+setup 2 word 9765 4AA5
+setup 2 word 84A5 4AC5
+setup 2 word 84AD 4AD5
+setup 2 word 84AF 47DB
+setup 2 word 84B1 4B2B
+setup 2 word 84B3 4B49
+setup 2 word 84B5 4AE5
+setup 2 word 84B7 4B03
+setup 2 word 84B9 4B0D
+setup 2 word 84BB 4B21
+setup 2 word 84BD 4B53
+setup 2 word 84BF 4B77
+setup 2 word 84C1 4261
+setup 2 word 84C3 48AF
+setup 2 word 84C5 4B7D
+setup 2 word 84C7 48B9
+setup 2 word 84C9 48C3
+setup 2 word 84CB 4B89
+setup 2 word 84CD 4B95
+setup 2 word 84CF 4BE5
+setup 2 word 84D1 4BE9
+setup 2 word 84DB 2393
+setup 2 word 84DD 7779
+setup 2 word 84DF 76D1
+setup 2 word 84E1 76D1
+setup 2 word 84E3 76E6
+setup 2 word 84A7 77E2
+setup 2 word 84A9 77F7
+setup 2 word 84AB 780C
+setup 2 word 84D3 1D1B
+setup 2 word 84D5 1C91
+setup 2 word 84D7 1F15
+setup 2 word 84D9 25C3
+setup 2 word 84EF 1C95
+setup 2 word 84F1 1C9B
+setup 2 word 84E5 7946
+setup 2 word 84E7 7970
+setup 2 word 84E9 795B
+setup 2 word 84EB 7985
+setup 2 word 84ED 799A
+setup 2 word 89D0 0118
+setup 2 word 8CF4 0025
+setup 2 word 8CF2 C000
+setup 2 word 8CF8 0039
+setup 2 word 8CF6 4000
+setup 2 si 8D01
+setup 2 word 8D05 000A
+setup 2 si 8D27
+setup 2 word 8D2B 0014
+setup 2 word 7DF4 7DF6
+setup 2 word 976E 0127
+setup 2 word 9770 0050
+setup 2 si 8261
+setup 2 call init_layer_sprites
+setup 3 word 845D 0001
+setup 3 word 8CFB 29F8
+setup 3 word 89D4 2AB8
+setup 3 word 89D6 2CF8
+setup 3 word 89D2 003E
+setup 3 call load_lamp_palette
+setup 3 call copy_lamp_palette
+setup 3 word 8CFE 0000
+setup 3 word 89C6 000A
+setup 3 word 9765 4BF7
+setup 3 word 84A5 4C15
+setup 3 word 84AD 4C25
+setup 3 word 84AF 4C35
+setup 3 word 84B1 4C77
+setup 3 word 84B3 4C95
+setup 3 word 84B5 4C3B
+setup 3 word 84B7 4C4F
+setup 3 word 84B9 4C59
+setup 3 word 84BB 4C6D
+setup 3 word 84BD 4C9F
+setup 3 word 84BF 4CCF
+setup 3 word 84C1 46CB
+setup 3 word 84C3 4CD3
+setup 3 word 84C5 4CD5
+setup 3 word 84C7 48B9
+setup 3 word 84C9 48C3
+setup 3 word 84CB 4CDF
+setup 3 word 84CD 4CF1
+setup 3 word 84CF 4D57
+setup 3 word 84D1 4D67
+setup 3 word 84DB 3353
+setup 3 word 84DD 7BA7
+setup 3 word 84DF 7B14
+setup 3 word 84E1 7B14
+setup 3 word 84E3 7B29
+setup 3 word 84A7 7BE6
+setup 3 word 84A9 7BFB
+setup 3 word 84AB 7C10
+setup 3 word 84E5 7CF1
+setup 3 word 84E7 7D1B
+setup 3 word 84E9 7D06
+setup 3 word 84EB 7D30
+setup 3 word 84ED 7D45
+setup 3 word 84EF 2A31
+setup 3 word 84F1 2A67
+setup 3 word 89D0 0109
+setup 3 word 8CF4 0025
+setup 3 word 8CF2 C000
+setup 3 word 8CF8 0039
+setup 3 word 8CF6 4000
+setup 3 si 8D01
+setup 3 word 8D05 000A
+setup 3 si 8D27
+setup 3 word 8D2B 0014
+setup 3 word 7DF4 7DF6
+setup 3 word 976E 0127
+setup 3 word 9770 0050
+setup 3 si 8261
+setup 3 call init_layer_sprites
+setup 4 si 8D01
+setup 4 word 8D01 0081
+setup 4 si 8D27
+setup 4 word 8D27 0081
+setup 4 si 8D4D
+setup 4 word 8D4D 0001
+setup 4 si 8D73
+setup 4 word 8D73 0001
+setup 4 word 8D75 8000
+setup 4 word 8D77 0025
+setup 4 word 8D79 2000
+setup 4 word 8D7B 003C
+var 7D96 sprite_frame_copy_a ; 2 words: frames +0 and +4 of sprite_frames
+var 7DB6 sprite_frame_copy_b ; 2 words: frames +32h and +36h of sprite_frames
