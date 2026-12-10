@@ -57,6 +57,7 @@ var flagsOut = map[string]string{
 	"show_progress_message": "",
 	"collect_jackpot":       "",
 	"raise_jackpot":         "",
+	"spin_roulette":         "Z",
 	"run_cell_event":        "",
 	"mode_timers":           "",
 	"target_timers":         "",

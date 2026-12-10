@@ -452,3 +452,11 @@ var 84D5 loop_award_mode
 var 84D7 count_mode_b ; second mode counted in the player record
 var 8CA6 double_scratch ; copy of the score the double routines add to itself
 var 84D9 progress_messages ; message per count of the loop mode
+var 66FA roulette_running ; FF while the roulette light chase runs
+var 66FB roulette_pos ; current entry of the roulette list (6 bytes: trigger, light, text)
+var 66FD roulette_delay ; frames to the next roulette step
+var 66FF roulette_speed ; grows each step; the chase stops at 32h (40h on table 3)
+var 6C68 roulette_text ; text shown for a roulette entry without its own
+var 89C8 mode_done_flag ; compared with 0 for the ZF a mode routine returns when it is done
+var 6654 mode_busy_flag ; compared with 0 for the ZF a running mode routine returns
+var 84F1 roulette_random ; 128 random entry numbers for the roulette start

@@ -75,34 +75,36 @@ type vars struct {
 	mirrorWidth                         uint16
 	ballHeld, leftFrame, rightFrame     uint16
 
-	pendingEvent, detailLayer, layerLo, layerHi             uint16
-	hitHandlers                                             uint16
-	gameState, ballSprite, screenX, screenY                 uint16
-	spriteFlags, ballLost                                   uint16
-	playerBit, musicRequest                                 uint16
-	holdInterval, holdCountdown, holdRecord                 uint16
-	holdSteps, playerRecord, panelTimer                     uint16
-	holeReleasing, holeBusy, currentMessage                 uint16
-	queueStart, queueEnd                                    uint16
-	eventList, lockHoles, locksArmed                        uint16
-	lockChanged, multiballInterval                          uint16
-	timedModes, laneGroups, tickCounter                     uint16
-	randomLights, randomAward, randomFlash                  uint16
-	doubleScratch, bonusHeld, progressMessages, jackpotStep uint16
-	extraBallLight, extraBalls, jackpot, jackpotStart       uint16
-	loopMode, loopAwardMode, countModeB, loopsForAward      uint16
-	holdStart, triggerUnused, triggerValue, triggerPlayer   uint16
-	ballText, ballsLeft, shownScore, bonusText              uint16
-	bonusMultiplier, counterText                            uint16
-	scoreTexts                                              [4]uint16
-	holdMode, holdPool, holdStep, holdMessage               uint16
-	idleMessages, idlePtr, playerText                       uint16
-	activeMode, modeScript, triggerQueue, messagePrio       uint16
-	attractLights, drainStack, drainChains                  uint16
-	ladderGroups, tableNumber, playerNumber                 uint16
-	bankDelay, bankNext, groupFlashTimer                    uint16
-	groupFlash, lightGroups                                 uint16
-	rects, rectsLo, rectsHi                                 [3]uint16 // bumpers (zone a), slingshots (zone b), targets
+	pendingEvent, detailLayer, layerLo, layerHi                    uint16
+	hitHandlers                                                    uint16
+	gameState, ballSprite, screenX, screenY                        uint16
+	spriteFlags, ballLost                                          uint16
+	playerBit, musicRequest                                        uint16
+	holdInterval, holdCountdown, holdRecord                        uint16
+	holdSteps, playerRecord, panelTimer                            uint16
+	holeReleasing, holeBusy, currentMessage                        uint16
+	queueStart, queueEnd                                           uint16
+	eventList, lockHoles, locksArmed                               uint16
+	lockChanged, multiballInterval                                 uint16
+	timedModes, laneGroups, tickCounter                            uint16
+	randomLights, randomAward, randomFlash                         uint16
+	rouletteRunning, roulettePos, rouletteDelay, rouletteSpeed     uint16
+	rouletteText, rouletteList, rouletteRandom, modeDone, modeBusy uint16
+	doubleScratch, bonusHeld, progressMessages, jackpotStep        uint16
+	extraBallLight, extraBalls, jackpot, jackpotStart              uint16
+	loopMode, loopAwardMode, countModeB, loopsForAward             uint16
+	holdStart, triggerUnused, triggerValue, triggerPlayer          uint16
+	ballText, ballsLeft, shownScore, bonusText                     uint16
+	bonusMultiplier, counterText                                   uint16
+	scoreTexts                                                     [4]uint16
+	holdMode, holdPool, holdStep, holdMessage                      uint16
+	idleMessages, idlePtr, playerText                              uint16
+	activeMode, modeScript, triggerQueue, messagePrio              uint16
+	attractLights, drainStack, drainChains                         uint16
+	ladderGroups, tableNumber, playerNumber                        uint16
+	bankDelay, bankNext, groupFlashTimer                           uint16
+	groupFlash, lightGroups                                        uint16
+	rects, rectsLo, rectsHi                                        [3]uint16 // bumpers (zone a), slingshots (zone b), targets
 }
 
 // Routines are the names of the routines this package replaces.
@@ -114,7 +116,7 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"check_target_banks", "check_light_groups", "target_bank_reset", "light_group_flash", "light_update", "mode_queue_update", "hold_award", "update_score_panel", "rules_update",
 	"fire_award_trigger", "fire_trigger", "bcd_sub", "add_record_score", "count_mode_progress",
 	"mode_step_and_light", "award_extra_ball", "collect_lock_jackpot", "add_hold_pool",
-	"double_score", "double_bonus", "hold_bonus", "show_progress_message", "collect_jackpot", "raise_jackpot"}
+	"double_score", "double_bonus", "hold_bonus", "show_progress_message", "collect_jackpot", "raise_jackpot", "spin_roulette"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -184,6 +186,7 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"show_progress_message": b.showProgressMessage,
 		"collect_jackpot":       b.collectJackpot,
 		"raise_jackpot":         b.raiseJackpot,
+		"spin_roulette":         b.spinRoulette,
 		"add_hold_pool":         b.addHoldPool,
 	}
 	for _, n := range Routines {
@@ -271,6 +274,10 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.jackpot, "jackpot"}, {&v.jackpotStart, "jackpot_start"},
 		{&v.doubleScratch, "double_scratch"}, {&v.bonusHeld, "bonus_held"},
 		{&v.progressMessages, "progress_messages"}, {&v.jackpotStep, "jackpot_step"},
+		{&v.rouletteRunning, "roulette_running"}, {&v.roulettePos, "roulette_pos"},
+		{&v.rouletteDelay, "roulette_delay"}, {&v.rouletteSpeed, "roulette_speed"}, {&v.rouletteText, "roulette_text"},
+		{&v.rouletteList, "roulette_list"}, {&v.rouletteRandom, "roulette_random"},
+		{&v.modeDone, "mode_done_flag"}, {&v.modeBusy, "mode_busy_flag"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
