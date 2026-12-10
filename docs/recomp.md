@@ -164,3 +164,19 @@ Ported too: `prepare_ball` with `reset_ball_state`, `clear_target_lights`,
 `tally_bonus`, `state_play` runs a frame and is covered by the dumps;
 ports that are not checked call their parts through the routine table
 (`Ball.call`), so the check still compares each part.
+
+Ported too, from the game states: `state_tilt` (with
+`light_groups_clear_all`), `state_ball_lost` with the end-of-ball bonus
+(`end_of_ball_bonus`: multiplier steps, then the tally) and the counted
+steps of player record +10h (`add_count_points`), the release of a
+locked ball, `state_serve_ball`, `state_ball_held` and
+`serve_panel_text`. The states run frames of their own and are covered
+by the dumps. Random play never holds the bonus, releases a locked ball
+or gives an extra ball, so `TestStatesForced` sets these up at the lost
+balls and plays each table twice, translated and ported, comparing every
+hint variable each frame.
+
+Still translated among the states: `state_attract`, `state_game_over`
+(the high score entry waits for keys outside the frame loop),
+`state_pause`, `state_load_table`, `state_quit`, `state_reload` and the
+table setups.

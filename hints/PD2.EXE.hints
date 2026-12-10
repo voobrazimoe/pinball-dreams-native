@@ -512,3 +512,25 @@ var 8AAC ball_flag_9b ; cleared for each ball
 var 0E23 table1_start_trigger ; trigger fired at each ball on table 1
 var 29F9 table3_start_trigger ; trigger fired at each ball on table 3
 var 2DF5 table3_start_mode ; mode stopped at each ball on table 3
+name 0000:2922 light_groups_clear_all ; switches every light of the light groups off for all players
+var 6787 tilt_text ; panel text shown while tilted
+name 0000:2F2A end_of_ball_bonus ; the bonus count after a lost ball: the multiplier steps, then the tally
+name 0000:42D1 add_count_points ; adds count_points to the player's score (+4)
+var 65F0 last_player ; number of players minus 1 (FFh after a game)
+var 660A count_left ; BCD count from player record +10h, counted down after a lost ball
+var 660C count_step ; BCD amount count_left goes down by per step
+var 6610 count_points ; 6-byte BCD points for each counted step
+var 675E final_score_text ; panel text after the last ball and at game over, player digit at +7
+var 6767 multiplier_text ; panel text with the multiplier digits at +8/+9
+var 6C53 held_text ; panel text for the bonus held
+var 89BE saved_score ; 8 bytes: player record +8 when the ball was lost
+var 84E7 lost_message ; text pointer shown after a lost ball
+var 84ED count_message ; text pointer for the counted steps
+name 0000:05BD serve_panel_text ; panel text while a ball is served: ball number and players, blinking the current one
+var 846A game_running ; FF once a ball is served, 0 at start; the sound callback reads it
+var 65F4 player_records ; near pointers to the 4 player records
+var 672B ball_text_serve ; ball number at +0Fh, player digits from +0
+var 6749 player_up_text ; player digit at +13h
+var 84E5 serve_message ; text pointer for an extra ball, player digit at +13h
+var 8CEF serve_blink ; flips each time the serve text blinks
+var 8CF0 serve_blink_timer ; frames to the next blink of the serve text

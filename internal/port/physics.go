@@ -89,6 +89,11 @@ type vars struct {
 	lockChanged, multiballInterval                                                 uint16
 	timedModes, laneGroups, tickCounter                                            uint16
 	randomLights, randomAward, randomFlash                                         uint16
+	tiltText                                                                       uint16
+	lastPlayer, countLeft, countStep, countPoints, finalText, multiplierText       uint16
+	heldText, savedScore, lostMessage, countMessage, countWidth                    uint16
+	gameRunning, playerRecords, ballTextServe, playerUpText, serveMessage          uint16
+	serveBlink, serveBlinkTimer, plungerExitX                                      uint16
 	musicAll                                                                       uint16
 	startX, startY, difficulty, ballFlag9E, ballFlag9B                             uint16
 	table1Start, table3Start, table3Mode, paletteColors, ballsPerGame, ballsPlayed uint16
@@ -135,7 +140,7 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"check_hole_capture", "check_hole_capture_2", "check_hole_capture_3", "set_bonus_multiplier_2", "set_bonus_multiplier_3", "set_bonus_multiplier_4", "set_bonus_multiplier_5", "set_bonus_multiplier_6", "set_bonus_multiplier_7", "set_bonus_multiplier_8", "set_bonus_multiplier_9", "set_bonus_multiplier_10", "lamp_on_color", "copy_palette_entry", "reset_locks",
 	"show_text", "show_player_score", "show_total_score", "show_tally_score", "play_message", "play_idle_message", "tally_bonus", "tally_step",
 	"light_groups_clear_forced", "reset_modes_for_ball", "reset_triggers_for_ball", "reset_modes_for_game", "reset_triggers_for_game", "check_tilt", "plunger_update", "scroll_follow_ball", "scroll_update",
-	"prepare_ball", "state_play", "serve_next_ball", "next_player_or_game_over", "reset_ball_state", "clear_target_lights", "clear_target_lights_of", "table_ball_start", "clear_mode_timers", "reset_lamp_palette", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
+	"prepare_ball", "light_groups_clear_all", "state_tilt", "state_ball_lost", "end_of_ball_bonus", "add_count_points", "state_serve_ball", "state_ball_held", "serve_panel_text", "state_play", "serve_next_ball", "next_player_or_game_over", "reset_ball_state", "clear_target_lights", "clear_target_lights_of", "table_ball_start", "clear_mode_timers", "reset_lamp_palette", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -255,6 +260,14 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"serve_next_ball":           b.serveNextBall,
 		"next_player_or_game_over":  b.nextPlayerOrGameOver,
 		"state_play":                b.statePlay,
+		"light_groups_clear_all":    b.lightGroupsClearAll,
+		"state_ball_lost":           b.stateBallLost,
+		"end_of_ball_bonus":         b.endOfBallBonus,
+		"add_count_points":          b.addCountPoints,
+		"state_serve_ball":          b.stateServeBall,
+		"state_ball_held":           b.stateBallHeld,
+		"serve_panel_text":          b.servePanelText,
+		"state_tilt":                b.stateTilt,
 		"add_hold_pool":             b.addHoldPool,
 	}
 	for _, n := range Routines {
@@ -355,6 +368,10 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.scrollPos, "scroll_pos"}, {&v.scrollPosHi, "scroll_pos_hi"}, {&v.scrollSpeed, "scroll_speed"}, {&v.scrollSpeedHi, "scroll_speed_hi"}, {&v.screenMode, "screen_mode"}, {&v.screenStart, "screen_start"},
 		{&v.startX, "ball_start_x"}, {&v.startY, "ball_start_y"}, {&v.difficulty, "difficulty"}, {&v.ballFlag9E, "ball_flag_9e"}, {&v.ballFlag9B, "ball_flag_9b"}, {&v.table1Start, "table1_start_trigger"}, {&v.table3Start, "table3_start_trigger"}, {&v.table3Mode, "table3_start_mode"}, {&v.paletteColors, "palette_color_count"}, {&v.ballsPerGame, "balls_per_game"}, {&v.ballsPlayed, "balls_played"},
 		{&v.musicAll, "music_request"},
+		{&v.tiltText, "tilt_text"},
+		{&v.lastPlayer, "last_player"}, {&v.countLeft, "count_left"}, {&v.countStep, "count_step"}, {&v.countPoints, "count_points"}, {&v.finalText, "final_score_text"}, {&v.multiplierText, "multiplier_text"},
+		{&v.heldText, "held_text"}, {&v.savedScore, "saved_score"}, {&v.lostMessage, "lost_message"}, {&v.countMessage, "count_message"}, {&v.countWidth, "msg_count_width"},
+		{&v.gameRunning, "game_running"}, {&v.playerRecords, "player_records"}, {&v.ballTextServe, "ball_text_serve"}, {&v.playerUpText, "player_up_text"}, {&v.serveMessage, "serve_message"}, {&v.serveBlink, "serve_blink"}, {&v.serveBlinkTimer, "serve_blink_timer"}, {&v.plungerExitX, "plunger_exit_x"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
