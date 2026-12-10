@@ -83,9 +83,9 @@ func (b *Ball) plungerUpdate() {
 		w := b.rw(c.SI + 7)
 		b.ww(c.SI+7, w-c.AX)
 		b.wb(c.SI+9, b.rb(c.SI+9)-uint8(bit(w < c.AX)))
-		c.DX = b.rw(v.plungerLaneY) - 1
+		c.DX = b.rw(v.startXHi) - 1
 		if int16(b.rw(c.DI+4)) >= int16(c.DX) {
-			c.DX = b.rw(v.plungerLaneX)
+			c.DX = b.rw(v.startYHi)
 			if int16(b.rw(c.DI+8)) >= int16(c.DX) {
 				c.SetCL(3)
 				c.AX <<= 3
