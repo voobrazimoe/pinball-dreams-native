@@ -184,11 +184,22 @@ Ported too: the attract mode (`state_attract` with `attract_keys`,
 `table_game_start`) and game over (`state_game_over`,
 `check_high_scores`, `hiscore_texts`).
 
-Still translated among the states: `state_pause` and `confirm_quit`
-(both wait for keys in a loop without frames, so they cannot be
-compared here), `enter_high_score` (the high score entry, same reason),
-`state_load_table`, `state_quit` and `state_reload` (file loading and
-the exit).
+Ported too: `state_pause`, `confirm_quit`, the high score entry
+(`enter_high_score`, `insert_high_score`, `compare_score`,
+`enter_initials`) and `clear_keyboard_state`. In PD.EXE these wait in
+loops without frames: for a key, for the keys to go up, or for the sound
+driver to take the high score jingle. On DOS the keyboard and timer
+interrupts end those loops; here nothing would, and the host hung on the
+pause or the first high score. As in the Fantasies frontend, the game
+keeps running frames while it waits: the ports wait a frame in each turn
+of those loops and otherwise do what the original does, including its
+quirk of overwriting the third score instead of moving it down. They
+cannot be compared with the translation, which hangs there;
+`TestPauseAndHighScore` pauses (P), answers the quit question with N,
+plays on, and enters a high score on every table.
+
+Still translated among the states: `state_load_table`, `state_quit` and
+`state_reload` (file loading and the exit).
 
 The table setups are ported as data: `table_setup_0..3` and the start of
 `table_setup` only store numbers and addresses into DS, set SI and call
