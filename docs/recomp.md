@@ -92,14 +92,14 @@ file. A machine without `Sound` answers every call with 0, like the oracle.
 Every named routine of the translation is a wrapper: if `x86.CPU.Ports`
 holds a function for its address, that runs instead (it pops its own
 return address); `x86.CPU.Orig` keeps the translated body.
-`internal/physics` holds the hand-written ball physics. It works on the
+`internal/port` holds the hand-written routines, the ball physics first. It works on the
 game's memory in place, so it can replace routines one at a time:
 
 - `physics.Install` puts the ports in. The engine always uses them
-  (`PD_PHYSICS=translated` turns them off); `pdrecomp -physics` too.
+  (`PD_PORT=translated` turns them off); `pdrecomp -port` too.
 - `Ball.Check` runs every port and the translated routine on each call
   and reports any difference in memory, registers or the flags the callers
-  read. `go test -tags recomp ./internal/physics` plays three full games
+  read. `go test -tags recomp ./internal/port` plays three full games
   on each of the 8 tables with the check on (`-short`: one shorter game).
 
 Ported: the whole ball frame. `ball_frame` (pause key, three substeps,

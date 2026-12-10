@@ -1,6 +1,7 @@
-// Package physics is the hand-written port of the ball physics of PD.EXE
-// and PD2.EXE. While the rest of the game still runs as the translation
-// (docs/recomp.md), each ported routine replaces its translated twin
+// Package port is the hand-written port of the game logic of PD.EXE and
+// PD2.EXE, starting with the ball physics. While the rest of the game
+// still runs as the translation (docs/recomp.md), each ported routine
+// replaces its translated twin
 // through x86.CPU.Ports and works on the same memory, so the two can be
 // checked against each other call by call (Check).
 //
@@ -8,7 +9,7 @@
 // docs/mechanics.md, not instruction by instruction: only the results the
 // rest of the game reads (memory and the registers its callers use) are
 // kept the same.
-package physics
+package port
 
 import (
 	"fmt"
