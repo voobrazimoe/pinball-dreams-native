@@ -833,3 +833,14 @@ setup 4 word 8D79 2000
 setup 4 word 8D7B 003C
 var 7D96 sprite_frame_copy_a ; 2 words: frames +0 and +4 of sprite_frames
 var 7DB6 sprite_frame_copy_b ; 2 words: frames +32h and +36h of sprite_frames
+name 0000:2565 insert_high_score ; finds the rank of entry_score, moves lower rows down, takes the initials and writes the row
+name 0000:2647 compare_score ; compares the 6-byte BCD scores at SI (table) and DI (entry), high byte first: CX 1 entry higher, 2 lower, 3 equal (falls into 2)
+name 0000:266C enter_initials ; the player picks 3 letters with the flippers and the nudge key; Esc leaves them blank
+var 89B3 entry_score ; 6-byte BCD score being entered, high byte first
+var 89B9 entry_initials ; 3 initials being entered
+var 89BC entry_letter ; index into letter_set of the letter shown
+var 8296 letter_set ; 25h characters the initials choose from
+var 679C entry_text ; panel text of the high score entry
+var 6701 pause_text ; panel text of the pause
+var 6716 quit_text ; panel text of the quit question
+seg 123B save_flags ; word +3: set when the high scores changed

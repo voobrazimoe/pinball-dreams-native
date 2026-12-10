@@ -29,6 +29,7 @@ type Ball struct {
 	setup   [][4]uint16 // table setup steps from the hints
 	cells   uint16      // segment of the collision row index and cell lists
 	lampSeg uint16      // segment of the lamp colors
+	saveSeg uint16      // segment of the save flags
 
 	// Paths counts how often the walk took each of its branches, for tests.
 	Paths map[string]int
@@ -77,61 +78,63 @@ type vars struct {
 	mirrorWidth                         uint16
 	ballHeld, leftFrame, rightFrame     uint16
 
-	pendingEvent, detailLayer, layerLo, layerHi                                     uint16
-	hitHandlers                                                                     uint16
-	gameState, ballSprite, screenX, screenY                                         uint16
-	spriteFlags, ballLost                                                           uint16
-	playerBit, musicRequest                                                         uint16
-	holdInterval, holdCountdown, holdRecord                                         uint16
-	holdSteps, playerRecord, panelTimer                                             uint16
-	holeReleasing, holeBusy, currentMessage                                         uint16
-	queueStart, queueEnd                                                            uint16
-	eventList, lockHoles, locksArmed                                                uint16
-	lockChanged, multiballInterval                                                  uint16
-	timedModes, laneGroups, tickCounter                                             uint16
-	randomLights, randomAward, randomFlash                                          uint16
-	tiltText                                                                        uint16
-	lastPlayer, countLeft, countStep, countPoints, finalText, multiplierText        uint16
-	heldText, savedScore, lostMessage, countMessage, countWidth                     uint16
-	gameRunning, playerRecords, ballTextServe, playerUpText, serveMessage           uint16
-	serveBlink, serveBlinkTimer, plungerExitX                                       uint16
-	attractMessages, attractTour, options, quitRequest, attractTourOn, tourPause    uint16
-	tourScrollY, attractScrollDown, attractMessagePtr, attractTourPtr               uint16
-	attractLightList, playerRecordsData, randomSeedA, randomSeedB, table3GameRecord uint16
-	newHighScore, gameOverLast, gameOverRounds, gameOverPlayer, gameOverMessage     uint16
-	hiscoreDigit, hiscoreTable, hiscoreText                                         uint16
-	spriteFrames, spriteFrameCopyA, spriteFrameCopyB                                uint16
-	musicAll                                                                        uint16
-	startX, startY, difficulty, ballFlag9E, ballFlag9B                              uint16
-	table1Start, table3Start, table3Mode, paletteColors, ballsPerGame, ballsPlayed  uint16
-	scrollPos, scrollPosHi, scrollSpeed, scrollSpeedHi, screenMode, screenStart     uint16
-	tiltWindow, nudgeCount, nudgePhase, keyNudge, keyPlunger, plungerSprite         uint16
-	plungerPull, nudgeKeyHeld, startXHi, startYHi, plungerDraw                      uint16
-	modesPerBall, triggersPerBall                                                   uint16
-	tallyMessage, tallyTimer, tallyDigit, tallyUnit, tallyUnitStart                 uint16
-	tallyUnitPtr, tallyScorePtr, tallyNibble                                        uint16
-	textColumn, msgIdle, msgBlinkReload, msgBlinkCount, msgBlinkPhase               uint16
-	msgBlinkTimes, msgScroll, msgTime, msgFade, msgFadeSrc, msgFadeMore             uint16
-	msgChars, blankText, fadeText, tallyScore                                       uint16
-	lampOnPalette, lampOffPalette, lampPalette                                      uint16
-	hole2, hole3                                                                    uint16
-	rouletteRunning, roulettePos, rouletteDelay, rouletteSpeed                      uint16
-	rouletteText, rouletteList, rouletteRandom, modeDone, modeBusy                  uint16
-	doubleScratch, bonusHeld, progressMessages, jackpotStep                         uint16
-	extraBallLight, extraBalls, jackpot, jackpotStart                               uint16
-	loopMode, loopAwardMode, countModeB, loopsForAward                              uint16
-	holdStart, triggerUnused, triggerValue, triggerPlayer                           uint16
-	ballText, ballsLeft, shownScore, bonusText                                      uint16
-	bonusMultiplier, counterText                                                    uint16
-	scoreTexts                                                                      [4]uint16
-	holdMode, holdPool, holdStep, holdMessage                                       uint16
-	idleMessages, idlePtr, playerText                                               uint16
-	activeMode, modeScript, triggerQueue, messagePrio                               uint16
-	attractLights, drainStack, drainChains                                          uint16
-	ladderGroups, tableNumber, playerNumber                                         uint16
-	bankDelay, bankNext, groupFlashTimer                                            uint16
-	groupFlash, lightGroups                                                         uint16
-	rects, rectsLo, rectsHi                                                         [3]uint16 // bumpers (zone a), slingshots (zone b), targets
+	pendingEvent, detailLayer, layerLo, layerHi                                       uint16
+	hitHandlers                                                                       uint16
+	gameState, ballSprite, screenX, screenY                                           uint16
+	spriteFlags, ballLost                                                             uint16
+	playerBit, musicRequest                                                           uint16
+	holdInterval, holdCountdown, holdRecord                                           uint16
+	holdSteps, playerRecord, panelTimer                                               uint16
+	holeReleasing, holeBusy, currentMessage                                           uint16
+	queueStart, queueEnd                                                              uint16
+	eventList, lockHoles, locksArmed                                                  uint16
+	lockChanged, multiballInterval                                                    uint16
+	timedModes, laneGroups, tickCounter                                               uint16
+	randomLights, randomAward, randomFlash                                            uint16
+	tiltText                                                                          uint16
+	lastPlayer, countLeft, countStep, countPoints, finalText, multiplierText          uint16
+	heldText, savedScore, lostMessage, countMessage, countWidth                       uint16
+	gameRunning, playerRecords, ballTextServe, playerUpText, serveMessage             uint16
+	serveBlink, serveBlinkTimer, plungerExitX                                         uint16
+	attractMessages, attractTour, options, quitRequest, attractTourOn, tourPause      uint16
+	tourScrollY, attractScrollDown, attractMessagePtr, attractTourPtr                 uint16
+	attractLightList, playerRecordsData, randomSeedA, randomSeedB, table3GameRecord   uint16
+	newHighScore, gameOverLast, gameOverRounds, gameOverPlayer, gameOverMessage       uint16
+	hiscoreDigit, hiscoreTable, hiscoreText                                           uint16
+	spriteFrames, spriteFrameCopyA, spriteFrameCopyB                                  uint16
+	soundDriverActive                                                                 uint16
+	entryScore, entryInitials, entryLetter, letterSet, entryText, pauseText, quitText uint16
+	musicAll                                                                          uint16
+	startX, startY, difficulty, ballFlag9E, ballFlag9B                                uint16
+	table1Start, table3Start, table3Mode, paletteColors, ballsPerGame, ballsPlayed    uint16
+	scrollPos, scrollPosHi, scrollSpeed, scrollSpeedHi, screenMode, screenStart       uint16
+	tiltWindow, nudgeCount, nudgePhase, keyNudge, keyPlunger, plungerSprite           uint16
+	plungerPull, nudgeKeyHeld, startXHi, startYHi, plungerDraw                        uint16
+	modesPerBall, triggersPerBall                                                     uint16
+	tallyMessage, tallyTimer, tallyDigit, tallyUnit, tallyUnitStart                   uint16
+	tallyUnitPtr, tallyScorePtr, tallyNibble                                          uint16
+	textColumn, msgIdle, msgBlinkReload, msgBlinkCount, msgBlinkPhase                 uint16
+	msgBlinkTimes, msgScroll, msgTime, msgFade, msgFadeSrc, msgFadeMore               uint16
+	msgChars, blankText, fadeText, tallyScore                                         uint16
+	lampOnPalette, lampOffPalette, lampPalette                                        uint16
+	hole2, hole3                                                                      uint16
+	rouletteRunning, roulettePos, rouletteDelay, rouletteSpeed                        uint16
+	rouletteText, rouletteList, rouletteRandom, modeDone, modeBusy                    uint16
+	doubleScratch, bonusHeld, progressMessages, jackpotStep                           uint16
+	extraBallLight, extraBalls, jackpot, jackpotStart                                 uint16
+	loopMode, loopAwardMode, countModeB, loopsForAward                                uint16
+	holdStart, triggerUnused, triggerValue, triggerPlayer                             uint16
+	ballText, ballsLeft, shownScore, bonusText                                        uint16
+	bonusMultiplier, counterText                                                      uint16
+	scoreTexts                                                                        [4]uint16
+	holdMode, holdPool, holdStep, holdMessage                                         uint16
+	idleMessages, idlePtr, playerText                                                 uint16
+	activeMode, modeScript, triggerQueue, messagePrio                                 uint16
+	attractLights, drainStack, drainChains                                            uint16
+	ladderGroups, tableNumber, playerNumber                                           uint16
+	bankDelay, bankNext, groupFlashTimer                                              uint16
+	groupFlash, lightGroups                                                           uint16
+	rects, rectsLo, rectsHi                                                           [3]uint16 // bumpers (zone a), slingshots (zone b), targets
 }
 
 // Routines are the names of the routines this package replaces.
@@ -147,7 +150,7 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"check_hole_capture", "check_hole_capture_2", "check_hole_capture_3", "set_bonus_multiplier_2", "set_bonus_multiplier_3", "set_bonus_multiplier_4", "set_bonus_multiplier_5", "set_bonus_multiplier_6", "set_bonus_multiplier_7", "set_bonus_multiplier_8", "set_bonus_multiplier_9", "set_bonus_multiplier_10", "lamp_on_color", "copy_palette_entry", "reset_locks",
 	"show_text", "show_player_score", "show_total_score", "show_tally_score", "play_message", "play_idle_message", "tally_bonus", "tally_step",
 	"light_groups_clear_forced", "reset_modes_for_ball", "reset_triggers_for_ball", "reset_modes_for_game", "reset_triggers_for_game", "check_tilt", "plunger_update", "scroll_follow_ball", "scroll_update",
-	"prepare_ball", "light_groups_clear_all", "state_tilt", "state_ball_lost", "end_of_ball_bonus", "add_count_points", "state_serve_ball", "state_ball_held", "serve_panel_text", "state_attract", "attract_keys", "attract_step", "tour_scroll", "attract_scroll", "show_scroll", "attract_lights_step", "light_refresh_attract", "new_game", "clear_record_scores", "reset_players", "clear_shown_lights", "table_game_start", "state_game_over", "check_high_scores", "hiscore_texts", "table_setup", "table_setup_0", "table_setup_1", "table_setup_2", "table_setup_3", "state_play", "serve_next_ball", "next_player_or_game_over", "reset_ball_state", "clear_target_lights", "clear_target_lights_of", "table_ball_start", "clear_mode_timers", "reset_lamp_palette", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
+	"prepare_ball", "light_groups_clear_all", "state_tilt", "state_ball_lost", "end_of_ball_bonus", "add_count_points", "state_serve_ball", "state_ball_held", "serve_panel_text", "state_attract", "attract_keys", "attract_step", "tour_scroll", "attract_scroll", "show_scroll", "attract_lights_step", "light_refresh_attract", "new_game", "clear_record_scores", "reset_players", "clear_shown_lights", "table_game_start", "state_game_over", "check_high_scores", "hiscore_texts", "table_setup", "table_setup_0", "table_setup_1", "table_setup_2", "table_setup_3", "state_pause", "confirm_quit", "enter_high_score", "insert_high_score", "compare_score", "enter_initials", "clear_keyboard_state", "state_play", "serve_next_ball", "next_player_or_game_over", "reset_ball_state", "clear_target_lights", "clear_target_lights_of", "table_ball_start", "clear_mode_timers", "reset_lamp_palette", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
 
 // Install replaces the routines of the program bound to c, using the
 // names, variables and segments of its hints file.
@@ -163,6 +166,9 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 	}
 	if b.lampSeg, ok = prog.Segs["lamp_colors"]; !ok {
 		return nil, fmt.Errorf("port: no segment lamp_colors in the hints")
+	}
+	if b.saveSeg, ok = prog.Segs["save_flags"]; !ok {
+		return nil, fmt.Errorf("port: no segment save_flags in the hints")
 	}
 	if c.Ports == nil {
 		c.Ports = map[uint16]func(){}
@@ -295,6 +301,13 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"table_setup_1":             func() { b.runSetup(1) },
 		"table_setup_2":             func() { b.runSetup(2) },
 		"table_setup_3":             func() { b.runSetup(3) },
+		"state_pause":               b.statePause,
+		"confirm_quit":              b.confirmQuit,
+		"enter_high_score":          b.enterHighScore,
+		"insert_high_score":         b.insertHighScore,
+		"compare_score":             b.compareScore,
+		"enter_initials":            b.enterInitials,
+		"clear_keyboard_state":      b.clearKeyboardState,
 		"state_tilt":                b.stateTilt,
 		"add_hold_pool":             b.addHoldPool,
 	}
@@ -409,6 +422,7 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.newHighScore, "new_high_score"}, {&v.gameOverLast, "game_over_last_player"}, {&v.gameOverRounds, "game_over_rounds"}, {&v.gameOverPlayer, "game_over_player"}, {&v.gameOverMessage, "game_over_message"},
 		{&v.hiscoreDigit, "hiscore_player_digit"}, {&v.hiscoreTable, "hiscore_table"}, {&v.hiscoreText, "hiscore_text"},
 		{&v.spriteFrames, "sprite_frames"}, {&v.spriteFrameCopyA, "sprite_frame_copy_a"}, {&v.spriteFrameCopyB, "sprite_frame_copy_b"},
+		{&v.soundDriverActive, "sound_driver_active"}, {&v.entryScore, "entry_score"}, {&v.entryInitials, "entry_initials"}, {&v.entryLetter, "entry_letter"}, {&v.letterSet, "letter_set"}, {&v.entryText, "entry_text"}, {&v.pauseText, "pause_text"}, {&v.quitText, "quit_text"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
