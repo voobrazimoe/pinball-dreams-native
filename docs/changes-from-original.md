@@ -17,7 +17,9 @@ The port gives the ball to the player at once, with the flippers live, as
 Fantasies does. The serve jingle, the ball's sound and the music that waits
 for the plunger play on their original timing while the ball waits in the
 lane. If the ball leaves the lane first, the rest is not played.
-(`port.Ball.QuickServe`, set by the engine.)
+The end of a ball also leaves out its last pauses after the bonus count
+(35 and 30 frames with a still picture). (`port.Ball.QuickServe`, set by
+the engine.)
 
 ## M turns the music off
 
