@@ -34,6 +34,7 @@ func TestPauseAndHighScore(t *testing.T) {
 				at := func(f int, code uint8) { press[f] = code }
 				lost, pauseAt, entryAt, last := 0, 0, 0, uint8(0)
 				var initials [3]byte
+				typed := 0
 				m.OnFrame = func(m *dos.Machine) bool {
 					s := st()
 					seen[s]++
@@ -62,12 +63,13 @@ func TestPauseAndHighScore(t *testing.T) {
 						m.C.WB(m.DataSeg, vars["ball_lost"], 0xFF)
 					}
 					last = s
-					// the entry text: nudge takes the letter shown (the first)
+					// the entry: M and S typed, then nudge takes the letter shown (the first)
 					if s == 7 && m.C.RB(m.DataSeg, vars["text_column"]) >= 0x10 && m.C.RB(m.DataSeg, vars["text_column"]) <= 0x12 && m.Frame%30 == 0 {
 						if entryAt == 0 {
 							entryAt = m.Frame
 						}
-						at(m.Frame, 0x39)
+						at(m.Frame, [...]uint8{0x32, 0x1F, 0x39, 0x39, 0x39}[min(typed, 4)])
+						typed++
 					}
 					if code, ok := press[m.Frame]; ok {
 						if code&0x80 != 0 {
@@ -102,8 +104,8 @@ func TestPauseAndHighScore(t *testing.T) {
 					t.Fatalf("lost %d balls, high score entry at frame %d", lost, entryAt)
 				}
 				letter := m.C.RB(m.DataSeg, vars["letter_set"])
-				if initials != [3]byte{letter, letter, letter} {
-					t.Errorf("first row initials %q, want three %q", initials[:], letter)
+				if initials != [3]byte{'M', 'S', letter} {
+					t.Errorf("first row initials %q, want MS%c", initials[:], letter)
 				}
 				t.Logf("paused %d frames, entry at %d, back to attract at %d", seen[8], entryAt, m.Frame)
 			})

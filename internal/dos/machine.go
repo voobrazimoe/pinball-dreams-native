@@ -177,6 +177,20 @@ func (m *Machine) SetKey(code uint8, down bool) {
 	m.C.WB(m.DataSeg, a, b)
 }
 
+// SetBinding holds or releases the key named by a binding variable: a word
+// with the key_state byte index in the low byte and the bit mask in the high.
+func (m *Machine) SetBinding(v string, down bool) {
+	w := m.C.RW(m.DataSeg, m.Prog.Vars[v])
+	a := m.Prog.Vars["key_state"] + w&0xFF
+	b := m.C.RB(m.DataSeg, a)
+	if down {
+		b |= uint8(w >> 8)
+	} else {
+		b &^= uint8(w >> 8)
+	}
+	m.C.WB(m.DataSeg, a, b)
+}
+
 func (m *Machine) in(port uint16) uint8 {
 	if port >= 0x3C0 && port <= 0x3DF {
 		return m.VGA.In(port)

@@ -37,14 +37,6 @@ const (
 	keyPulseTick = 3 // frames a key press from Key stays down
 )
 
-// scancodes of the original key bindings
-const (
-	scanLeftShift  = 0x2A
-	scanRightShift = 0x36
-	scanSpace      = 0x39
-	scanDown       = 0xD0
-)
-
 // Programs are the two executables; a build provides them (the translated
 // code now, the hand-written port later).
 type Programs struct {
@@ -206,22 +198,26 @@ func (e *Engine) Advance(ns int64, sink func([]byte)) {
 // Frame is the last rendered frame; it is reused by the next Advance.
 func (e *Engine) Frame() *image.RGBA { return e.img }
 
+// SetAction holds or releases a logical control. The game tests the keys
+// its options name (DDPCOPTN.BIN, defaults Shift, Shift, Space, Down; the
+// shipped file sets both Ctrl keys for the flippers), so the action sets the
+// key_state bit of the binding the game has loaded, whatever key that is.
 func (e *Engine) SetAction(a Action, down bool) error {
-	var code uint8
+	var binding string
 	switch a {
 	case Left:
-		code = scanLeftShift
+		binding = "key_left_flipper"
 	case Right:
-		code = scanRightShift
+		binding = "key_right_flipper"
 	case Spring:
-		code = scanDown
+		binding = "key_plunger"
 	case Tilt:
-		code = scanSpace
+		binding = "key_nudge"
 	default:
 		return errors.New("unknown action")
 	}
 	if !e.ended {
-		e.m.SetKey(code, down)
+		e.m.SetBinding(binding, down)
 	}
 	return nil
 }

@@ -1,0 +1,99 @@
+//go:build recomp
+
+package engine
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"pinballdreams/build/gen/pd"
+	"pinballdreams/build/gen/pd2"
+	"pinballdreams/internal/dos"
+	"pinballdreams/internal/x86"
+)
+
+// gameWithOptions links the game files into a new folder and writes
+// DDPCOPTN.BIN there, or leaves it out when opts is nil.
+func gameWithOptions(t *testing.T, dir string, opts []byte) string {
+	out := t.TempDir()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Name() != "DELUXE" {
+			if err := os.Symlink(filepath.Join(dir, e.Name()), filepath.Join(out, e.Name())); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	deluxe := filepath.Join(out, "DELUXE")
+	os.Mkdir(deluxe, 0o755)
+	files, _ := os.ReadDir(filepath.Join(dir, "DELUXE"))
+	for _, f := range files {
+		if f.Name() != "DDPCOPTN.BIN" {
+			os.Symlink(filepath.Join(dir, "DELUXE", f.Name()), filepath.Join(deluxe, f.Name()))
+		}
+	}
+	if opts != nil {
+		if err := os.WriteFile(filepath.Join(deluxe, "DDPCOPTN.BIN"), opts, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out
+}
+
+// The flipper actions follow the options' bindings: Shift by default,
+// both Ctrl keys in the file the game ships with.
+func TestFlippersFollowOptions(t *testing.T) {
+	dir := os.Getenv("PD_GAME_DIR")
+	if dir == "" {
+		t.Skip("PD_GAME_DIR not set")
+	}
+	progs := Programs{
+		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
+		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+	}
+	shipped := []byte{1, 1, 2, 1, 0x03, 0x20, 0x13, 0x20, 0x07, 0x02, 0x1A, 0x01, 2}
+	for _, c := range []struct {
+		name string
+		opts []byte
+	}{{"defaults", nil}, {"shipped", shipped}} {
+		for _, table := range []int{0, 4} {
+			e, err := Load(progs, gameWithOptions(t, dir, c.opts), table, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sec := int64(1e9)
+			now := int64(0)
+			run := func(d int64) {
+				for end := now + d; now < end; now += sec / 100 {
+					e.Advance(now, nil)
+				}
+			}
+			run(2 * sec)
+			e.Key(0x3B) // F1
+			run(8 * sec)
+			e.SetAction(Spring, true)
+			run(sec * 3 / 2)
+			e.SetAction(Spring, false)
+			run(sec)
+			for _, s := range []struct {
+				a Action
+				v string
+			}{{Left, "left_flipper_angle"}, {Right, "right_flipper_angle"}} {
+				e.SetAction(s.a, true)
+				run(sec / 4)
+				up := e.m.C.RW(e.m.DataSeg, e.m.Prog.Vars[s.v])
+				e.SetAction(s.a, false)
+				run(sec / 2)
+				down := e.m.C.RW(e.m.DataSeg, e.m.Prog.Vars[s.v])
+				if up <= down {
+					t.Errorf("%s table %d: %s %d held, %d released", c.name, table, s.v, up, down)
+				}
+			}
+			e.Destroy()
+		}
+	}
+}
