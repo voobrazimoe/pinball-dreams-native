@@ -1,7 +1,10 @@
 package engine
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
+	"pinballdreams/internal/fli"
 	"strconv"
 	"strings"
 
@@ -34,8 +37,9 @@ func LoadMenu(progs Programs, data string, ns int64) (*Engine, error) {
 	return e, nil
 }
 
-// exec is the menu's int 21h 4Bh. The intro (DDPCINTR) and the table
-// clips (DDFLIPLY) are not run yet; they report success.
+// exec is the menu's int 21h 4Bh: the tables, the intro (DDPCINTR, run
+// like them when the build has it) and the clips (DDFLIPLY, played by
+// internal/fli).
 func (e *Engine) exec(menu *dos.Machine, path, tail string) error {
 	var prog dos.Program
 	base := 0
@@ -44,6 +48,20 @@ func (e *Engine) exec(menu *dos.Machine, path, tail string) error {
 		prog = e.progs.PD
 	case "PD2.EXE":
 		prog, base = e.progs.PD2, 4
+	case "DDFLIPLY.EXE":
+		e.playClips(menu, filepath.Dir(path), strings.TrimSpace(tail))
+		return nil
+	case "DDPCINTR.EXE":
+		if e.progs.Intro.New == nil {
+			return nil
+		}
+		m, err := dos.LoadArgs(path, e.progs.Intro, tail)
+		if err != nil {
+			return err
+		}
+		m.Sound = menu.Sound
+		e.runChild(menu, m)
+		return nil
 	default:
 		return nil
 	}
@@ -53,16 +71,70 @@ func (e *Engine) exec(menu *dos.Machine, path, tail string) error {
 	}
 	n, _ := strconv.Atoi(strings.TrimSpace(tail))
 	e.table = base + n%4
+	e.runChild(menu, m)
+	return nil
+}
+
+// runChild runs m in the menu's place until it exits.
+func (e *Engine) runChild(menu, m *dos.Machine) {
 	m.OnFrame = e.handshake
 	e.m = m
-	m.Run()
+	if why, err := m.Run(); err != nil || os.Getenv("PD_DEBUG") != "" {
+		fmt.Fprintf(os.Stderr, "%s stopped at frame %d: %s %v\n", "child", m.Frame, why, err)
+	}
 	e.m = menu
 	clear(e.pulses)
 	e.nudgeHeld, e.nudgeUp = false, 0
 	if e.quit {
 		menu.Stop()
 	}
-	return nil
+}
+
+// clipNames are DDFLIPLY's: its argument 1-8 is the table's clip, 0 the
+// intro's parts.
+var clipNames = map[string][]string{
+	"0": {"SPIN21ST.FLI", "INTRO_P1.FLI", "INTRO_P2.FLI", "INTRO_P3.FLI"},
+	"1": {"IGNITION.FLI"}, "2": {"STEELWHL.FLI"}, "3": {"BEATBOX.FLI"}, "4": {"NIGHTMRE.FLI"},
+	"5": {"NEPTUNE.FLI"}, "6": {"SAFARI.FLI"}, "7": {"REVENGE.FLI"}, "8": {"STALLTRN.FLI"},
+}
+
+// playClips shows the clips for arg on the menu's screen (mode 13h), at
+// each clip's own speed; a key or a click skips the rest.
+func (e *Engine) playClips(menu *dos.Machine, dir, arg string) {
+	v := menu.VGA
+	e.clip, e.skipClip = true, false
+	defer func() { e.clip = false }()
+	for _, name := range clipNames[arg] {
+		p, err := gamedata.FindFile(dir, name)
+		if err != nil {
+			continue
+		}
+		a, err := fli.Open(p)
+		if err != nil {
+			continue
+		}
+		v.Mode13()
+		for {
+			ok, err := a.Next()
+			if !ok || err != nil {
+				break
+			}
+			for i, c := range a.Palette {
+				v.DAC[i] = c
+			}
+			for i, px := range a.Pixels {
+				v.Planes[i&3][i>>2] = px
+			}
+			for t := 0; t < a.Speed; t++ {
+				if !e.handshake(menu) {
+					menu.Stop()
+				}
+				if e.skipClip {
+					return
+				}
+			}
+		}
+	}
 }
 
 // InMenu tells whether the menu runs now (not a table).
@@ -83,6 +155,10 @@ func (e *Engine) MouseMove(dx, dy int) {
 
 // Click presses the menu's left mouse button for a few frames.
 func (e *Engine) Click() {
+	if e.clip {
+		e.skipClip = true
+		return
+	}
 	switch {
 	case e.InMenu():
 		e.m.Mouse.Buttons |= 1

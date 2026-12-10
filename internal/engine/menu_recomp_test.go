@@ -37,6 +37,9 @@ func TestMenuRunsTable(t *testing.T) {
 	now := epoch
 	run := func(d int64) {
 		for until := now + d; now < until; now += sec / 100 {
+			if e.clip {
+				e.Click() // skip the clips (intro, table)
+			}
 			e.Advance(now, nil)
 		}
 	}
@@ -49,6 +52,15 @@ func TestMenuRunsTable(t *testing.T) {
 		f.Close()
 	}
 	mode := func() uint32 { _, m, _, _ := e.State(); return m }
+	// the menu starts with the intro clip (DDFLIPLY 0); a click skips it
+	for i := 0; i < 100 && !e.clip; i++ {
+		e.Advance(now, nil)
+		now += sec / 100
+	}
+	if !e.clip {
+		t.Fatal("no intro clip at start")
+	}
+	shot("intro")
 	run(6 * sec)
 	shot("menu")
 	if m := mode(); m != ModeMenu {
@@ -129,6 +141,9 @@ func TestOptionsScreen(t *testing.T) {
 	now := epoch
 	run := func(d int64) {
 		for until := now + d; now < until; now += sec / 100 {
+			if e.clip {
+				e.Click()
+			}
 			e.Advance(now, nil)
 		}
 	}
@@ -196,6 +211,9 @@ func TestHistoryScreens(t *testing.T) {
 	now := epoch
 	run := func(d int64) {
 		for until := now + d; now < until; now += sec / 100 {
+			if e.clip {
+				e.Click()
+			}
 			e.Advance(now, nil)
 		}
 	}

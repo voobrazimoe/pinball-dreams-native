@@ -21,6 +21,7 @@ python3 tools/x86go.py "$(find_ci "$d1" PD.EXE)" pd build/gen/pd --hook wait_vsy
 python3 tools/x86go.py "$(find_ci "$d2" PD2.EXE)" pd2 build/gen/pd2 --hook wait_vsync,wait_vsync+13
 dx=$(find_ci "$game" DELUXE)
 python3 tools/x86go.py "$(find_ci "$dx" DDPCMAIN.EXE)" menu build/gen/menu --hook wait_frame,wait_frame+14,wait_keys_released+B,wait_key_down+B
+python3 tools/x86go.py "$(find_ci "$dx" DDPCINTR.EXE)" intro build/gen/intro
 gofmt -w build/gen
 build=build/macos-$target
 mkdir -p "$build"

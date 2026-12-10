@@ -224,8 +224,12 @@ DDPCMAIN.EXE is translated like the games (package `menu`). The engine
 starts in the menu when the build has it (`PD_MENU=off` starts the last
 table instead). The menu's exec of PD.EXE or PD2.EXE (int 21h 4Bh) runs the
 table as a second machine on the same goroutine; when the table quits,
-the menu goes on. The intro (DDPCINTR.EXE) and the table clips
-(DDFLIPLY.EXE) are skipped for now: their exec reports success.
+the menu goes on. The clips are played by the engine itself: an
+exec of DDFLIPLY.EXE with 1-8 shows that table's FLI (internal/fli decodes
+it into the menu's mode 13h screen at the clip's own speed), and with 0 the
+intro (SPIN21ST, INTRO_P1..P3). A key or a click skips the rest.
+DDPCINTR.EXE runs translated: it only asks MSCDEX to play CD audio track 2
+or 3, which the stubs answer as "no audio", so it is silent.
 
 A frame in the menu is the wait in `wait_frame` (the retrace, or the music
 tick while music plays). The menu also waits for keys in two loops that

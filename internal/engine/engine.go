@@ -49,6 +49,8 @@ type Programs struct {
 	// Menu is DDPCMAIN.EXE; when set and the game has DELUXE, the engine
 	// starts in the menu, which runs the tables.
 	Menu dos.Program
+	// Intro is DDPCINTR.EXE, which the menu runs first; optional.
+	Intro dos.Program
 	// Saves is the folder for what the games write (high scores, options);
 	// empty drops the writes.
 	Saves string
@@ -72,6 +74,8 @@ type Engine struct {
 	start  int64
 	ticks  uint64
 	pulses map[uint8]int
+	// clip: a clip plays (DDFLIPLY); a key or click sets skipClip
+	clip, skipClip bool
 	// a nudge released sooner than keyPulseTick after it went down stays
 	// down until then, for the same reason (Space confirms a letter)
 	nudgeDown, nudgeUp uint64
@@ -361,6 +365,10 @@ func (e *Engine) Key(code uint8) {
 		return
 	}
 	if e.ended {
+		return
+	}
+	if e.clip {
+		e.skipClip = true
 		return
 	}
 	e.m.SetKey(code, true)

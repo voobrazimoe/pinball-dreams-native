@@ -302,6 +302,15 @@ func (m *Machine) interrupt(n byte) {
 		}
 	case 0x33:
 		m.mouse()
+	case 0x2F:
+		// MSCDEX, which the intro (DDPCINTR) asks to play its CD track:
+		// no CD audio here, so every device request is done at once
+		switch c.AX {
+		case 0x1500:
+			c.BX, c.CX = 0, 0
+		case 0x1510:
+			c.WW(c.ES, c.BX+3, 0x0100)
+		}
 	case 0x66:
 		if m.Sound != nil {
 			m.Sound.int66(m)
