@@ -60,17 +60,35 @@ type Machine struct {
 	OnFrame func(m *Machine) bool
 	// Sound, when set, plays what the game asks of its sound driver.
 	Sound *Sound
+	// Exec, when set, runs a program the menu starts (int 21h 4Bh) and
+	// returns when it ends; without it every exec reports success at once.
+	// path is the resolved file, tail the command tail without the CR.
+	Exec func(m *Machine, path, tail string) error
 
 	entry      uint16
 	files      map[uint16]*file
 	nextHandle uint16
 	allocNext  uint16
 	tickLoop   uint16
+	frameLoop  uint16
+	keyLoops   [2]uint16 // the menu's busy waits on keys
+	cwd        string    // current folder, changed by int 21h 3Bh
+	// DOS keeps a current folder per drive. The game runs from D: (the CD
+	// in the GOG setup); PD.EXE changes C: to \DELUXE to load the sound
+	// driver and goes back to D:, whose folder stays DREAMS1.
+	drive uint8
+	cwds  map[uint8]string
 }
 
 // Load reads the EXE and prepares the machine to run it with the command
 // tail " <table>".
 func Load(exe string, prog Program, table int) (*Machine, error) {
+	return LoadArgs(exe, prog, fmt.Sprintf(" %d", table))
+}
+
+// LoadArgs reads the EXE and prepares the machine to run it with a command
+// tail (without the CR).
+func LoadArgs(exe string, prog Program, args string) (*Machine, error) {
 	d, err := os.ReadFile(exe)
 	if err != nil {
 		return nil, err
@@ -96,7 +114,7 @@ func Load(exe string, prog Program, table int) (*Machine, error) {
 		binary.LittleEndian.PutUint16(c.Mem[a:], v)
 	}
 	end := LoadSeg + uint16((len(img)+15)/16) + minx
-	tail := fmt.Sprintf(" %d\r", table)
+	tail := args + "\r"
 	psp := c.Mem[PSP*16 : PSP*16+256]
 	psp[0], psp[1] = 0xCD, 0x20
 	binary.LittleEndian.PutUint16(psp[2:], memTop)
@@ -105,14 +123,27 @@ func Load(exe string, prog Program, table int) (*Machine, error) {
 	c.CS, c.SS, c.SP, c.DS, c.ES = LoadSeg+cs, LoadSeg+ss, sp, PSP, PSP
 	dir := filepath.Dir(exe)
 	m := &Machine{C: c, Prog: prog, Dir: dir, Root: filepath.Dir(dir), entry: ip,
-		files: map[uint16]*file{}, nextHandle: 5, allocNext: end}
+		files: map[uint16]*file{}, nextHandle: 5, allocNext: end, cwd: dir, DataSeg: prog.DataSeg,
+		drive: 3, cwds: map[uint8]string{}}
 	m.VGA = vga.New()
 	c.Video = m.VGA
 	c.Int = m.interrupt
 	c.In = m.in
 	c.Out = m.out
 	c.Hook = m.hook
-	m.tickLoop = prog.Names["wait_vsync"] + 0x13
+	if a, ok := prog.Names["wait_vsync"]; ok {
+		m.tickLoop = a + 0x13
+	}
+	if a, ok := prog.Names["wait_frame"]; ok {
+		m.frameLoop = a + 0x14 // the loop on the music tick flag
+	}
+	// The menu waits for keys in loops that see no frame; the host needs
+	// one to deliver the keys.
+	for i, n := range []string{"wait_keys_released", "wait_key_down"} {
+		if a, ok := prog.Names[n]; ok {
+			m.keyLoops[i] = a + 0x0B
+		}
+	}
 	prog.New(c)
 	return m, nil
 }
@@ -139,6 +170,22 @@ func (m *Machine) DataByte(v string) uint8 { return m.C.RB(m.DataSeg, m.Prog.Var
 
 func (m *Machine) hook(addr uint16) {
 	c := m.C
+	if m.frameLoop != 0 {
+		// the menu: a frame is the vertical retrace or, while music plays,
+		// the driver's tick, which sets music_tick
+		switch addr {
+		case m.Prog.Names["wait_frame"]:
+			if m.DataByte("music_on") == 0 {
+				m.frame()
+			}
+		case m.frameLoop:
+			m.frame()
+			c.WB(m.DataSeg, m.Prog.Vars["music_tick"], 1)
+		case m.keyLoops[0], m.keyLoops[1]:
+			m.frame()
+		}
+		return
+	}
 	switch addr {
 	case m.Prog.Names["wait_vsync"]:
 		if m.DataByte("sound_driver_active") == 0 {
@@ -213,6 +260,8 @@ func (m *Machine) interrupt(n byte) {
 		if c.AX == 0x13 {
 			m.VGA.Mode13()
 		}
+	case 0x33:
+		m.mouse()
 	case 0x66:
 		if m.Sound != nil {
 			m.Sound.int66(m)
@@ -242,11 +291,19 @@ func (m *Machine) path(seg, off uint16) string {
 			parts = append(parts, p)
 		}
 	}
-	cur := m.Dir
-	if len(parts) > 0 && strings.EqualFold(parts[0], "deluxe") {
+	cur := m.cwd
+	if strings.HasPrefix(name, "/") || len(parts) > 0 && strings.EqualFold(parts[0], "deluxe") {
+		// the drive's root is the folder above the program's
 		cur = m.Root
 	}
 	for _, p := range parts {
+		if p == "." {
+			continue
+		}
+		if p == ".." {
+			cur = filepath.Dir(cur)
+			continue
+		}
 		next := filepath.Join(cur, p)
 		if ents, err := os.ReadDir(cur); err == nil {
 			for _, e := range ents {
@@ -282,14 +339,33 @@ func (m *Machine) int21() {
 	case 0x35:
 		c.ES, c.BX = 0xF000, 0x1000+uint16(c.AL())
 	case 0x0E:
-		c.SetAL(26)
-	case 0x3B, 0x47:
-		if ah == 0x47 {
-			c.WB(c.DS, c.SI, 0)
+		m.cwds[m.drive] = m.cwd
+		m.drive = c.DL()
+		if d, ok := m.cwds[m.drive]; ok {
+			m.cwd = d
 		}
+		c.SetAL(26)
+	case 0x3B:
+		p := m.path(c.DS, c.DX)
+		if st, err := os.Stat(p); err == nil && st.IsDir() {
+			m.cwd = p
+			c.CF = false
+		} else {
+			c.AX, c.CF = 3, true
+		}
+	case 0x47: // the current folder from the drive's root, as DREAMS1
+		rel, err := filepath.Rel(m.Root, m.cwd)
+		if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+			rel = ""
+		}
+		rel = strings.ToUpper(strings.ReplaceAll(rel, "/", "\\"))
+		for i := 0; i < len(rel); i++ {
+			c.WB(c.DS, c.SI+uint16(i), rel[i])
+		}
+		c.WB(c.DS, c.SI+uint16(len(rel)), 0)
 		c.CF = false
 	case 0x19:
-		c.SetAL(2)
+		c.SetAL(m.drive)
 	case 0x3D:
 		p := m.path(c.DS, c.DX)
 		var f *file
@@ -329,12 +405,39 @@ func (m *Machine) int21() {
 		c.AX, c.DX, c.CF = uint16(pos), uint16(pos>>16), false
 	case 0x09:
 	case 0x4C:
+		if os.Getenv("PD_STACK") != "" {
+			os.Stderr.Write(debug.Stack())
+		}
 		panic(stop{fmt.Sprintf("exit %d", c.AL())})
 	case 0x4B:
-		// the sound driver: report it loaded; int 66h then does nothing
+		if m.Exec == nil || c.AL() != 0 {
+			// a sound driver loaded as an overlay (AL=3): report it loaded;
+			// int 66h is answered here
+			c.CF = false
+			return
+		}
+		p := m.path(c.DS, c.DX)
+		// parameter block at ES:BX: environment, then the command tail
+		off, seg := c.RW(c.ES, c.BX+2), c.RW(c.ES, c.BX+4)
+		n := c.RB(seg, off)
+		tail := make([]byte, n)
+		for i := range tail {
+			tail[i] = c.RB(seg, off+1+uint16(i))
+		}
+		if err := m.Exec(m, p, string(tail)); err != nil {
+			c.AX, c.CF = 2, true
+			return
+		}
 		c.CF = false
 	default:
 		panic(stop{fmt.Sprintf("int 21h ah=%02Xh", ah)})
+	}
+}
+
+// mouse answers int 33h: no mouse for now, so the menu is driven by keys.
+func (m *Machine) mouse() {
+	if m.C.AX == 0 {
+		m.C.AX, m.C.BX = 0, 0
 	}
 }
 
@@ -344,3 +447,9 @@ func (m *Machine) open(f *file) {
 	m.files[h] = f
 	m.C.AX, m.C.CF = h, false
 }
+
+// Stop ends Run from inside the program, as a frame that says stop would.
+func (m *Machine) Stop() { panic(stop{"stopped"}) }
+
+// Cwd is the program's current folder.
+func (m *Machine) Cwd() string { return m.cwd }

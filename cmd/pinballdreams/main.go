@@ -10,13 +10,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"image"
 	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/desktop"
 
+	"pinballdreams/build/gen/menu"
 	"pinballdreams/build/gen/pd"
 	"pinballdreams/build/gen/pd2"
 	"pinballdreams/internal/dos"
@@ -25,8 +25,9 @@ import (
 )
 
 var programs = engine.Programs{
-	PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-	PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+	PD:   dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
+	PD2:  dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+	Menu: dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment},
 }
 
 // gameDir is the folder holding DREAMS1 and DREAMS2: the -game flag, else
@@ -78,12 +79,6 @@ func run() error {
 	desktop.TabKey = 0x0F // Tab: next table
 	// The art has square pixels; the 400-line low resolution mode doubles 200
 	// lines (as hosts/macos/game.h).
-	desktop.LogicalSize = func(f image.Point) image.Point {
-		if f == image.Pt(320, 400) {
-			return image.Pt(320, 200)
-		}
-		return f
-	}
 	start := time.Now()
 	clock := func() int64 { return int64(time.Since(start)) }
 	core, err := engine.LoadCore(programs, data, dir, clock())

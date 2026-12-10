@@ -494,4 +494,5 @@ func (c *CPU) Lodsb() { c.SetAL(c.RB(c.DS, c.SI)); c.SI += c.Step(1) }
 func (c *CPU) Lodsw() { c.AX = c.RW(c.DS, c.SI); c.SI += c.Step(2) }
 func (c *CPU) Scasb() { c.Sub8(c.AL(), c.RB(c.ES, c.DI), false); c.DI += c.Step(1) }
 func (c *CPU) Scasw() { c.Sub16(c.AX, c.RW(c.ES, c.DI), false); c.DI += c.Step(2) }
+func (c *CPU) Insb()  { c.WB(c.ES, c.DI, c.In(c.DX)); c.DI += c.Step(1) }
 func (c *CPU) Outsb() { c.Out(c.DX, c.RB(c.DS, c.SI)); c.SI += c.Step(1) }

@@ -61,6 +61,7 @@ name 0000:128E load_picture ; 320x200 file into mode X memory at DI
 name 0000:1329 install_keyboard_handler
 name 0000:134E restore_keyboard_handler
 name 0000:13C4 wait_keys_released
+name 0000:13DF wait_key_down
 name 0000:13FA any_key_down
 name 0000:142D other_screen ; selection 10: a screen with its own segment and loop (probably the credits or history)
 name 0000:3119 dos_alloc
@@ -74,6 +75,7 @@ name 0000:4407 stop_music ; int 66h, when music runs
 var 134C selection ; 1-8 tables, 9 language, 10 the other screen
 var 1350 scroll_pos
 var 1356 music_on
+var 1357 music_tick
 var 1358 mouse_present
 var 1359 mouse_x
 var 135B mouse_y

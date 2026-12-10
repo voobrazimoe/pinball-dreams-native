@@ -19,6 +19,8 @@ find_ci() { find "$1" -maxdepth 1 -iname "$2" | head -1; }
 d1=$(find_ci "$game" DREAMS1); d2=$(find_ci "$game" DREAMS2)
 python3 tools/x86go.py "$(find_ci "$d1" PD.EXE)" pd build/gen/pd --hook wait_vsync,wait_vsync+13
 python3 tools/x86go.py "$(find_ci "$d2" PD2.EXE)" pd2 build/gen/pd2 --hook wait_vsync,wait_vsync+13
+dx=$(find_ci "$game" DELUXE)
+python3 tools/x86go.py "$(find_ci "$dx" DDPCMAIN.EXE)" menu build/gen/menu --hook wait_frame,wait_frame+14,wait_keys_released+B,wait_key_down+B
 gofmt -w build/gen
 build=build/macos-$target
 mkdir -p "$build"
