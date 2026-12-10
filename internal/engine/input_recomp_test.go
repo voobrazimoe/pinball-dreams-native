@@ -134,4 +134,14 @@ func TestEnterStartsGame(t *testing.T) {
 	if _, mode, _, _ := e.State(); mode != ModePlaying {
 		t.Fatalf("after Enter: mode %d, want playing", mode)
 	}
+	e.Key(0x32) // M: music off
+	run(sec / 10)
+	if !e.m.Sound.MusicOff || e.m.Sound.Player == nil || !e.m.Sound.Player.MusicOff {
+		t.Fatal("M did not turn the music off")
+	}
+	e.Key(0x32)
+	run(sec / 10)
+	if e.m.Sound.MusicOff {
+		t.Fatal("a second M did not turn the music on")
+	}
 }
