@@ -131,7 +131,7 @@ func TestPortsMatchTranslation(t *testing.T) {
 				t.Logf("calls %v, walk %v", calls, b.Paths)
 				// the ports call each other directly: only the entry from
 				// the translated ball_frame goes through the wrappers
-				if calls["ball_substep"] == 0 || b.Paths["bounce"] == 0 {
+				if calls["ball_frame"] == 0 || b.Paths["bounce"] == 0 {
 					t.Errorf("the ball never moved or bounced")
 				}
 			})

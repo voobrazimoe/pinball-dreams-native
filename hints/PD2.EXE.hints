@@ -409,3 +409,4 @@ var 9706 flipper_shapes ; per frame pointer to its collision spans
 var 974F left_flipper_frame ; target frame 0..16
 var 8255 layer_lo ; collision layer descriptor of TBLDETLO for build_collision_index
 var 8259 layer_hi ; collision layer descriptor of TBLDETHI
+var 7D74 sprite_flags ; bit 1: the ball sprite moved this frame

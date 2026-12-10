@@ -23,6 +23,7 @@ var flagsOut = map[string]string{
 	"ball_substep":         "",
 	"hit_dispatch":         "",
 	"bounce_and_restep":    "",
+	"ball_frame":           "",
 }
 
 // unchecked ports cannot be compared on their own: the translated
