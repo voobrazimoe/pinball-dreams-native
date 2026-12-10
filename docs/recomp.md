@@ -125,10 +125,20 @@ hold holes), `random_light_flash`, `light_random`, `mode_queue_update`,
 `light_update` (light animation, lamp palette, table 0's draining
 chains, ladder blinks), `check_target_banks`, `check_light_groups`,
 `target_bank_reset`, `light_group_flash`, `rotate_lane_lights`,
-`target_timers`, `hole_release` and `clear_hit_state`. Still translated
-and called from the ports: the award and mode triggers
-(`fire_award_trigger`, `fire_trigger`, the per-mode routines),
-`add_record_score`, `count_mode_progress`, `bcd_sub`, the message and
-panel text routines (`play_message`, `play_idle_message`, `show_text`,
-`show_player_score`) and the palette copies (`lamp_on_color`,
-`copy_palette_entry`).
+`target_timers`, `hole_release` and `clear_hit_state`.
+
+Ported too: the triggers and the mode routines. `fire_award_trigger`,
+`fire_trigger` (list and step triggers, nested triggers, mode start and
+finish), `add_record_score`, `count_mode_progress`, `bcd_sub` and the
+per-mode routines (`mode_step_and_light`, `award_extra_ball`,
+`collect_lock_jackpot`, `add_hold_pool`, `double_score`, `double_bonus`,
+`hold_bonus`, `show_progress_message`, `collect_jackpot`, `raise_jackpot`,
+`spin_roulette`, `check_hole_capture` and its two variants, the
+`set_bonus_multiplier_*` and the empty ones). Random play reaches few of
+the mode routines, so `TestModeRoutinesForced` calls each of them during
+a game on every table, with the check on.
+
+Still translated and called from the ports: `tally_bonus` (it runs
+frames of its own), the message and panel text routines (`play_message`,
+`play_idle_message`, `show_text`, `show_player_score`), `reset_locks` and
+the palette copies (`lamp_on_color`, `copy_palette_entry`).
