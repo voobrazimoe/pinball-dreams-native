@@ -448,3 +448,5 @@ var 8A9D random_flash ; FF while the random lights flash
 name 0000:2BC3 light_update ; per-frame light work of the rules: animation, lamp palette, draining chains, ladder blinks (keeps every register)
 var 89B8 attract_lights ; FF in attract mode: every light shows its blink state
 var 65A7 drain_stack ; scratch list of the lit lights of a draining chain
+var 8AB9 active_mode ; mode record whose routine runs every frame until it reports done
+var 8ACC mode_script_running ; FF while a mode script runs
