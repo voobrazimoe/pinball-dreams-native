@@ -33,6 +33,7 @@ var flagsOut = map[string]string{
 	"bcd_add":              "",
 	"award_hit_score":      "",
 	"clear_hit_state":      "",
+	"run_cell_event":       "",
 	"hole_release":         "",
 }
 

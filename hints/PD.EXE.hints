@@ -440,3 +440,6 @@ var 658A panel_score_timer ; set to 348h when a score changes
 var 8A8F hole_releasing ; FF while a hole waits for its messages before letting the ball go
 var 8A8C hole_busy ; nonzero while a hole keeps the ball
 var 8C53 queue_start ; first entry of the message queue
+var 8A8E locks_armed ; FF once the lock holes are lit: a lock hole then locks the ball
+var 8A8D lock_changed ; FF when a lock hole locked a ball this frame
+var 8A9F multiball_interval ; frames between the steps of the multiball release
