@@ -52,6 +52,20 @@ func TestMenuRunsTable(t *testing.T) {
 	if m := mode(); m != ModeMenu {
 		t.Fatalf("mode %d, want the menu", m)
 	}
+	// the pointer at the bottom edge scrolls the menu down
+	scroll := func() uint16 { return e.m.C.RW(e.m.DataSeg, menu.Vars["scroll_pos"]) }
+	before := scroll()
+	e.MouseMove(0, 1000)
+	run(3 * sec)
+	shot("menu_scrolled")
+	if scroll() <= before {
+		t.Fatalf("pointer at the bottom: scroll %d, was %d", scroll(), before)
+	}
+	e.MouseMove(0, -1000)
+	run(3 * sec)
+	if scroll() >= before+1 && scroll() != 0 {
+		t.Logf("pointer at the top: scroll %d", scroll())
+	}
 	e.Key(0x3C) // F2: Steel Wheel
 	run(10 * sec)
 	shot("menu_table")

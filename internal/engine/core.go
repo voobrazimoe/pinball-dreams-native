@@ -67,9 +67,9 @@ func (c *Core) Key(code uint8) {
 	}
 }
 func (c *Core) Release()             {}
-func (c *Core) PlungerDelta(int32)   {}
+func (c *Core) PlungerDelta(d int32) { c.e.MouseMove(0, int(d)) }
 func (c *Core) PlungerTarget(int32)  {}
-func (c *Core) PlungerFire()         {}
+func (c *Core) PlungerFire()         { c.e.Click() }
 func (c *Core) SetCRTSupport(bool)   {}
 func (c *Core) SetPresentation(bool) {}
 func (c *Core) Frame() *image.RGBA   { return c.e.Frame() }
@@ -79,7 +79,7 @@ func (c *Core) Advance(ns int64, pcm func([]byte) error) error {
 }
 func (c *Core) State() hostabi.State {
 	t, m, tb, quit := c.e.State()
-	return hostabi.State{Tick: t, Mode: m, Table: tb, Suspended: c.e.Suspended, Done: quit}
+	return hostabi.State{Tick: t, Mode: m, Table: tb, Suspended: c.e.Suspended, Done: quit, MouseActive: c.e.InMenu()}
 }
 
 // Gamepad: shoulders and triggers are the flippers, A or Down the plunger,
