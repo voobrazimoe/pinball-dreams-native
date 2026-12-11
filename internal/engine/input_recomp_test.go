@@ -3,60 +3,21 @@
 package engine
 
 import (
-	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"pinballdreams/build/gen/pd"
-	"pinballdreams/build/gen/pd2"
-	"pinballdreams/internal/dos"
-	"pinballdreams/internal/x86"
-)
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 
-// gameWithOptions links the game files into a new folder and writes
-// DDPCOPTN.BIN there, or leaves it out when opts is nil.
-func gameWithOptions(t *testing.T, dir string, opts []byte) string {
-	out := t.TempDir()
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		if e.Name() != "DELUXE" {
-			if err := os.Symlink(filepath.Join(dir, e.Name()), filepath.Join(out, e.Name())); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	deluxe := filepath.Join(out, "DELUXE")
-	os.Mkdir(deluxe, 0o755)
-	files, _ := os.ReadDir(filepath.Join(dir, "DELUXE"))
-	for _, f := range files {
-		if f.Name() != "DDPCOPTN.BIN" {
-			os.Symlink(filepath.Join(dir, "DELUXE", f.Name()), filepath.Join(deluxe, f.Name()))
-		}
-	}
-	if opts != nil {
-		if err := os.WriteFile(filepath.Join(deluxe, "DDPCOPTN.BIN"), opts, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return out
-}
+	"pinballdreams/build/gen/pd"
+)
 
 // The flipper actions follow the options' bindings: Shift by default,
 // both Ctrl keys in the file the game ships with.
 func TestFlippersFollowOptions(t *testing.T) {
-	dir := os.Getenv("PD_GAME_DIR")
-	if dir == "" {
-		t.Skip("PD_GAME_DIR not set")
-	}
-	progs := Programs{
-		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
-	}
+	dir := gameDir(t)
+	progs := tablePrograms()
 	shipped := []byte{1, 1, 2, 1, 0x03, 0x20, 0x13, 0x20, 0x07, 0x02, 0x1A, 0x01, 2}
 	for _, c := range []struct {
 		name string
@@ -67,13 +28,7 @@ func TestFlippersFollowOptions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			sec := int64(1e9)
-			now := int64(0)
-			run := func(d int64) {
-				for end := now + d; now < end; now += sec / 100 {
-					e.Advance(now, nil)
-				}
-			}
+			run := engineClock(e).run
 			run(2 * sec)
 			e.Key(0x3B) // F1
 			run(8 * sec)
@@ -103,26 +58,14 @@ func TestFlippersFollowOptions(t *testing.T) {
 // Enter starts a game in the attract mode, as F1 does; the nudge binding
 // gives its make code for the high score entry.
 func TestEnterStartsGame(t *testing.T) {
-	dir := os.Getenv("PD_GAME_DIR")
-	if dir == "" {
-		t.Skip("PD_GAME_DIR not set")
-	}
-	progs := Programs{
-		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
-	}
+	dir := gameDir(t)
+	progs := tablePrograms()
 	e, err := Load(progs, dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer e.Destroy()
-	sec := int64(1e9)
-	now := int64(0)
-	run := func(d int64) {
-		for until := now + d; now < until; now += sec / 100 {
-			e.Advance(now, nil)
-		}
-	}
+	run := engineClock(e).run
 	run(2 * sec)
 	if _, mode, _, _ := e.State(); mode != ModeAttract {
 		t.Fatalf("mode %d, want attract", mode)
@@ -165,25 +108,16 @@ func TestEnterStartsGame(t *testing.T) {
 // table at effects only, and the table still gets "on" so that M can
 // bring the music back.
 func TestMusicOptionOff(t *testing.T) {
-	dir := os.Getenv("PD_GAME_DIR")
-	if dir == "" {
-		t.Skip("PD_GAME_DIR not set")
-	}
-	progs := Programs{
-		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
-	}
+	dir := gameDir(t)
+	progs := tablePrograms()
 	opts := append([]byte(nil), 0x01, 0x02, 0x02, 0x01, 0x05, 0x04, 0x06, 0x40, 0x07, 0x02, 0x1A, 0x01, 0x01)
 	e, err := Load(progs, gameWithOptions(t, dir, opts), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer e.Destroy()
-	sec := int64(1e9)
-	now := int64(0)
-	for until := now + 2*sec; now < until; now += sec / 100 {
-		e.Advance(now, nil)
-	}
+	run := engineClock(e).run
+	run(2 * sec)
 	if e.Music() != music.Effects || !e.m.Sound.Mute {
 		t.Fatalf("music option off: mode %v", e.Music())
 	}
@@ -191,9 +125,7 @@ func TestMusicOptionOff(t *testing.T) {
 		t.Fatalf("the table's music option is %d, want 1 (on)", b)
 	}
 	e.SetMusic(music.Effects.Next()) // M
-	for until := now + sec/10; now < until; now += sec / 100 {
-		e.Advance(now, nil)
-	}
+	run(sec / 10)
 	if e.m.Sound.MusicOff || e.m.Sound.Mute {
 		t.Fatalf("music does not come back after the option's off: %v %v %v", e.Music(), e.m.Sound.MusicOff, e.m.Sound.Mute)
 	}
@@ -202,26 +134,14 @@ func TestMusicOptionOff(t *testing.T) {
 // The mouse works the plunger while a ball waits in the lane: pulled back
 // it pulls, a click shoots.
 func TestMousePlunger(t *testing.T) {
-	dir := os.Getenv("PD_GAME_DIR")
-	if dir == "" {
-		t.Skip("PD_GAME_DIR not set")
-	}
-	progs := Programs{
-		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
-	}
+	dir := gameDir(t)
+	progs := tablePrograms()
 	e, err := Load(progs, dir, 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer e.Destroy()
-	sec := int64(1e9)
-	now := int64(0)
-	run := func(d int64) {
-		for until := now + d; now < until; now += sec / 100 {
-			e.Advance(now, nil)
-		}
-	}
+	run := engineClock(e).run
 	run(2 * sec)
 	e.Key(0x1C)
 	run(sec)
@@ -244,14 +164,8 @@ func TestMousePlunger(t *testing.T) {
 // the choice in settings.ini and shows its name; in the attract mode S does
 // nothing to them.
 func TestSCyclesCRT(t *testing.T) {
-	dir := os.Getenv("PD_GAME_DIR")
-	if dir == "" {
-		t.Skip("PD_GAME_DIR not set")
-	}
-	progs := Programs{
-		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
-	}
+	dir := gameDir(t)
+	progs := tablePrograms()
 	state := t.TempDir()
 	c, err := LoadCore(progs, dir, state, 0)
 	if err != nil {
@@ -259,13 +173,8 @@ func TestSCyclesCRT(t *testing.T) {
 	}
 	defer c.Close()
 	c.SetCRTSupport(true)
-	sec := int64(1e9)
-	now := int64(0)
-	run := func(d int64) {
-		for until := now + d; now < until; now += sec / 100 {
-			c.Advance(now, func([]byte) error { return nil })
-		}
-	}
+	clock := testClock{step: func(now int64) { c.Advance(now, func([]byte) error { return nil }) }}
+	run := clock.run
 	run(2 * sec)
 	c.Key(0x1F)
 	run(sec / 10)

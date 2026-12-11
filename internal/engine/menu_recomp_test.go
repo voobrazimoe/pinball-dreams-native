@@ -3,7 +3,6 @@
 package engine
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,59 +10,29 @@ import (
 	"pinballdreams/build/gen/intro"
 	"pinballdreams/build/gen/menu"
 	"pinballdreams/build/gen/pd"
-	"pinballdreams/build/gen/pd2"
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/x86"
 )
 
 // The menu starts a table on F2, and comes back when the table quits.
 func TestMenuRunsTable(t *testing.T) {
-	dir := os.Getenv("PD_GAME_DIR")
-	if dir == "" {
-		t.Skip("PD_GAME_DIR not set")
-	}
-	progs := Programs{
-		PD:   dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-		PD2:  dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
-		Menu: dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment},
-	}
-	progs.Saves = t.TempDir()
-	const epoch = 123456789 * int64(1e9)
-	e, err := LoadMenu(progs, dir, epoch)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer e.Destroy()
-	sec := int64(1e9)
-	now := epoch
-	run := func(d int64) {
-		for until := now + d; now < until; now += sec / 100 {
-			if e.clip {
-				e.Click() // skip the clips (intro, table)
-			}
-			e.Advance(now, nil)
-		}
-	}
-	shot := func(name string) {
-		if os.Getenv("PD_SHOTS") == "" {
-			return
-		}
-		f, _ := os.Create("../../build/" + name + ".png")
-		png.Encode(f, e.Frame())
-		f.Close()
-	}
+	dir := gameDir(t)
+	progs := menuPrograms(t)
+	e := startMenu(t, progs, dir)
+	clock := menuClock(e)
+	run := clock.run
 	mode := func() uint32 { _, m, _, _ := e.State(); return m }
 	// the menu starts with the intro clip (DDFLIPLY 0); a click skips it
 	for i := 0; i < 100 && !e.clip; i++ {
-		e.Advance(now, nil)
-		now += sec / 100
+		e.Advance(clock.now, nil)
+		clock.now += sec / 100
 	}
 	if !e.clip {
 		t.Fatal("no intro clip at start")
 	}
-	shot("intro")
+	saveShot(t, e, "intro")
 	run(6 * sec)
-	shot("menu")
+	saveShot(t, e, "menu")
 	if m := mode(); m != ModeMenu {
 		t.Fatalf("mode %d, want the menu", m)
 	}
@@ -72,7 +41,7 @@ func TestMenuRunsTable(t *testing.T) {
 	before := scroll()
 	e.MouseMove(0, 1000)
 	run(3 * sec)
-	shot("menu_scrolled")
+	saveShot(t, e, "menu_scrolled")
 	if scroll() <= before {
 		t.Fatalf("pointer at the bottom: scroll %d, was %d", scroll(), before)
 	}
@@ -97,18 +66,18 @@ func TestMenuRunsTable(t *testing.T) {
 	}
 	e.Key(0x3C) // F2: Steel Wheel
 	run(10 * sec)
-	shot("menu_table")
+	saveShot(t, e, "menu_table")
 	if m := mode(); m == ModeMenu || e.Table() != 1 {
 		t.Fatalf("after F2: mode %d table %d", m, e.Table())
 	}
 	for _, k := range []uint8{0x01, 0x15} { // Esc, then Y
 		e.Key(k)
 		run(2 * sec)
-		shot("menu_quit")
+		saveShot(t, e, "menu_quit")
 		t.Logf("after %02X: mode %d", k, mode())
 	}
 	run(5 * sec)
-	shot("menu_back")
+	saveShot(t, e, "menu_back")
 	if m := mode(); m != ModeMenu {
 		t.Fatalf("after quitting the table: mode %d, want the menu", m)
 	}
@@ -122,51 +91,24 @@ func TestMenuRunsTable(t *testing.T) {
 // resolution, defines the keys A S D F and saves: the file goes to Saves
 // and the table started next uses it.
 func TestOptionsScreen(t *testing.T) {
-	dir := os.Getenv("PD_GAME_DIR")
-	if dir == "" {
-		t.Skip("PD_GAME_DIR not set")
-	}
-	progs := Programs{
-		PD:    dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-		PD2:   dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
-		Menu:  dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment},
-		Saves: t.TempDir(),
-	}
-	const epoch = 123456789 * int64(1e9)
-	e, err := LoadMenu(progs, dir, epoch)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer e.Destroy()
-	sec := int64(1e9)
-	now := epoch
-	run := func(d int64) {
-		for until := now + d; now < until; now += sec / 100 {
-			if e.clip {
-				e.Click()
-			}
-			e.Advance(now, nil)
-		}
-	}
-	// x, y in pixels of the 320x200 options screen
-	click := func(x, y int) {
-		e.MouseMove(-2000, -2000)
-		e.MouseMove(x*2, y)
-		run(sec / 2)
-		e.Click()
-		run(sec)
-	}
+	dir := gameDir(t)
+	progs := menuPrograms(t)
+	// The resolution control toggles. Start with the DOS low-resolution defaults.
+	dir = gameWithOptions(t, dir, nil)
+	e := startMenu(t, progs, dir)
+	clock := menuClock(e)
+	run := clock.run
 	run(5 * sec)
 	e.Key(0x44) // F10
 	run(3 * sec)
-	click(290, 160) // resolution: high
-	click(290, 132) // define the keys
+	clickOption(e, clock, 290, 160) // resolution: high
+	clickOption(e, clock, 290, 132) // define the keys
 	for _, k := range []uint8{0x1E, 0x1F, 0x20, 0x21} {
 		e.Key(k)
 		run(sec)
 	}
 	run(2 * sec)
-	click(135, 183) // OK
+	clickOption(e, clock, 135, 183) // OK
 	run(3 * sec)
 	b, err := os.ReadFile(filepath.Join(progs.Saves, "DDPCOPTN.BIN"))
 	if err != nil || len(b) != 13 {
@@ -192,32 +134,11 @@ func TestOptionsScreen(t *testing.T) {
 // TestHistoryScreens goes through F9: the language flags, the history
 // browser, its table list (mode 12h) and a table's page (VESA 101h).
 func TestHistoryScreens(t *testing.T) {
-	dir := os.Getenv("PD_GAME_DIR")
-	if dir == "" {
-		t.Skip("PD_GAME_DIR not set")
-	}
-	progs := Programs{
-		PD:    dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-		PD2:   dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
-		Menu:  dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment},
-		Saves: t.TempDir(),
-	}
-	const epoch = 123456789 * int64(1e9)
-	e, err := LoadMenu(progs, dir, epoch)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer e.Destroy()
-	sec := int64(1e9)
-	now := epoch
-	run := func(d int64) {
-		for until := now + d; now < until; now += sec / 100 {
-			if e.clip {
-				e.Click()
-			}
-			e.Advance(now, nil)
-		}
-	}
+	dir := gameDir(t)
+	progs := menuPrograms(t)
+	e := startMenu(t, progs, dir)
+	clock := menuClock(e)
+	run := clock.run
 	run(5 * sec)
 	e.Key(0x43) // F9: the flags
 	run(3 * sec)
@@ -257,37 +178,21 @@ func TestHistoryScreens(t *testing.T) {
 // The intro (DDPCINTR) shows its pictures frame by frame with the CD's
 // track playing (when the game has GOG's MUSIC folder); a click ends it.
 func TestIntro(t *testing.T) {
-	dir := os.Getenv("PD_GAME_DIR")
-	if dir == "" {
-		t.Skip("PD_GAME_DIR not set")
-	}
-	progs := Programs{
-		PD:    dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-		PD2:   dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
-		Menu:  dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment},
-		Intro: dos.Program{New: func(c *x86.CPU) { intro.New(c) }, Names: intro.Names, Vars: intro.Vars, DataSeg: intro.DataSegment},
-	}
-	progs.Saves = t.TempDir()
-	const epoch = 123456789 * int64(1e9)
-	e, err := LoadMenu(progs, dir, epoch)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer e.Destroy()
-	sec := int64(1e9)
-	now := epoch
+	dir := gameDir(t)
+	progs := menuPrograms(t)
+	progs.Intro = dos.Program{New: func(c *x86.CPU) { intro.New(c) }, Names: intro.Names, Vars: intro.Vars, DataSeg: intro.DataSegment}
+	e := startMenu(t, progs, dir)
 	loud := 0
-	run := func(d int64) {
-		for until := now + d; now < until; now += sec / 100 {
-			e.Advance(now, func(b []byte) {
-				for j := 0; j+1 < len(b); j += 2 {
-					if v := int16(uint16(b[j]) | uint16(b[j+1])<<8); v > 2000 || v < -2000 {
-						loud++
-					}
+	clock := testClock{now: epoch, step: func(now int64) {
+		e.Advance(now, func(b []byte) {
+			for j := 0; j+1 < len(b); j += 2 {
+				if v := int16(uint16(b[j]) | uint16(b[j+1])<<8); v > 2000 || v < -2000 {
+					loud++
 				}
-			})
-		}
-	}
+			}
+		})
+	}}
+	run := clock.run
 	run(3 * sec)
 	if e.m == e.menu {
 		t.Fatal("the intro is over after 3 s")
