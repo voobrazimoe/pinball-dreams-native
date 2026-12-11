@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/cdaudio"
 	"os"
 	"path/filepath"
 	"pinballdreams/internal/fli"
@@ -32,10 +33,21 @@ func LoadMenu(progs Programs, data string, ns int64) (*Engine, error) {
 	m.Saves, m.OnSave = progs.Saves, progs.OnSave
 	m.Mouse.Present = true
 	e := &Engine{progs: progs, data: data, pulses: map[uint8]int{}, menu: m}
+	// the CD's audio tracks (the intro's music), from the GOG install's
+	// MUSIC folder; none without it
+	if dir, err := gamedata.FindFile(data, "MUSIC"); err == nil {
+		if disc, err := cdaudio.Open(dir, cdDataSectors); err == nil {
+			e.cd = cdaudio.NewPlayer(disc, SampleRate)
+		}
+	}
 	m.Exec = e.exec
 	e.launch(m, ns)
 	return e, nil
 }
+
+// cdDataSectors is the data track's length on the GOG CD image (the audio
+// tracks follow it).
+const cdDataSectors = 28480
 
 // exec is the menu's int 21h 4Bh: the tables, the intro (DDPCINTR, run
 // like them when the build has it) and the clips (DDFLIPLY, played by
@@ -60,7 +72,11 @@ func (e *Engine) exec(menu *dos.Machine, path, tail string) error {
 			return err
 		}
 		m.Sound = menu.Sound
+		m.CD = e.cd
 		e.runChild(menu, m)
+		if e.cd != nil {
+			e.cd.Stop()
+		}
 		return nil
 	default:
 		return nil
@@ -157,6 +173,10 @@ func (e *Engine) MouseMove(dx, dy int) {
 func (e *Engine) Click() {
 	if e.clip {
 		e.skipClip = true
+		return
+	}
+	if _, ok := e.m.Prog.Names["show_intro"]; ok && !e.ended {
+		e.Key(0x39) // the intro ends on any key
 		return
 	}
 	switch {

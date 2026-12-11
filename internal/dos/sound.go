@@ -17,6 +17,8 @@ type Sound struct {
 	// MusicOff silences the module's notes; the game's effects still play
 	// (the shared app's M key; the original has no music switch).
 	MusicOff bool
+	// Mute silences jingles too (M's effects only)
+	Mute bool
 	// jingle is set while a jingle plays (a music track other than the
 	// background tracks 0 and 1); MusicOff leaves jingles audible, as
 	// Fantasies does
@@ -133,7 +135,7 @@ func (s *Sound) Render(n int) []byte {
 	if s.Player == nil {
 		return make([]byte, n*modplayer.BytesPerFrame)
 	}
-	s.Player.MusicOff = s.MusicOff && !s.jingle
+	s.Player.MusicOff = s.Mute || s.MusicOff && !s.jingle
 	out := s.Player.Render(n)
 	if s.Volume < 256 {
 		for i := 0; i+1 < len(out); i += 2 {

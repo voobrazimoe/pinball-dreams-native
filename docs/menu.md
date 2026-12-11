@@ -11,7 +11,8 @@ Names are in `hints/DDPCMAIN.EXE.hints`.
 ## Flow
 
 1. `start`: `init_memory`, keyboard and mouse, `run_intro` (runs
-   `ddpcintr.exe` with argument 2 or 3, picked from the timer).
+   `ddpcintr.exe` with argument 2 or 3, picked from the timer: the CD
+   audio track it plays under three pictures).
 2. `menu_init` / `load_menu_screen`: mode X with 400 lines, the menu picture,
    both hiscore tables (`load_hiscores`, `draw_hiscores`), then a fade in.
 3. `menu_loop`: mouse (`read_mouse`) or keys (`read_menu_keys`), scrolling

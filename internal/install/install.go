@@ -19,6 +19,9 @@ var Folders = []string{"DELUXE", "DREAMS1", "DREAMS2", "HISTORY"}
 // required are the files without which the game does not start.
 var required = []string{"DELUXE/DDPCMAIN.EXE", "DREAMS1/PD.EXE", "DREAMS2/PD2.EXE"}
 
+// Music is the GOG installation's folder of CD audio tracks.
+const Music = "MUSIC"
+
 // Seeds are the files the game writes; a GOG installation keeps them in its
 // own DELUXE folder (drive C: of its DOSBox), which wins over the CD's.
 var Seeds = []string{"HISCORES.PD1", "HISCORES.PD2", "DDPCOPTN.BIN"}
@@ -119,6 +122,13 @@ func Copy(source, stage string) error {
 		}
 	} else {
 		return Validate(source)
+	}
+	// GOG's CD audio tracks (MUSIC/TrackNN.ogg, beside game.gog): the
+	// intro's music
+	if d := path(source, Music); d != "" {
+		if err := copyTree(d, filepath.Join(stage, Music)); err != nil {
+			return err
+		}
 	}
 	if d := path(source, "DELUXE"); d != "" {
 		for _, n := range Seeds {

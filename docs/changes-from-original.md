@@ -25,11 +25,20 @@ The end of a ball also leaves out its last pauses after the bonus count
 (35 and 30 frames with a still picture). (`port.Ball.QuickServe`, set by
 the engine.)
 
-## M turns the music off
+## M picks what of the music plays
 
-As in the Amiga version and in Fantasies, M switches the background music
-off and on during a game. Jingles and the game's effects still play. The
-PC version has no music switch.
+As in the Amiga version and in Fantasies, M switches the music during a
+game. Like Fantasies (shared code, `trilogy/music`), it cycles three modes:
+music and jingles, jingles only, effects only; the mode's name shows for two
+seconds. The game's effects always play. The PC version has no music switch.
+
+The options screen's music button (DDPCOPTN.BIN byte 1) has only on and
+off. In the original, off stops PD.EXE from asking for any music, so
+jingles go too and nothing can bring them back during the game. The port
+lets the table read "on" and takes the button as the mode instead: off is
+effects only, and on brings the music back if it was off. M writes its mode
+back (off for effects only, on otherwise), and settings.ini keeps all three
+(`music` = on, jingles or off).
 
 ## Enter starts a game
 

@@ -10,6 +10,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/cdaudio"
 	"io"
 	"os"
 	"path/filepath"
@@ -40,6 +41,7 @@ type Program struct {
 
 type file struct {
 	name string // the saved file's path, when written
+	base string // the file's name, upper case
 	r    io.ReadSeeker
 	w    io.Writer // nil: writes are dropped
 	c    io.Closer
@@ -56,6 +58,9 @@ type Machine struct {
 	Root string // folder above it (c:\deluxe\...)
 	// OnSave, when set, hears of each file the program wrote and closed.
 	OnSave func(path string)
+	// OnRead sees (and may change) what the program reads from a file,
+	// by the file's upper case name
+	OnRead func(name string, data []byte)
 	// Saves takes the files the program writes (high scores, options),
 	// flat by name; they shadow Root's files. Empty drops writes, so the
 	// player's game folder is never changed.
@@ -68,6 +73,9 @@ type Machine struct {
 	OnFrame func(m *Machine) bool
 	// Sound, when set, plays what the game asks of its sound driver.
 	Sound *Sound
+	// CD plays the CD audio tracks MSCDEX is asked for (the intro); nil
+	// without them
+	CD *cdaudio.Player
 	// Mouse answers int 33h.
 	Mouse Mouse
 	// Exec, when set, runs a program the menu starts (int 21h 4Bh) and
@@ -203,6 +211,11 @@ func (m *Machine) hook(addr uint16) {
 		}
 		return
 	}
+	if a, ok := m.Prog.Names["wait_retrace"]; ok && addr == a+0x22 {
+		// the intro (DDPCINTR) waits for the vertical retrace
+		m.frame()
+		return
+	}
 	switch addr {
 	case m.Prog.Names["wait_vsync"]:
 		if m.DataByte("sound_driver_active") == 0 {
@@ -303,14 +316,7 @@ func (m *Machine) interrupt(n byte) {
 	case 0x33:
 		m.mouse()
 	case 0x2F:
-		// MSCDEX, which the intro (DDPCINTR) asks to play its CD track:
-		// no CD audio here, so every device request is done at once
-		switch c.AX {
-		case 0x1500:
-			c.BX, c.CX = 0, 0
-		case 0x1510:
-			c.WW(c.ES, c.BX+3, 0x0100)
-		}
+		m.mscdex()
 	case 0x66:
 		if m.Sound != nil {
 			m.Sound.int66(m)
@@ -368,6 +374,9 @@ func (m *Machine) path(seg, off uint16) string {
 }
 
 func (m *Machine) int21() {
+	if os.Getenv("PD_DOSLOG") != "" {
+		fmt.Fprintf(os.Stderr, "int21 AX=%04X BX=%04X CX=%04X DX=%04X\n", m.C.AX, m.C.BX, m.C.CX, m.C.DX)
+	}
 	c := m.C
 	ah := c.AH()
 	switch ah {
@@ -452,6 +461,9 @@ func (m *Machine) int21() {
 		}
 		buf := make([]byte, c.CX)
 		n, _ := io.ReadFull(f.r, buf)
+		if m.OnRead != nil && f.base != "" {
+			m.OnRead(f.base, buf[:n])
+		}
 		a := int(c.DS)*16 + int(c.DX)
 		copy(c.Mem[a:a+n], buf[:n])
 		c.AX, c.CF = uint16(n), false
@@ -631,7 +643,7 @@ func (m *Machine) vesa() {
 func (m *Machine) openRead(p string) *file {
 	for _, n := range []string{m.saved(p), p} {
 		if r, err := os.Open(n); err == nil {
-			return &file{r: r, c: r}
+			return &file{r: r, c: r, base: strings.ToUpper(filepath.Base(p))}
 		}
 	}
 	if strings.EqualFold(filepath.Base(p), "SOUND.CFG") {

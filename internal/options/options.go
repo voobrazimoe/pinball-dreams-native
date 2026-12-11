@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 )
 
@@ -27,11 +28,14 @@ var keys = []struct {
 	values map[string]byte
 }{
 	{"balls", 0, map[string]byte{"3": 1, "5": 2}},
-	{"music", 1, map[string]byte{"on": 1, "off": 2}},
 	{"screen", 2, map[string]byte{"colour": 2, "mono": 1}},
 	{"angle", 3, map[string]byte{"low": 1, "high": 2}},
 	{"resolution", 12, map[string]byte{"low": 1, "high": 2}},
 }
+
+// MusicKey is the M mode in settings.ini: on, jingles or off. The
+// record's music byte (1) only tells off (2, effects only) from on (1).
+const MusicKey = "music"
 
 // CRTNames are the presenter's CRT profiles by number, as in Fantasies.
 var CRTNames = []string{"off", "lottes", "hyllian", "pi"}
@@ -58,12 +62,29 @@ func Apply(record []byte, keysText map[string]string) []byte {
 			out[k.offset] = v
 		}
 	}
+	if m, ok := music.Parse(keysText[MusicKey]); ok {
+		out[1] = musicByte(m)
+	}
 	return out
 }
 
-// Text is the record as settings.ini keys.
-func Text(record []byte) [][2]string {
-	var out [][2]string
+func musicByte(m music.Mode) byte {
+	if m == music.Effects {
+		return 2
+	}
+	return 1
+}
+
+// Text is the record as settings.ini keys; now is settings.ini as it is
+// (music "on" in the record keeps "jingles").
+func Text(record []byte, now map[string]string) [][2]string {
+	m := music.All
+	if record[1] == 2 {
+		m = music.Effects
+	} else if now[MusicKey] == music.Jingles.String() {
+		m = music.Jingles
+	}
+	out := [][2]string{{MusicKey, m.String()}}
 	for _, k := range keys {
 		for name, v := range k.values {
 			if record[k.offset] == v {
@@ -101,7 +122,8 @@ func ToLauncher(state string) error {
 	if err != nil || len(b) != len(Defaults) {
 		return err
 	}
-	return settings.SetText(state, Text(b)...)
+	now, _ := settings.ReadText(state)
+	return settings.SetText(state, Text(b, now)...)
 }
 
 // LoadCRT is the CRT profile from settings.ini (0, off, when unset).
@@ -124,4 +146,28 @@ func SaveCRT(state string, crt uint32) error {
 		crt = 0
 	}
 	return settings.SetText(state, [2]string{CRTKey, CRTNames[crt]})
+}
+
+// LoadMusic is the M mode from settings.ini (music and jingles when unset).
+func LoadMusic(state string) music.Mode {
+	text, err := settings.ReadText(state)
+	if err != nil {
+		return music.All
+	}
+	m, _ := music.Parse(text[MusicKey])
+	return m
+}
+
+// SaveMusic writes the M mode into settings.ini and the record's music
+// byte, so that the options screen shows it (off for effects only).
+func SaveMusic(state, seed string, m music.Mode) error {
+	if err := settings.SetText(state, [2]string{MusicKey, m.String()}); err != nil {
+		return err
+	}
+	rec := Load(state, seed)
+	if rec[1] == musicByte(m) {
+		return nil
+	}
+	rec[1] = musicByte(m)
+	return settings.SaveFile(state, Name, rec)
 }

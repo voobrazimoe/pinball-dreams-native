@@ -228,8 +228,13 @@ the menu goes on. The clips are played by the engine itself: an
 exec of DDFLIPLY.EXE with 1-8 shows that table's FLI (internal/fli decodes
 it into the menu's mode 13h screen at the clip's own speed), and with 0 the
 intro (SPIN21ST, INTRO_P1..P3). A key or a click skips the rest.
-DDPCINTR.EXE runs translated: it only asks MSCDEX to play CD audio track 2
-or 3, which the stubs answer as "no audio", so it is silent.
+DDPCINTR.EXE (the intro: three pictures with fades over the CD's
+audio track 2 or 3) runs translated; its retrace wait is the frame hook
+(`wait_retrace+22`) and its key bits are `key_state`. Its MSCDEX requests
+(int 2Fh 1510h: disk and track info, volume size, play, stop) are answered
+from GOG's `MUSIC/TrackNN.ogg` (`trilogy/cdaudio`, mixed with the driver's
+sound); without them the intro plays silent. It waits while the track plays;
+a key or a click ends it.
 
 A frame in the menu is the wait in `wait_frame` (the retrace, or the music
 tick while music plays). The menu also waits for keys in two loops that

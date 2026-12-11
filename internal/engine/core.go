@@ -28,6 +28,9 @@ func savedTable(state string) int {
 }
 
 func saveTable(state string, n int) {
+	if state == "" {
+		return
+	}
 	os.WriteFile(filepath.Join(state, "table.txt"), []byte(strconv.Itoa(n)), 0o600)
 }
 
@@ -44,6 +47,7 @@ type Core struct {
 	notice      overlay.Notice
 	noticeFrame *image.RGBA
 	now         int64
+	seed        string // the game's DELUXE folder, for the options record
 }
 
 // LoadCore starts the Deluxe menu when the build has it and the game has
@@ -62,14 +66,19 @@ func LoadCore(progs Programs, data, state string, ns int64) (*Core, error) {
 	}
 	if progs.Menu.New != nil && os.Getenv("PD_MENU") != "off" {
 		if e, err := LoadMenu(progs, data, ns); err == nil {
-			return &Core{e: e, state: state, crt: options.LoadCRT(state), now: ns}, nil
+			return newCore(e, data, state, ns), nil
 		}
 	}
 	e, err := Load(progs, data, savedTable(state), ns)
 	if err != nil {
 		return nil, err
 	}
-	return &Core{e: e, state: state, crt: options.LoadCRT(state), now: ns}, nil
+	return newCore(e, data, state, ns), nil
+}
+
+func newCore(e *Engine, data, state string, ns int64) *Core {
+	e.SetMusic(options.LoadMusic(state))
+	return &Core{e: e, state: state, crt: options.LoadCRT(state), now: ns, seed: filepath.Join(data, "DELUXE")}
 }
 
 // Next is the host clock of the next frame, for hosts that sleep until it.
@@ -91,6 +100,17 @@ func (c *Core) Key(code uint8) {
 			options.SaveCRT(c.state, c.crt)
 		}
 		c.notice.Show("CRT "+options.CRTNames[c.crt], c.now)
+		return
+	}
+	if code == 0x32 && c.e.Playing() {
+		// M cycles music and jingles, jingles only, effects only, as in
+		// Fantasies (in the high score entry it stays a letter)
+		m := c.e.Music().Next()
+		c.e.SetMusic(m)
+		if c.state != "" {
+			options.SaveMusic(c.state, c.seed, m)
+		}
+		c.notice.Show(m.Notice(), c.now)
 		return
 	}
 	before := c.e.Table()

@@ -77,6 +77,9 @@ func TestImportFromGOGImage(t *testing.T) {
 	// the GOG installation's own drive C: keeps the saves
 	os.MkdirAll(filepath.Join(gog, "deluxe"), 0700)
 	os.WriteFile(filepath.Join(gog, "deluxe", "hiscores.pd1"), []byte("mine"), 0600)
+	// and the CD's audio tracks
+	os.MkdirAll(filepath.Join(gog, "MUSIC"), 0700)
+	os.WriteFile(filepath.Join(gog, "MUSIC", "Track02.ogg"), []byte("ogg"), 0600)
 	if err := CheckSource(gog); err != nil {
 		t.Fatal(err)
 	}
@@ -92,6 +95,9 @@ func TestImportFromGOGImage(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(stage, "DELUXE", "HISCORES.PD1")); string(b) != "mine" {
 		t.Fatalf("high scores %q, want the installation's own", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(stage, "MUSIC", "TRACK02.OGG")); string(b) != "ogg" {
+		t.Fatalf("CD track %q", b)
 	}
 	if CheckSource(t.TempDir()) == nil {
 		t.Fatal("an empty folder passed")
