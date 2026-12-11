@@ -7,6 +7,8 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/cdaudio"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"image"
 	"os"
 
@@ -49,6 +51,13 @@ type Programs struct {
 	// Menu is DDPCMAIN.EXE; when set and the game has DELUXE, the engine
 	// starts in the menu, which runs the tables.
 	Menu dos.Program
+	// Intro is DDPCINTR.EXE, which the menu runs first; optional.
+	Intro dos.Program
+	// Saves is the folder for what the games write (high scores, options);
+	// empty drops the writes.
+	Saves string
+	// OnSave hears of each file a program saved.
+	OnSave func(path string)
 }
 
 type Engine struct {
@@ -67,16 +76,19 @@ type Engine struct {
 	start  int64
 	ticks  uint64
 	pulses map[uint8]int
+	// clip: a clip plays (DDFLIPLY); a key or click sets skipClip
+	clip, skipClip bool
 	// a nudge released sooner than keyPulseTick after it went down stays
 	// down until then, for the same reason (Space confirms a letter)
 	nudgeDown, nudgeUp uint64
 	nudgeHeld          bool
-	musicOff           bool   // M, as in Fantasies
-	mousePull          int    // the plunger pull the mouse asks for (host counts)
-	mouseHeld          bool   // the mouse works the plunger
-	clickFrames        int    // frames the menu's mouse button stays down
-	samples            uint64 // sample frames handed to the sink
-	now                int64  // the host's clock at the last Advance
+	music              music.Mode      // M (the Core cycles it), as in Fantasies
+	cd                 *cdaudio.Player // the CD's audio tracks, nil without
+	mousePull          int             // the plunger pull the mouse asks for (host counts)
+	mouseHeld          bool            // the mouse works the plunger
+	clickFrames        int             // frames the menu's mouse button stays down
+	samples            uint64          // sample frames handed to the sink
+	now                int64           // the host's clock at the last Advance
 
 	Suspended bool
 	pcm       []byte // sound of the frames stepped in this Advance
@@ -129,7 +141,9 @@ func (e *Engine) launch(m *dos.Machine, ns int64) {
 	e.run, e.done = make(chan bool), make(chan bool)
 	m.OnFrame = e.handshake
 	go func() {
-		m.Run()
+		if why, err := m.Run(); err != nil || os.Getenv("PD_DEBUG") != "" {
+			fmt.Fprintf(os.Stderr, "machine stopped at frame %d: %s %v\n", m.Frame, why, err)
+		}
 		close(e.done)
 	}()
 	if _, ok := <-e.done; !ok { // first frame
@@ -152,6 +166,7 @@ func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Mac
 		return nil, err
 	}
 	m.Sound = dos.NewSound()
+	m.Saves, m.OnSave, m.OnRead = e.progs.Saves, e.progs.OnSave, e.readOptions
 	// the hand-written routines; PD_PORT=translated keeps the translation
 	if prog.DataSeg != 0 && os.Getenv("PD_PORT") != "translated" {
 		b, err := port.Install(m.C, prog)
@@ -207,32 +222,41 @@ func (e *Engine) step() {
 		e.ended = true
 	}
 	e.ticks++
-	e.m.Sound.MusicOff = e.musicOff
+	e.applyMusic()
 	total := uint64(float64(e.ticks) * SampleRate / TickHz)
-	e.pcm = append(e.pcm, e.m.Sound.Render(int(total-e.samples))...)
+	pcm := e.m.Sound.Render(int(total - e.samples))
+	if e.m.CD != nil && e.m.CD.Playing() {
+		mix(pcm, e.m.CD.Render(int(total-e.samples)))
+	}
+	e.pcm = append(e.pcm, pcm...)
 	e.samples = total
 }
 
 // render draws the frame with one row per line of video memory: the
 // tables' 200 lines doubled to 400 scanlines come out as 320x200, the
-// menu's 400 real lines as 320x400, the high resolution option as 320x350.
+// menu's 400 real lines as 320x400, the high resolution option as 320x350,
+// the history pages (VESA mode 101h) as 640x480.
 func (e *Engine) render() {
 	v := e.m.VGA
 	n := v.Scanlines()
 	if n <= 0 || n > 600 {
 		return
 	}
-	if e.scan == nil || e.scan.Rect.Dy() != n {
-		e.scan = image.NewRGBA(image.Rect(0, 0, 320, n))
+	w := v.Width()
+	if e.scan == nil || e.scan.Rect.Dy() != n || e.scan.Rect.Dx() != w {
+		e.scan = image.NewRGBA(image.Rect(0, 0, w, n))
 	}
 	v.Render(e.scan)
+	if m := &e.m.Mouse; m.Present && m.Shown >= 0 && w == 640 {
+		drawPointer(e.scan, m.X, m.Y)
+	}
 	r := max(v.Repeat(), 1)
 	if r == 1 {
 		e.img = e.scan
 		return
 	}
-	if e.img == nil || e.img == e.scan || e.img.Rect.Dy() != n/r {
-		e.img = image.NewRGBA(image.Rect(0, 0, 320, n/r))
+	if e.img == nil || e.img == e.scan || e.img.Rect.Dy() != n/r || e.img.Rect.Dx() != w {
+		e.img = image.NewRGBA(image.Rect(0, 0, w, n/r))
 	}
 	for y := 0; y < n/r; y++ {
 		copy(e.img.Pix[y*e.img.Stride:(y+1)*e.img.Stride], e.scan.Pix[y*r*e.scan.Stride:])
@@ -288,6 +312,9 @@ func (e *Engine) SetAction(a Action, down bool) error {
 			e.m.SetKey(0xC8, down)
 		case Right, Spring:
 			e.m.SetKey(0xD0, down)
+		case Tilt:
+			// Space: a key for the options' key definition
+			e.m.SetKey(0x39, down)
 		}
 		return nil
 	}
@@ -338,13 +365,11 @@ func (e *Engine) Key(code uint8) {
 			code = e.m.BindingCode("key_nudge")
 		}
 	}
-	if code == 0x32 && !e.ended && e.m != e.menu && e.m.DataByte("game_state")&0x0F != 7 {
-		// M turns the music off and on, as in Fantasies; in the high score
-		// entry it is a letter
-		e.musicOff = !e.musicOff
+	if e.ended {
 		return
 	}
-	if e.ended {
+	if e.clip {
+		e.skipClip = true
 		return
 	}
 	e.m.SetKey(code, true)
@@ -374,4 +399,94 @@ func (e *Engine) State() (tick uint64, mode uint32, table uint32, quit bool) {
 		mode = ModePlaying
 	}
 	return e.ticks, mode, uint32(e.table), false
+}
+
+// pointer is the mouse driver's own cursor, drawn over the 640-pixel
+// screens (the history lists show it with int 33h AX=1): '#' white,
+// '.' black.
+var pointer = []string{
+	".",
+	"..",
+	".#.",
+	".##.",
+	".###.",
+	".####.",
+	".#####.",
+	".######.",
+	".#######.",
+	".####....",
+	".#..#.",
+	"..  .#.",
+	"     .#.",
+	"      ..",
+}
+
+func drawPointer(img *image.RGBA, px, py int) {
+	for dy, row := range pointer {
+		for dx, ch := range row {
+			x, y := px+dx, py+dy
+			if ch == ' ' || !(image.Point{x, y}.In(img.Rect)) {
+				continue
+			}
+			v := uint8(0)
+			if ch == '#' {
+				v = 0xFF
+			}
+			i := img.PixOffset(x, y)
+			img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = v, v, v, 0xFF
+		}
+	}
+}
+
+// Playing reports whether a table is in play: not the menu, the attract
+// mode or the high score entry, where S is a letter.
+func (e *Engine) Playing() bool {
+	if e.ended || e.m == e.menu {
+		return false
+	}
+	if _, ok := e.m.Prog.Vars["game_state"]; !ok {
+		return false // the intro
+	}
+	st := e.m.DataByte("game_state") & 0x0F
+	return st != 2 && st != 7
+}
+
+// Music is the M mode.
+func (e *Engine) Music() music.Mode { return e.music }
+
+// SetMusic sets the M mode.
+func (e *Engine) SetMusic(m music.Mode) { e.music = m }
+
+// applyMusic hands the M mode to the sound driver.
+func (e *Engine) applyMusic() {
+	e.m.Sound.MusicOff = !e.music.Background()
+	e.m.Sound.Mute = !e.music.JinglesOn()
+}
+
+// readOptions sees a table read DDPCOPTN.BIN. Its music option "off" would
+// stop PD.EXE from asking for any music, jingles too, so the table always
+// reads "on" and the option picks the M mode instead: off is effects only;
+// on brings the music back if it was.
+func (e *Engine) readOptions(name string, data []byte) {
+	if name != "DDPCOPTN.BIN" || len(data) < 2 {
+		return
+	}
+	switch data[1] {
+	case 2:
+		e.music = music.Effects
+	case 1:
+		if e.music == music.Effects {
+			e.music = music.All
+		}
+	}
+	data[1] = 1
+}
+
+// mix adds b's 16-bit samples onto a's, clipped.
+func mix(a, b []byte) {
+	for i := 0; i+1 < len(a) && i+1 < len(b); i += 2 {
+		v := int(int16(uint16(a[i])|uint16(a[i+1])<<8)) + int(int16(uint16(b[i])|uint16(b[i+1])<<8))
+		v = max(-32768, min(32767, v))
+		a[i], a[i+1] = byte(v), byte(v>>8)
+	}
 }

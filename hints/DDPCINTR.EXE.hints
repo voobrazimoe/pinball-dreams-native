@@ -14,3 +14,13 @@ entry 0000:02DE
 entry 0000:0379
 entry 0000:0598
 entry 0000:0385
+name 0000:004B show_intro ; starts the CD track, shows the three pictures with fades, then waits while the track plays or until a key
+name 0000:031D wait_frames ; AX frames of wait_retrace
+name 0000:032B wait_retrace ; one vertical retrace (port 3DAh), or the timer flag when one is set
+name 0000:051D keyboard_handler ; int 9: key bits at 344h
+name 0000:05B3 any_key_down ; ZF clear when a key bit at 344h is set
+name 0000:0844 cd_read_toc ; MSCDEX: audio disk info and track starts
+name 0000:082C cd_play_track ; MSCDEX: plays track AL to the next track's start
+name 0000:08D7 cd_stop ; MSCDEX: stop audio
+name 0000:08EC cd_busy ; MSCDEX: AL = 2 while audio plays
+var 0344 key_state ; 16 bytes of key bits set by keyboard_handler (byte code/8, bit code&7)

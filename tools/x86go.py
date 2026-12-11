@@ -269,6 +269,8 @@ class Gen:
             o('c.SetAL(c.RB(c.DS, c.BX+uint16(c.AL())))')
         elif m in ('cwde', 'cbw'):
             o('c.AX = uint16(int16(int8(c.AL())))')
+        elif m in ('cdq', 'cwd'):  # 99h without 66h is cwd in 16-bit code
+            o('c.DX = uint16(int16(c.AX) >> 15)')
         elif m == 'lahf':
             o('c.SetAH(uint8(c.Flags()))')
         elif m == 'sahf':

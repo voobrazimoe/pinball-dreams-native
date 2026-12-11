@@ -3,8 +3,10 @@
 package engine
 
 import (
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"pinballdreams/build/gen/pd"
@@ -144,15 +146,56 @@ func TestEnterStartsGame(t *testing.T) {
 	if _, mode, _, _ := e.State(); mode != ModePlaying || state() != 5 {
 		t.Fatalf("after the plunger: mode %d state %d, want the ball in play", mode, state())
 	}
-	e.Key(0x32) // M: music off
-	run(sec / 10)
-	if !e.m.Sound.MusicOff {
-		t.Fatal("M did not turn the music off")
+	// M cycles jingles only, effects only, music and jingles (the Core
+	// handles it, as it shows the mode's name)
+	c := &Core{e: e}
+	for _, w := range []struct{ off, mute bool }{{true, false}, {true, true}, {false, false}} {
+		c.Key(0x32)
+		run(sec / 10)
+		if e.m.Sound.MusicOff != w.off || e.m.Sound.Mute != w.mute {
+			t.Fatalf("after M: music off %v, mute %v; want %v, %v", e.m.Sound.MusicOff, e.m.Sound.Mute, w.off, w.mute)
+		}
 	}
-	e.Key(0x32)
-	run(sec / 10)
-	if e.m.Sound.MusicOff {
-		t.Fatal("a second M did not turn the music on")
+	if !c.notice.Active(c.now) {
+		t.Fatal("no notice for M")
+	}
+}
+
+// The options screen's music "off" (DDPCOPTN.BIN byte 1 = 2) starts the
+// table at effects only, and the table still gets "on" so that M can
+// bring the music back.
+func TestMusicOptionOff(t *testing.T) {
+	dir := os.Getenv("PD_GAME_DIR")
+	if dir == "" {
+		t.Skip("PD_GAME_DIR not set")
+	}
+	progs := Programs{
+		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
+		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+	}
+	opts := append([]byte(nil), 0x01, 0x02, 0x02, 0x01, 0x05, 0x04, 0x06, 0x40, 0x07, 0x02, 0x1A, 0x01, 0x01)
+	e, err := Load(progs, gameWithOptions(t, dir, opts), 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Destroy()
+	sec := int64(1e9)
+	now := int64(0)
+	for until := now + 2*sec; now < until; now += sec / 100 {
+		e.Advance(now, nil)
+	}
+	if e.Music() != music.Effects || !e.m.Sound.Mute {
+		t.Fatalf("music option off: mode %v", e.Music())
+	}
+	if b := e.m.C.RB(e.m.DataSeg, e.m.Prog.Vars["options"]+1); b != 1 {
+		t.Fatalf("the table's music option is %d, want 1 (on)", b)
+	}
+	e.SetMusic(music.Effects.Next()) // M
+	for until := now + sec/10; now < until; now += sec / 100 {
+		e.Advance(now, nil)
+	}
+	if e.m.Sound.MusicOff || e.m.Sound.Mute {
+		t.Fatalf("music does not come back after the option's off: %v %v %v", e.Music(), e.m.Sound.MusicOff, e.m.Sound.Mute)
 	}
 }
 
@@ -194,5 +237,57 @@ func TestMousePlunger(t *testing.T) {
 	run(3 * sec)
 	if s := e.m.DataByte("game_state") & 0x0F; s != 5 {
 		t.Fatalf("after the click: state %d, want the ball in play", s)
+	}
+}
+
+// S during play cycles the CRT profiles (where the host draws them), saves
+// the choice in settings.ini and shows its name; in the attract mode S does
+// nothing to them.
+func TestSCyclesCRT(t *testing.T) {
+	dir := os.Getenv("PD_GAME_DIR")
+	if dir == "" {
+		t.Skip("PD_GAME_DIR not set")
+	}
+	progs := Programs{
+		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
+		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+	}
+	state := t.TempDir()
+	c, err := LoadCore(progs, dir, state, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	c.SetCRTSupport(true)
+	sec := int64(1e9)
+	now := int64(0)
+	run := func(d int64) {
+		for until := now + d; now < until; now += sec / 100 {
+			c.Advance(now, func([]byte) error { return nil })
+		}
+	}
+	run(2 * sec)
+	c.Key(0x1F)
+	run(sec / 10)
+	if c.State().CRT != 0 {
+		t.Fatal("S in the attract mode changed the CRT profile")
+	}
+	c.Key(0x1C) // Enter: a game
+	run(sec)
+	plain := append([]byte(nil), c.e.Frame().Pix...)
+	c.Key(0x1F)
+	run(sec / 10)
+	if c.State().CRT != 1 {
+		t.Fatalf("CRT %d after S, want 1", c.State().CRT)
+	}
+	if b, _ := os.ReadFile(filepath.Join(state, "settings.ini")); !strings.Contains(string(b), "crt=lottes") {
+		t.Fatalf("settings.ini %q", b)
+	}
+	if f := c.Frame(); string(f.Pix[:4*320*12]) == string(plain[:4*320*12]) {
+		t.Fatal("no name shown over the frame")
+	}
+	c.SetCRTSupport(false)
+	if c.State().CRT != 0 {
+		t.Fatal("CRT reported without the host's shader")
 	}
 }
