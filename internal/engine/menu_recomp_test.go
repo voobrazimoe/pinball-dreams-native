@@ -232,6 +232,15 @@ func TestHistoryScreens(t *testing.T) {
 	if !v.Mode12 || e.Frame().Bounds().Dx() != 640 || e.Frame().Bounds().Dy() != 480 {
 		t.Fatalf("table list: mode 12h %v, frame %v", v.Mode12, e.Frame().Bounds())
 	}
+	// the driver's range is the 640x480 screen's: the pointer reaches the
+	// end of the list
+	e.MouseMove(0, 2000)
+	run(sec / 4)
+	if y := e.m.Mouse.Y; y < 440 {
+		t.Fatalf("pointer stops at y %d in the list", y)
+	}
+	e.MouseMove(0, 65-e.m.Mouse.Y)
+	run(sec / 4)
 	e.Click() // the table under the pointer
 	run(3 * sec)
 	lit := 0

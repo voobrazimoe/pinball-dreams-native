@@ -308,8 +308,10 @@ func (m *Machine) interrupt(n byte) {
 		switch {
 		case c.AX == 0x13:
 			m.VGA.Mode13()
+			m.Mouse.modeRange(639, 199)
 		case c.AX == 0x12:
 			m.VGA.SetMode12()
+			m.Mouse.modeRange(639, 479)
 		case c.AH() == 0x4F:
 			m.vesa()
 		}
@@ -544,6 +546,13 @@ type Mouse struct {
 	minY, maxY int
 }
 
+// modeRange is what a mouse driver does when the video mode changes: the
+// pointer's range becomes the new screen's.
+func (o *Mouse) modeRange(maxX, maxY int) {
+	o.minX, o.maxX, o.minY, o.maxY = 0, maxX, 0, maxY
+	o.Move(0, 0)
+}
+
 // Move moves the pointer by dx, dy within the program's range.
 func (o *Mouse) Move(dx, dy int) {
 	o.X = max(o.minX, min(o.maxX, o.X+dx))
@@ -558,8 +567,13 @@ func (m *Machine) mouse() {
 			c.AX, c.BX = 0, 0
 			return
 		}
-		*o = Mouse{Present: true, Buttons: o.Buttons, Shown: -1, maxX: 639, maxY: 199}
-		o.X, o.Y = 320, 100
+		// the range is the screen's, as a driver sets it for the mode
+		maxY := 199
+		if m.VGA.Mode12 || m.VGA.SVGA {
+			maxY = 479
+		}
+		*o = Mouse{Present: true, Buttons: o.Buttons, Shown: -1, maxX: 639, maxY: maxY}
+		o.X, o.Y = 320, (maxY+1)/2
 		c.AX, c.BX = 0xFFFF, 2
 	case 1:
 		o.Shown = min(o.Shown+1, 0)
