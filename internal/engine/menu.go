@@ -156,13 +156,13 @@ func (e *Engine) playClips(menu *dos.Machine, dir, arg string) {
 // InMenu tells whether the menu runs now (not a table).
 func (e *Engine) InMenu() bool { return !e.ended && e.menu != nil && e.m == e.menu }
 
-// MouseMove moves the menu's mouse pointer by dy host pixels; the menu
+// MouseMove moves the menu's pointer on both axes; the menu
 // scrolls when the pointer reaches the top or bottom edge.
 func (e *Engine) MouseMove(dx, dy int) {
 	switch {
 	case e.InMenu():
 		e.m.Mouse.Move(dx, dy)
-	case e.MousePlunger():
+	case dy != 0 && e.MousePlunger():
 		// pulling the mouse back pulls the plunger, as in Fantasies
 		e.mousePull = max(0, min(mousePullMax, e.mousePull+dy))
 		e.mouseHeld = true
