@@ -1,14 +1,7 @@
-// Package port is the hand-written port of the game logic of PD.EXE and
-// PD2.EXE, starting with the ball physics. While the rest of the game
-// still runs as the translation (docs/recomp.md), each ported routine
-// replaces its translated twin
-// through x86.CPU.Ports and works on the same memory, so the two can be
-// checked against each other call by call (Check).
-//
-// The ports are written from what the routines do, as documented in
-// docs/mechanics.md, not instruction by instruction: only the results the
-// rest of the game reads (memory and the registers its callers use) are
-// kept the same.
+// Package port implements the table programs of both Dreams games.
+// In the app, CPU.Funcs and CPU.Ports are the same dispatch map. In
+// reference tests the original routines remain available via CPU.Orig
+// so Check can compare the same machine state before and after a call.
 package port
 
 import (
@@ -45,10 +38,14 @@ type Ball struct {
 	QuickServe bool
 }
 
-// call runs a routine of the program that is not ported yet.
+// call dispatches by the name recorded in the table layout.
 func (b *Ball) call(name string) {
 	b.c.Push(0)
-	b.c.Call(b.names[name])
+	a, ok := b.names[name]
+	if !ok {
+		panic("port: unknown routine " + name)
+	}
+	b.c.Call(a)
 	if b.c.Resume(0) { // a ret used as a jump (hit_dispatch) runs its target
 		panic("physics: " + name + " did not return")
 	}
@@ -65,6 +62,10 @@ func (b *Ball) callAt(addr uint16) {
 
 // vars are the data segment offsets of the state, by hints name.
 type vars struct {
+	previousGameRecord, unusedScoreMessage, unusedScoreText uint16
+
+	layerColor, lampSprites, flippersPath uint16
+
 	workStart, flippersSeg, stateTable, keyboardVector uint16
 
 	scorePath, scoreDefaults, optionsPath, tablePaths, tableExtensions uint16
@@ -159,6 +160,13 @@ type vars struct {
 
 // Routines are the names of the routines this package replaces.
 var Routines = []string{
+	"state_unused_0C", "mode_routine_none_5", "mode_routine_none_6",
+	"add_matching_score", "switch_game_record", "arm_lock_lights",
+
+	"init_layer_sprites", "init_table_lamps", "prepare_lamp_palette",
+	"init_playfield", "set_video_mode_320x400",
+	"split_table2m_planes", "build_flipper_sprites", "sprite_rects",
+
 	"start", "main_loop", "exit_program", "fatal_error_exit",
 	"parse_command_line_digit", "install_keyboard_handler",
 	"restore_keyboard_handler", "keyboard_interrupt_handler",
@@ -221,6 +229,22 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		c.Ports = map[uint16]func(){}
 	}
 	ports := map[string]func(){
+		"state_unused_0C":     b.unusedScoreState,
+		"mode_routine_none_5": func() {},
+		"mode_routine_none_6": func() {},
+		"add_matching_score":  b.addMatchingScore,
+		"switch_game_record":  b.switchGameRecord,
+		"arm_lock_lights":     b.armLockLights,
+
+		"init_layer_sprites":     b.initLayerSprites,
+		"init_table_lamps":       b.initTableLamps,
+		"prepare_lamp_palette":   b.prepareLampPalette,
+		"init_playfield":         b.initPlayfield,
+		"set_video_mode_320x400": b.tallVideoMode,
+		"split_table2m_planes":   b.splitPlayfield,
+		"build_flipper_sprites":  b.buildFlipperSprites,
+		"sprite_rects":           b.spriteRects,
+
 		"start":                      b.startTable,
 		"main_loop":                  b.mainLoop,
 		"exit_program":               b.exitProgram,
@@ -462,6 +486,8 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.flippersOff, "flippers_off"}, {&v.keyState, "key_state"},
 		{&v.keyLeft, "key_left_flipper"}, {&v.keyRight, "key_right_flipper"},
 		{&v.leftFlipper, "left_flipper"}, {&v.rightFlipper, "right_flipper"},
+		{&v.previousGameRecord, "previous_game_record"}, {&v.unusedScoreMessage, "unused_score_message"}, {&v.unusedScoreText, "unused_score_text"},
+		{&v.layerColor, "layer_color"}, {&v.lampSprites, "lamp_sprites"}, {&v.flippersPath, "flippers_path"},
 		{&v.workStart, "work_start"}, {&v.flippersSeg, "flippers_segment"}, {&v.stateTable, "state_table"}, {&v.keyboardVector, "old_int9_offset"},
 		{&v.scorePath, "hiscore_path"}, {&v.scoreDefaults, "hiscore_defaults"}, {&v.optionsPath, "options_path"},
 		{&v.tablePaths, "table_paths"}, {&v.tableExtensions, "table_extensions"},

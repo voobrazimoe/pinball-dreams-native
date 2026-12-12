@@ -1,9 +1,9 @@
 #!/bin/bash
 # Private build of Pinball Dreams for macOS from your own copy of the game:
-# the game code is translated into Go (docs/recomp.md), so the app must not
+# the Deluxe menu is translated into Go (docs/recomp.md), so the app must not
 # be shared. Usage: tools/build_macos.sh GAME_DIR [universal|arm64|x86_64]
 # The default, universal, runs natively on Apple Silicon and Intel Macs.
-# GAME_DIR holds DREAMS1 and DREAMS2. Needs Xcode command line tools, Go,
+# GAME_DIR supplies DELUXE/DDPCMAIN.EXE. Needs Xcode command line tools, Go,
 # python3 with capstone (pip3 install capstone).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,9 +17,9 @@ case "$target" in
 esac
 find_ci() { find "$1" -maxdepth 1 -iname "$2" | head -1; }
 ports=$(go run tools/listports.go)
-d1=$(find_ci "$game" DREAMS1); d2=$(find_ci "$game" DREAMS2)
-python3 tools/x86go.py "$(find_ci "$d1" PD.EXE)" pd build/gen/pd --hook wait_vsync,wait_vsync+13 --ports "$ports"
-python3 tools/x86go.py "$(find_ci "$d2" PD2.EXE)" pd2 build/gen/pd2 --hook wait_vsync,wait_vsync+13 --ports "$ports"
+for pkg in pd pd2; do
+    python3 tools/x86go.py --bindings "$pkg" "build/gen/$pkg" "$ports"
+done
 dx=$(find_ci "$game" DELUXE)
 python3 tools/x86go.py "$(find_ci "$dx" DDPCMAIN.EXE)" menu build/gen/menu --hook wait_frame,wait_frame+14,wait_keys_released+B,wait_key_down+B
 gofmt -w build/gen

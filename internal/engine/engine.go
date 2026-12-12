@@ -14,7 +14,6 @@ import (
 
 	"pinballdreams/internal/assets"
 	"pinballdreams/internal/dos"
-	"pinballdreams/internal/gamedata"
 	"pinballdreams/internal/port"
 )
 
@@ -110,7 +109,7 @@ func (e *Engine) exe(table int) (string, dos.Program, error) {
 	if table >= 4 {
 		folder, name, prog = "DREAMS2", "PD2.EXE", e.progs.PD2
 	}
-	dir, err := gamedata.FindFile(e.data, folder)
+	dir, err := assets.FindFile(e.data, folder)
 	if err != nil {
 		return "", prog, err
 	}

@@ -1,17 +1,17 @@
-# Translated program
+# Native tables and reference builds
 
-`tools/x86go.py` translates the code of PD.EXE or PD2.EXE into Go,
-instruction by instruction, for the machine in `internal/x86`.
-`internal/dos` loads the EXE image and answers the DOS calls the game makes,
-the same way `tools/oracle.py` does.
+Both Dreams table programs run Go handlers. The private macOS build
+uses only the table layouts in `hints/` and the player's Deluxe menu
+program. See [Playing it on macOS](#playing-it-on-macos) below.
 
-The translation is built from your own copy and holds the game's logic in
-another language. It is written to `build/gen/`, which is never committed
-or released. It is a scaffold: routines are rewritten by hand one at a
-time, while the rest keeps running translated, and the hand-written port
-is what gets released.
+## Optional translation oracle
 
-Build it:
+For differential tests, `tools/x86go.py` translates the original table
+programs to Go. The generated reference lives in `build/gen/` and stays
+out of version control. The application excludes these table bodies with
+the `pdnative` build tag. The Deluxe menu still runs translated.
+
+Generate the reference packages from a source CD folder with
 
     python3 tools/x86go.py game/DREAMS1/PD.EXE pd build/gen/pd \
         --hook wait_vsync,wait_vsync+13
@@ -65,7 +65,7 @@ registers and flags:
 
 ## Playing it on macOS
 
-`internal/engine` drives the translated game frame by frame at 70.086 Hz
+`internal/engine` drives the game frame by frame at 70.086 Hz
 (VGA 400-line refresh) with the same contract as the Pinball Fantasies
 hosts. The engine ABI and the macOS host are shared with Pinball Fantasies
 through its `trilogy` Go module (`trilogy/hostabi`, `trilogy/hosts/macos`):
@@ -76,8 +76,7 @@ The build script finds the shared host with `go list -m`.
 
     tools/build_macos.sh /path/to/PinballDreamsDeluxe [universal|arm64|x86_64]
 
-builds `build/macos-universal/Pinball Dreams.app` (Apple Silicon and Intel) and a `ditto` zip of it for copying to another Mac. It holds the translated
-game code: keep it to yourself. Keys: Shift, Ctrl, Option, the side arrows or Z and / flippers (the host sends flipper actions, and the engine presses the keys the game's options bind), Down the
+builds `build/macos-universal/Pinball Dreams.app` (Apple Silicon and Intel) and a `ditto` zip of it for copying to another Mac. Keep it private while it contains the translated menu. Keys: Shift, Ctrl, Option, the side arrows or Z and / flippers (the host sends flipper actions, and the engine presses the keys the game's options bind), Down the
 plunger, Space nudge, F1-F4 (or 1-4) start a game for 1-4 players, Esc,
 Tab switches to the next of the 8 tables.
 
@@ -129,25 +128,32 @@ and the spans are restored at the offsets still used by the port. The
 slide show reads four VGA palettes from INTRO.PAL. Neither these records
 nor the other local assets belong in version control.
 
-The macOS build asks `tools/listports.go` for the names installed by
-`port.Install`. For both table programs `tools/x86go.py --ports` emits
-an oracle for ordinary recomp tests and a smaller variant selected by
-`-tags recomp,pdnative`. It omits 189 translated routine bodies per
-program. The latter still contains 67 translated entry points in each
-program, including helpers and routines with overlapping code. Some
-named operations have already been folded into higher-level ports.
-The Deluxe menu is still translated. The build still requires the three
-original programs. Keep the app private.
+The macOS build reads only `DELUXE/DDPCMAIN.EXE` from its game
+directory. `tools/x86go.py --bindings` reads each table layout directly
+from the repository hints. It checks all 203 registered names per game
+against `tools/listports.go`, including setup callbacks. It emits address
+maps, data offsets and setup steps. `port.Install` fills the entire
+dispatch map with hand-written Go functions. There is no translated
+fallback in either table package. The DOS memory model and VGA device
+are still in use.
 
     tools/build_macos.sh "$PD_GAME_DIR" universal
-    go test -count=1 -tags recomp -timeout 30m ./internal/port
-    PD_GAME_DIR=/path/to/imported-game go test -count=1 -tags recomp,pdnative ./internal/engine
+    PD_GAME_DIR=/path/to/imported-game go test -count=1 -tags recomp,pdnative ./...
+    go run -tags recomp,pdnative ./cmd/pdrecomp -exe /path/to/imported-game/DREAMS2/PD2.PDA -table 0 -frames 2500
 
-The port tests use the original CD folder as their comparison source.
-`TestImportedDisplay` plays all eight tables from both sources, comparing
-the collision row index, DAC and CRTC at every tick and all four VGA
-planes at checkpoints. The private app omits the fallback for ported
-functions, so `PD_PORT=translated` applies only to oracle builds.
+To run the differential tests, generate the optional reference packages
+above, set `PD_GAME_DIR` to the unpacked source folder, then run
+
+    go test -count=1 -tags recomp -timeout 30m ./internal/port
+    ports=$(go run tools/listports.go)
+    python3 tools/pdtables.py "$PD_GAME_DIR/DREAMS1/PD.EXE" --check-ports "$ports"
+    python3 tools/pdtables.py "$PD_GAME_DIR/DREAMS2/PD2.EXE" --check-ports "$ports"
+
+`TestImportedDisplay` compares the original and imported tables in both
+resolutions with 2,500 ticks per table and mode. It checks the collision
+row index, DAC, CRTC and all four VGA planes on every frame, with only
+Go handlers in the imported dispatch map. `PD_PORT=translated` applies
+only to the reference builds.
 
 ## Table program and storage
 
@@ -171,14 +177,24 @@ functions, so `PD_PORT=translated` applies only to oracle builds.
 `TestTableStartupFailure` compares the exit and tick count with missing
 resources. `TestStorageRecords` checks both default and saved records.
 
-Of the 67 generated entry points per table program, 38 have names and
-29 have only addresses. In an instrumented engine test run against an
-imported Deluxe folder, 15 were reached in each program. These covered
-layer setup, lamps, display mode, playfield planes, flipper sprites and
-dirty rectangles. Other entries may still be needed by indirect calls
-or paths outside the test run. The next step is to remove the remaining
-display dependencies and verify each indirect target before dropping
-the table translator. Menu translation is a separate dependency.
+## Playfield and indirect calls
+
+`playfield.go` prepares the two display modes, layer colors, lamp
+records, planar playfield and ten flipper masks. `sprites.go` groups
+overlapping dirty rectangles, restores old backgrounds, saves the new
+ones and draws the four slots in descending order. Stationary sprites
+join the group when another sprite uncovers them.
+
+`TestIndirectHandlers` validates the state, hit and setup targets and
+exercises the rare mode callbacks. These include the independent
+four-word comparison used to choose a score record in multiplayer,
+the lock lights and the record switch. `TestUnusedScoreState` forces
+state 12 and compares the displayed digits and reload timing. The
+script walker checks mode targets reachable from the table records.
+
+The `pdview` viewer accepts the same imported folders. It gets table
+setup words from `hints/tables.go`. Only its reference test decodes
+the setup instructions in an original program.
 
 ## Replacing routines by hand
 
@@ -240,8 +256,7 @@ runs it on every table.
 
 `internal/port/video.go` handles panel glyphs, VGA planes, the split line,
 screen start and frame waits. The palette port assembles the three banks
-for PD and loads all 256 entries together for PD2. The remaining display
-setup, sprite blits and mode-specific routines still need review.
+for PD and loads all 256 entries together for PD2. The compositor uses the same indexed VGA registers.
 
 Ported too, from the game states: `check_tilt` (nudges and the tilt),
 `plunger_update`, `scroll_follow_ball`, `scroll_update`,
@@ -303,7 +318,7 @@ The table setups are ported as data: `table_setup_0..3` and the start of
 the palette and layer routines. `tools/setuphints.py` lists these steps
 in order as `setup` lines in the hints files (table 4 is the common
 start), the generator passes them on as `Setup`, and `runSetup` runs
-them. The lamp palette conversion is now native. Layer sprite setup still uses the translation.
+them. Both lamp palette conversion and layer sprite setup run in Go.
 
 ## The Deluxe menu
 

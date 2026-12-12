@@ -94,3 +94,27 @@ func (b *Ball) exitProgram() {
 	b.c.AX = 0x4c00
 	b.c.Int(0x21)
 }
+
+// Slot 12 is present in the state table even though the supported games
+// never select it during ordinary play. Show player one's twelve digits
+// and wait for the message to finish before reloading.
+func (b *Ball) unusedScoreState() {
+	c, v := b.c, &b.v
+	dst := b.rw(v.unusedScoreMessage+4) + 0x24
+	for i := range uint16(6) {
+		value := b.rb(v.playerRecordsData + 5 - i)
+		b.wb(dst+2*i, '0'+(value>>4))
+		b.wb(dst+2*i+1, '0'+(value&15))
+	}
+	b.ww(v.currentMessage, v.unusedScoreMessage)
+	for b.rw(v.currentMessage) != 0 {
+		b.waitVsync()
+		b.holdAward()
+	}
+	c.DI = v.unusedScoreText
+	b.showText()
+	c.AX = 210
+	b.waitFrameCount()
+	b.unloadSound()
+	b.ww(v.gameState, 11)
+}

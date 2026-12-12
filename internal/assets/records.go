@@ -7,8 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"pinballdreams/internal/gamedata"
 )
 
 // LoadSegment is the address used by the existing table and menu ports.
@@ -48,13 +46,27 @@ func recordName(name string) string {
 	return strings.TrimSuffix(strings.ToUpper(name), ".EXE") + ".PDA"
 }
 
+// FindFile looks name up in dir without regard to case.
+func FindFile(dir, name string) (string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	for _, e := range entries {
+		if strings.EqualFold(e.Name(), name) {
+			return filepath.Join(dir, e.Name()), nil
+		}
+	}
+	return "", fmt.Errorf("%s not found in %s", name, dir)
+}
+
 // Find resolves a logical DOS program name to its local data records or
 // the original file when working directly from a CD folder.
 func Find(dir, name string) (string, error) {
-	if p, err := gamedata.FindFile(dir, recordName(name)); err == nil {
+	if p, err := FindFile(dir, recordName(name)); err == nil {
 		return p, nil
 	}
-	return gamedata.FindFile(dir, name)
+	return FindFile(dir, name)
 }
 
 // Image holds the initial memory and stack parameters for a port.

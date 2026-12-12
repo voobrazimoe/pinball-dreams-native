@@ -139,6 +139,17 @@ name 0000:54AD sound_driver_play_sample ; int 66h AL=11h: plays the sample descr
 var 83AD sound_driver_active ; nonzero while the sound driver is loaded
 var 83AE sound_tick ; set by sound_timer_callback to release wait_vsync
 var 9A97 music_enabled
+seg 08BD table_data
+var 3078 previous_game_record
+var 661F unused_score_message
+var 78D4 unused_score_text
+name 0000:3D1C add_matching_score
+name 0000:3D78 mode_routine_none_6
+name 0000:3D7A switch_game_record
+name 0000:410C arm_lock_lights
+var 975F layer_color
+var 8D88 lamp_sprites
+var 00A7 flippers_path
 var 7CE6 sprite_tick_flag
 var 844E fade_direction ; 0 none, 1 up, 2 down
 var 844F fade_delay ; frames until the next volume step
@@ -603,7 +614,7 @@ var 8A85 game_over_rounds ; times the final scores are shown in turn
 var 8A87 game_over_player ; player whose final score is shown (counts down)
 var 8A89 game_over_last_player ; last_player of the game that ended
 var 6735 hiscore_text ; 4 texts of 15h bytes: initials, then the score from +5
-name 0000:4BE3 palette_stub ; empty: the lamp palette is made from the file in PD.EXE
+name 0000:4BE3 prepare_lamp_palette ; empty: the lamp palette is made from the file in PD.EXE
 name 0000:4DEF load_lamp_palette ; with VGA palette option 1: lamp palette from the lamp_colors segment
 name 0000:0D0C init_layer_sprites ; puts the mirror width and the list at SI into the sprite records of the layer
 ; table setups in order (tools/setuphints.py): word ADDR VALUE, si ADDR, call NAME; table 4 = common start of table_setup
@@ -611,7 +622,7 @@ setup 0 word 844C 0009
 setup 0 word 8CEA 1EA8
 setup 0 word 89C3 1F68
 setup 0 word 89C5 201F
-setup 0 call palette_stub
+setup 0 call prepare_lamp_palette
 setup 0 word 89C1 003D
 setup 0 call load_lamp_palette
 setup 0 word 8CED 0000
@@ -673,7 +684,7 @@ setup 1 word 844C 0004
 setup 1 word 8CEA 20D6
 setup 1 word 89C3 2196
 setup 1 word 89C5 2220
-setup 1 call palette_stub
+setup 1 call prepare_lamp_palette
 setup 1 word 89C1 002E
 setup 1 call load_lamp_palette
 setup 1 word 8CED 0000
@@ -735,7 +746,7 @@ setup 2 word 844C 0001
 setup 2 word 8CEA 22AA
 setup 2 word 89C3 236A
 setup 2 word 89C5 2403
-setup 2 call palette_stub
+setup 2 call prepare_lamp_palette
 setup 2 word 89C1 0033
 setup 2 call load_lamp_palette
 setup 2 word 8CED 0000
@@ -798,7 +809,7 @@ setup 3 word 844C 0001
 setup 3 word 8CEA 249C
 setup 3 word 89C3 255C
 setup 3 word 89C5 2616
-setup 3 call palette_stub
+setup 3 call prepare_lamp_palette
 setup 3 word 89C1 003E
 setup 3 call load_lamp_palette
 setup 3 word 8CED 0000

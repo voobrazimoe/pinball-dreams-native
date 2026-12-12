@@ -1,4 +1,4 @@
-//go:build recomp
+//go:build recomp && !pdnative
 
 package port
 
