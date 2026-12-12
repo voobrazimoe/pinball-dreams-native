@@ -48,7 +48,7 @@ const (
 // code now, the hand-written port later).
 type Programs struct {
 	PD, PD2 dos.Program
-	// Menu is DDPCMAIN.EXE; when set and the game has DELUXE, the engine
+	// Menu is the Deluxe selector; when set and the game has DELUXE, the engine
 	// starts in the menu, which runs the tables.
 	Menu dos.Program
 	// Intro enables the opening slide show before the menu clips.

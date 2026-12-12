@@ -1,15 +1,16 @@
-# Native tables and reference builds
+# Native menu, tables and reference builds
 
-Both Dreams table programs run Go handlers. The private macOS build
-uses only the table layouts in `hints/` and the player's Deluxe menu
-program. See [Playing it on macOS](#playing-it-on-macos) below.
+Both Dreams table programs and the Deluxe menu run Go handlers. The macOS
+build takes the table layouts from `hints/` and compiles the selector in
+`internal/deluxe`. A clean build needs no game files or Capstone.
+See [Playing it on macOS](#playing-it-on-macos) below.
 
 ## Optional translation oracle
 
-For differential tests, `tools/x86go.py` translates the original table
-programs to Go. The generated reference lives in `build/gen/` and stays
-out of version control. The application excludes these table bodies with
-the `pdnative` build tag. The Deluxe menu still runs translated.
+For differential tests, `tools/x86go.py` can translate the original table
+and menu programs using Capstone. The generated reference lives in
+`build/gen/` and stays out of version control. The `pdnative` build tag
+excludes these reference bodies.
 
 Generate the reference packages from a source CD folder with
 
@@ -74,9 +75,9 @@ through its `trilogy` Go module (`trilogy/hostabi`, `trilogy/hosts/macos`):
 4:3 frames, Tab), the game-folder picker (`storage.m`) and `Info.plist`.
 The build script finds the shared host with `go list -m`.
 
-    tools/build_macos.sh /path/to/PinballDreamsDeluxe [universal|arm64|x86_64]
+    tools/build_macos.sh universal
 
-builds `build/macos-universal/Pinball Dreams.app` (Apple Silicon and Intel) and a `ditto` zip of it for copying to another Mac. Keep it private while it contains the translated menu. Keys: Shift, Ctrl, Option, the side arrows or Z and / flippers (the host sends flipper actions, and the engine presses the keys the game's options bind), Down the
+builds `build/macos-universal/Pinball Dreams.app` (Apple Silicon and Intel) and a `ditto` zip of it for copying to another Mac. Use `arm64` or `x86_64` to build one architecture. Keys: Shift, Ctrl, Option, the side arrows or Z and / flippers (the host sends flipper actions, and the engine presses the keys the game's options bind), Down the
 plunger, Space nudge, F1-F4 (or 1-4) start a game for 1-4 players, Esc,
 Tab switches to the next of the 8 tables.
 
@@ -128,8 +129,7 @@ and the spans are restored at the offsets still used by the port. The
 slide show reads four VGA palettes from INTRO.PAL. Neither these records
 nor the other local assets belong in version control.
 
-The macOS build reads only `DELUXE/DDPCMAIN.EXE` from its game
-directory. `tools/x86go.py --bindings` reads each table layout directly
+`tools/x86go.py --bindings` reads each table layout directly
 from the repository hints. It checks all 203 registered names per game
 against `tools/listports.go`, including setup callbacks. It emits address
 maps, data offsets and setup steps. `port.Install` fills the entire
@@ -137,13 +137,14 @@ dispatch map with hand-written Go functions. There is no translated
 fallback in either table package. The DOS memory model and VGA device
 are still in use.
 
-    tools/build_macos.sh "$PD_GAME_DIR" universal
+    tools/build_macos.sh universal
     PD_GAME_DIR=/path/to/imported-game go test -count=1 -tags recomp,pdnative ./...
     go run -tags recomp,pdnative ./cmd/pdrecomp -exe /path/to/imported-game/DREAMS2/PD2.PDA -table 0 -frames 2500
 
 To run the differential tests, generate the optional reference packages
 above, set `PD_GAME_DIR` to the unpacked source folder, then run
 
+    go test -count=1 -tags menuoracle ./internal/deluxe
     go test -count=1 -tags recomp -timeout 30m ./internal/port
     ports=$(go run tools/listports.go)
     python3 tools/pdtables.py "$PD_GAME_DIR/DREAMS1/PD.EXE" --check-ports "$ports"
@@ -322,11 +323,10 @@ them. Both lamp palette conversion and layer sprite setup run in Go.
 
 ## The Deluxe menu
 
-DDPCMAIN.EXE is translated like the games (package `menu`). The engine
-starts in the menu when the build has it (`PD_MENU=off` starts the last
-table instead). The menu's exec of PD.EXE or PD2.EXE (int 21h 4Bh) runs the
-table as a second machine on the same goroutine; when the table quits,
-the menu goes on. The clips are played by the engine itself: an
+[The native selector](menu.md) starts by default on a Deluxe installation.
+`PD_MENU=off` starts the last table instead. Selecting a table runs the
+second machine on the same goroutine. Quitting the table returns to the
+selector and refreshes the high scores. The clips are played by the engine itself: an
 exec of DDFLIPLY.EXE with 1-8 shows that table's FLI (internal/fli decodes
 it into the menu's mode 13h screen at the clip's own speed), and with 0 the
 intro (SPIN21ST, INTRO_P1..P3). A key or a click skips the rest.
@@ -336,15 +336,11 @@ four VGA pictures with 32-step fades, holds the first three for 216,
 216 and 144 ticks and waits on the last for CD track 2 or 3. A key or
 click ends the show with a fade. Without OGG tracks it runs silently.
 
-A frame in the menu is the wait in `wait_frame` (the retrace, or the music
-tick while music plays). The menu also waits for keys in two loops that
-see no frame (`wait_keys_released`, `wait_key_down`); the hooks there run
-a frame, so the host can deliver the keys.
-
-DOS keeps a current folder per drive. The machine runs the game from D:
-(the CD in the GOG setup): the translated PD.EXE selects C:, changes to \DELUXE to load
-the sound driver, and goes back to D:, whose folder stays DREAMS1. The native table
-driver stays on D: throughout.
+The selector yields to the host on every frame, including keyboard waits.
+The optional `menuoracle` tests compare rendered frames, audio samples
+and dispatch timing against the generated reference. They exercise the
+idle display, mouse and keyboard selection, F10 and F9 in all five
+languages. The test stores no screenshots or game text in the repository.
 
 Files the programs write (high scores on quitting a table, the options
 from the menu's F10 screen) go to `Programs.Saves`, flat by name
@@ -370,5 +366,5 @@ seconds (`trilogy/overlay`).
 
 `cmd/pdmenu` runs the menu headless with keys and screenshots:
 
-    go run -tags recomp ./cmd/pdmenu -frames 900 \
+    go run -tags recomp ./cmd/pdmenu -exe /path/to/imported-game/DELUXE/DDPCMAIN.PDA -frames 900 \
         -keys 400:0x3C:1,410:0x3C:0 -shots 399,600

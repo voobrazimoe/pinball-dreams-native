@@ -1,8 +1,8 @@
 //go:build recomp
 
-// Command pdmenu runs the translated Deluxe menu (DDPCMAIN.EXE) headless:
+// Command pdmenu runs the Deluxe menu headless:
 // it presses keys at given frames and saves screenshots, so the menu can be
-// checked without a window. Build the translation first (see docs/recomp.md).
+// checked without a window.
 package main
 
 import (
@@ -15,9 +15,8 @@ import (
 	"strconv"
 	"strings"
 
-	"pinballdreams/build/gen/menu"
+	"pinballdreams/internal/deluxe"
 	"pinballdreams/internal/dos"
-	"pinballdreams/internal/x86"
 )
 
 type key struct {
@@ -27,13 +26,13 @@ type key struct {
 }
 
 func main() {
-	exe := flag.String("exe", "game/DELUXE/DDPCMAIN.EXE", "DDPCMAIN.EXE")
+	exe := flag.String("exe", "game/DELUXE/DDPCMAIN.PDA", "imported menu data or DDPCMAIN.EXE")
 	frames := flag.Int("frames", 300, "frames to run")
 	keys := flag.String("keys", "", "FRAME:SCANCODE:1|0,...")
 	shots := flag.String("shots", "", "frames to save as build/menu_FRAME.png")
 	history := flag.Bool("history", false, "open F9 and capture the flags, browser, table list and a table page")
 	flag.Parse()
-	prog := dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment}
+	prog := deluxe.Program()
 	var ks []key
 	for _, k := range strings.Split(*keys, ",") {
 		if k == "" {

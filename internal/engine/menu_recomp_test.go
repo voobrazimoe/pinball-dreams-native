@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"pinballdreams/build/gen/menu"
 	"pinballdreams/build/gen/pd"
 )
 
@@ -34,7 +33,7 @@ func TestMenuRunsTable(t *testing.T) {
 		t.Fatalf("mode %d, want the menu", m)
 	}
 	// the pointer at the bottom edge scrolls the menu down
-	scroll := func() uint16 { return e.m.C.RW(e.m.DataSeg, menu.Vars["scroll_pos"]) }
+	scroll := func() uint16 { return e.m.C.RW(e.m.DataSeg, e.m.Prog.Vars["scroll_pos"]) }
 	before := scroll()
 	e.MouseMove(0, 1000)
 	run(3 * sec)

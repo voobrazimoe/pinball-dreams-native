@@ -2,8 +2,7 @@
 
 // Command pinballdreams is the Windows and Linux app: the shared trilogy
 // desktop host (window, presenter, sound, keyboard, mouse, gamepads) around
-// the Dreams engine. Like pdengine it runs the translated game (build tag
-// recomp, see docs/recomp.md) and stays private.
+// the Dreams engine. Build with recomp,pdnative (see docs/recomp.md).
 package main
 
 import (
@@ -19,9 +18,9 @@ import (
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/storage"
 
-	"pinballdreams/build/gen/menu"
 	"pinballdreams/build/gen/pd"
 	"pinballdreams/build/gen/pd2"
+	"pinballdreams/internal/deluxe"
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/engine"
 	"pinballdreams/internal/install"
@@ -32,7 +31,7 @@ import (
 var programs = engine.Programs{
 	PD:    dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
 	PD2:   dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
-	Menu:  dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment},
+	Menu:  deluxe.Program(),
 	Intro: true,
 }
 

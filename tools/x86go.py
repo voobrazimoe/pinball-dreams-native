@@ -20,11 +20,11 @@ import os
 import struct
 import sys
 
-import capstone
-from capstone import x86
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dis16  # noqa: E402
+# Native bindings use only the standard library.
+if __name__ != '__main__' or sys.argv[1:2] != ['--bindings']:
+    import capstone
+    from capstone import x86
+    import dis16
 
 LOAD = 0x110   # segment the image is loaded at (PSP 0100h + 10h)
 
@@ -550,7 +550,7 @@ def main():
     g = Gen(exe, hooks)
     os.makedirs(outdir, exist_ok=True)
     src = g.generate(pkg)
-    if pkg in ('pd', 'pd2'):
+    if pkg in ('pd', 'pd2', 'menu'):
         src = '//go:build !pdnative\n\n' + src
     with open(os.path.join(outdir, 'code.go'), 'w') as f:
         f.write(src)

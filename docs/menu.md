@@ -1,15 +1,35 @@
 # Deluxe menu
 
-The following notes describe the DOS originals. In the port the menu
-still runs translated. The slide show and FLI player are native Go code.
-On an imported installation the DOS command names select handlers and
-do not refer to files on disk. See [runtime data](recomp.md#runtime-data-and-private-builds).
+## Native implementation
 
+The app starts `internal/deluxe.Program()` directly. Its menu has no
+translated entry points. The existing DDPCMAIN.PDA supplies the original
+records, so an earlier Deluxe import works without repeating the import.
+The game directory stays read-only. See [runtime data](recomp.md#runtime-data-and-private-builds).
+
+| Module | Responsibility |
+| --- | --- |
+| `internal/deluxe/menu.go` | Input, screen transitions, table and clip selection |
+| `internal/deluxe/display.go` | Planar drawings, scrolling registers, palette fades, pointer |
+| `internal/deluxe/selector.go` | Hotspots, high scores, ticker and idle display |
+| `internal/deluxe/options.go` | F10, key definitions, OK and cancel, 13-byte save and launcher callback |
+| `internal/deluxe/history.go` | F9, five languages, four indexes, list and article rendering |
+| `internal/engine/menu.go` | Clip playback, table launch, return to selector and host mouse input |
+| `internal/engine/intro.go` | Opening slide show and CD audio |
+
+The engine accepts DOS program names as dispatch keys. The selector
+passes the same digits as the original and never starts a DOS process.
+`Machine.NextFrame` hands the frame to the host, including while waiting
+for a key release. The host timer selects track 2, as in the reference.
+The history browser uses the 640x480 VESA mode supported by the host.
+The historical non-VESA picture fallback is outside this host configuration.
+
+## DOS reference
 
 `DELUXE.BAT` runs `DELUXE\DDPCMAIN.EXE`. It rebuilds byte for byte like the
 games; so do `DDPCINTR.EXE` (intro) and `DDFLIPLY.EXE` (FLI player). All
 code of DDPCMAIN and DDPCINTR is reached. DDFLIPLY is mostly compiler
-runtime and only partly reached; the port will play FLI files with its own
+runtime and only partly reached; the port plays FLI files with its own
 code, so it is left at that.
 
 Names are in `hints/DDPCMAIN.EXE.hints`.
@@ -52,10 +72,3 @@ Music runs through the sound driver on int 66h (`play_music`,
 `stop_music`); `run_sound_setup` reads `SOUND.CFG` and runs the driver it
 names. While music runs, `wait_frame` waits for the driver's tick instead of
 the vertical retrace.
-
-## For the port
-
-The port does not need the menu's code: it needs its behaviour. A table
-choice of 1-8 maps to program (`game_programs`), folder (`game_folders`) and
-table digit 0-3 (`table_number` in the games); the table FLI and the intro
-are optional extras.

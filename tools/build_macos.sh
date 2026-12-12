@@ -1,28 +1,25 @@
 #!/bin/bash
-# Private build of Pinball Dreams for macOS from your own copy of the game:
-# the Deluxe menu is translated into Go (docs/recomp.md), so the app must not
-# be shared. Usage: tools/build_macos.sh GAME_DIR [universal|arm64|x86_64]
-# The default, universal, runs natively on Apple Silicon and Intel Macs.
-# GAME_DIR supplies DELUXE/DDPCMAIN.EXE. Needs Xcode command line tools, Go,
-# python3 with capstone (pip3 install capstone).
+# Usage: tools/build_macos.sh [universal|arm64|x86_64]
+# Only Xcode command line tools, Go and Python 3 are needed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 test "$(uname -s)" = Darwin
-game=${1:?Usage: tools/build_macos.sh GAME_DIR [universal|arm64|x86_64]}
-target=${2:-universal}
+# Older invocations supplied a game directory first. Never read it.
+case "${1:-}" in
+    ""|universal|arm64|x86_64) target=${1:-universal} ;;
+    */*|.|..) target=${2:-universal} ;;
+    *) if [[ $# -eq 2 || -d "$1" ]]; then target=${2:-universal}; else target=$1; fi ;;
+esac
 case "$target" in
     universal) archs=(arm64 x86_64) ;;
     arm64|x86_64) archs=("$target") ;;
     *) echo 'target: universal, arm64 or x86_64' >&2; exit 2 ;;
 esac
-find_ci() { find "$1" -maxdepth 1 -iname "$2" | head -1; }
 ports=$(go run tools/listports.go)
 for pkg in pd pd2; do
     python3 tools/x86go.py --bindings "$pkg" "build/gen/$pkg" "$ports"
 done
-dx=$(find_ci "$game" DELUXE)
-python3 tools/x86go.py "$(find_ci "$dx" DDPCMAIN.EXE)" menu build/gen/menu --hook wait_frame,wait_frame+14,wait_keys_released+B,wait_key_down+B
-gofmt -w build/gen
+gofmt -w build/gen/{pd,pd2}/native.go
 build=build/macos-$target
 mkdir -p "$build"
 # The host, like the engine ABI, is shared with Pinball Fantasies (trilogy module).
@@ -60,4 +57,4 @@ codesign --force --sign - "$app"
 zip="$build/Pinball Dreams.zip"
 rm -f "$zip"
 ditto -c -k --keepParent "$app" "$zip"
-echo "built $app and $zip (private: they hold the translated game code)"
+echo "built $app and $zip"

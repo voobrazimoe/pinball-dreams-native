@@ -64,16 +64,13 @@ func (s *Sound) int66(m *Machine) {
 		}
 	case 0x12: // DS:DX module file name
 		path := m.path(c.DS, c.DX)
-		mod, err := s.load(path)
-		if err != nil {
+		if err := s.PlayModule(path); err != nil {
 			status = 1
 			if s.Log {
 				fmt.Fprintln(os.Stderr, "sound:", err)
 			}
 			break
 		}
-		s.Player = modplayer.New(mod)
-		s.Player.Jump = s.jump
 	}
 	if s.Log {
 		fmt.Fprintf(os.Stderr, "int66 frame %d AX=%04X BX=%04X CX=%04X DX=%04X\n", m.Frame, c.AX, c.BX, c.CX, c.DX)
@@ -112,6 +109,17 @@ func (s *Sound) jump(next int) int {
 		fmt.Fprintf(os.Stderr, "jump frame %d to %d, callback %d\n", s.m.Frame, next, al)
 	}
 	return al & 0x7F
+}
+
+// PlayModule starts a fresh player for a cached module.
+func (s *Sound) PlayModule(path string) error {
+	mod, err := s.load(path)
+	if err != nil {
+		return err
+	}
+	s.Player = modplayer.New(mod)
+	s.Player.Jump = s.jump
+	return nil
 }
 
 func (s *Sound) load(path string) (*modplayer.Module, error) {
