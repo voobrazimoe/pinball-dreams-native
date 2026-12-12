@@ -139,6 +139,21 @@ var flagsOut = map[string]string{
 // Video, palette writes and frame waits must not run twice. Compare
 // those externally, with separate machines and the same input.
 var unchecked = map[string]bool{
+	// The mixer cannot be rewound by copying CPU memory. TestTableAudio
+	// compares two independent players, including every frame of PCM.
+	"sound_driver_install":     true,
+	"sound_driver_exec":        true,
+	"sound_driver_init":        true,
+	"sound_driver_unload":      true,
+	"sound_driver_callback":    true,
+	"sound_timer_callback":     true,
+	"sound_driver_set_volume":  true,
+	"sound_driver_play_module": true,
+	"sound_driver_fade_volume": true,
+	"sound_driver_play_track":  true,
+	"sound_driver_play_music":  true,
+	"sound_driver_play_sample": true,
+
 	"flush_palette":         true,
 	"set_palette":           true,
 	"fill_palette":          true,

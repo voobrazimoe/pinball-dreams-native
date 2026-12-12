@@ -83,6 +83,21 @@ Tab switches to the next of the 8 tables.
 
 ## Sound
 
+The table programs use `internal/port/audio.go`. The two DOS driver
+installation entries select the built-in player without looking up
+SOUND.CFG or launching a child process. The timer updates the sprite
+rectangles and video callback, then processes one pending request per
+tick (fade, track, music or effect, in that order). The first jingle
+remembers the song position for the whole chain. The player calls
+`musicJump` when a pattern jumps.
+
+`TestTableAudio` compares a translated run from the source CD with an
+imported run using the ports. It checks every frame of 48 kHz stereo
+PCM, module position, volume, request queues and jingle state across all
+eight tables. It forces overlapping requests and fades before play.
+`TestLoadReloadQuit` checks the single close and contents of the high
+score file. Skipping SOUND.CFG changes the numeric DOS handle on exit.
+
 `internal/dos/sound.go` answers the game's calls to its sound driver
 (int 66h, the interface of the .SDR drivers, checked against SB16.SDR):
 12h loads the table's module, 10h moves to order BX (0-based) and returns
@@ -117,8 +132,8 @@ nor the other local assets belong in version control.
 The macOS build asks `tools/listports.go` for the names installed by
 `port.Install`. For both table programs `tools/x86go.py --ports` emits
 an oracle for ordinary recomp tests and a smaller variant selected by
-`-tags recomp,pdnative`. It omits 160 translated routine bodies per
-program. The latter still contains 96 translated entry points in each
+`-tags recomp,pdnative`. It omits 173 translated routine bodies per
+program. The latter still contains 83 translated entry points in each
 program, including helpers and routines with overlapping code. Some
 named operations have already been folded into higher-level ports.
 The Deluxe menu is still translated. The build still requires the three
@@ -195,7 +210,7 @@ runs it on every table.
 `internal/port/video.go` handles panel glyphs, VGA planes, the split line,
 screen start and frame waits. The palette port assembles the three banks
 for PD and loads all 256 entries together for PD2. The remaining setup,
-file, sound, sprite blit and mode-specific routines still need review.
+file, sprite blit and mode-specific routines still need review.
 
 Ported too, from the game states: `check_tilt` (nudges and the tilt),
 `plunger_update`, `scroll_follow_ball`, `scroll_update`,
@@ -282,8 +297,9 @@ see no frame (`wait_keys_released`, `wait_key_down`); the hooks there run
 a frame, so the host can deliver the keys.
 
 DOS keeps a current folder per drive. The machine runs the game from D:
-(the CD in the GOG setup): PD.EXE selects C:, changes to \DELUXE to load
-the sound driver, and goes back to D:, whose folder stays DREAMS1.
+(the CD in the GOG setup): the translated PD.EXE selects C:, changes to \DELUXE to load
+the sound driver, and goes back to D:, whose folder stays DREAMS1. The native table
+driver stays on D: throughout.
 
 Files the programs write (high scores on quitting a table, the options
 from the menu's F10 screen) go to `Programs.Saves`, flat by name
