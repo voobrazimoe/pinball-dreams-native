@@ -132,8 +132,8 @@ nor the other local assets belong in version control.
 The macOS build asks `tools/listports.go` for the names installed by
 `port.Install`. For both table programs `tools/x86go.py --ports` emits
 an oracle for ordinary recomp tests and a smaller variant selected by
-`-tags recomp,pdnative`. It omits 173 translated routine bodies per
-program. The latter still contains 83 translated entry points in each
+`-tags recomp,pdnative`. It omits 189 translated routine bodies per
+program. The latter still contains 67 translated entry points in each
 program, including helpers and routines with overlapping code. Some
 named operations have already been folded into higher-level ports.
 The Deluxe menu is still translated. The build still requires the three
@@ -149,6 +149,37 @@ the collision row index, DAC and CRTC at every tick and all four VGA
 planes at checkpoints. The private app omits the fallback for ported
 functions, so `PD_PORT=translated` applies only to oracle builds.
 
+## Table program and storage
+
+- `internal/port/program.go` selects the local table, clears working
+  memory, and dispatches through the imported 16-entry state table. It
+  also owns normal exit and failed startup. A command tail must select
+  slots 0 through 3. Other first characters now take the error path
+  instead of indexing beyond the table records. The engine supplies valid
+  slots for both direct launch and the Deluxe menu.
+- `internal/port/keyboard.go` handles raw make/break scancodes and E0
+  prefixes. The app still delivers host keys via `Machine.SetKey` and
+  `SetBinding`. No binding or timing changes are required.
+- `internal/port/storage.go` loads table detail layers, the playfield
+  picture, options and high scores. Ignition has no upper detail layer.
+  Reads cross segments in 32 KiB blocks. The machine retains its file
+  hooks, per-user overrides and allocator. Missing high scores come from
+  the imported data. Missing options use the same defaults as the host.
+  The menu's ball selector becomes a count only in the table's memory.
+
+`TestTableKeyboard` compares raw scancodes and interrupt returns.
+`TestTableStartupFailure` compares the exit and tick count with missing
+resources. `TestStorageRecords` checks both default and saved records.
+
+Of the 67 generated entry points per table program, 38 have names and
+29 have only addresses. In an instrumented engine test run against an
+imported Deluxe folder, 15 were reached in each program. These covered
+layer setup, lamps, display mode, playfield planes, flipper sprites and
+dirty rectangles. Other entries may still be needed by indirect calls
+or paths outside the test run. The next step is to remove the remaining
+display dependencies and verify each indirect target before dropping
+the table translator. Menu translation is a separate dependency.
+
 ## Replacing routines by hand
 
 In the oracle each named routine of the translation is a wrapper: if `x86.CPU.Ports`
@@ -159,7 +190,7 @@ game's memory in place, so it can replace routines one at a time:
 
 - `port.Install` puts the ports in. The engine always uses them
   (`PD_PORT=translated` turns them off); `pdrecomp -port` too.
-- `Ball.Check` runs every port and the translated routine on each call
+- `Ball.Check` runs each replayable port and its translated routine
   and reports any difference in memory, registers or the flags the callers
   read. `go test -tags recomp ./internal/port` plays three full games
   on each of the 8 tables with the check on (`-short`: one shorter game).
@@ -209,8 +240,8 @@ runs it on every table.
 
 `internal/port/video.go` handles panel glyphs, VGA planes, the split line,
 screen start and frame waits. The palette port assembles the three banks
-for PD and loads all 256 entries together for PD2. The remaining setup,
-file, sprite blit and mode-specific routines still need review.
+for PD and loads all 256 entries together for PD2. The remaining display
+setup, sprite blits and mode-specific routines still need review.
 
 Ported too, from the game states: `check_tilt` (nudges and the tilt),
 `plunger_update`, `scroll_follow_ball`, `scroll_update`,
@@ -263,8 +294,7 @@ plays on, and enters a high score on every table.
 
 The remaining state handlers are ported too. `state_load_table` coordinates
 table setup, the sound driver and palette, `state_reload` requests a new
-load, and `state_quit` saves scores before exit. File and driver routines
-still use their existing implementations. `TestLoadReloadQuit` compares
+load, and `state_quit` saves scores before exit. `TestLoadReloadQuit` compares
 two loads and a quit with the translation on every table, including the
 saved high scores.
 

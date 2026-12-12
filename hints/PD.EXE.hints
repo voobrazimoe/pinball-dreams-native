@@ -67,6 +67,7 @@ entry 0000:54AD
 entry 0000:54EF
 name 0000:0000 start ; program entry: memory, video mode 13h, main loop
 name 0000:0089 main_loop ; calls the handler of the current game state
+var 8475 work_start
 var 8A8A game_state ; index into the state handler table at DS:8188
 
 name 0000:0FA3 fatal_error_exit ; stops sound, switches to text mode and exits with an error
@@ -160,6 +161,11 @@ name 0000:4816 build_flipper_sprites ; reads the FLIPPERS.SPR headers and blits 
 name 0000:4863 blit_masked_sprite ; expands one masked sprite from the TABLE2M planes
 var 9A90 flippers_segment ; segment of the allocated FLIPPERS.SPR buffer
 var 9A94 table2m_segment ; segment of the allocated TABLE2M buffer
+var 80BC hiscore_path
+var 82FD hiscore_defaults
+var 845E options_path
+var 8095 table_paths
+var 80D3 table_extensions
 var 83B0 hiscore_table ; 4 tables x 4 records x 9 bytes
 var 9A96 options ; 13-byte DDPCOPTN.BIN options block
 var 8CEA table_palette_offset ; offset of the table palette in segment 0570
