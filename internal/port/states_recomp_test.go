@@ -3,7 +3,11 @@
 package port
 
 import (
+	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"sort"
 	"testing"
 
@@ -131,6 +135,98 @@ func TestStatesForced(t *testing.T) {
 					}
 				}
 				t.Logf("%d frames, calls %v", len(a), calls)
+			})
+		}
+	}
+}
+
+// At the first attract dispatch request a reload and at the second request a
+// quit. Let the original dispatcher run both transitions and the DOS exit.
+func TestLoadReloadQuit(t *testing.T) {
+	for _, p := range programs(t) {
+		for table := 0; table < 4; table++ {
+			t.Run(fmt.Sprintf("%s-%d", p.label, table), func(t *testing.T) {
+				type result struct {
+					states    []string
+					snapshots []map[string]uint16
+					scores    []byte
+				}
+				run := func(ported bool) result {
+					m, err := dos.Load(p.exe, p.prog, table)
+					if err != nil {
+						t.Fatal(err)
+					}
+					m.Saves = t.TempDir()
+					if ported {
+						if _, err := Install(m.C, p.prog); err != nil {
+							t.Fatal(err)
+						}
+					}
+					c := m.C
+					if c.Ports == nil {
+						c.Ports = map[uint16]func(){}
+					}
+					var out result
+					for _, name := range []string{"state_load_table", "state_reload", "state_quit"} {
+						a := p.prog.Names[name]
+						f := c.Ports[a]
+						if ported && f == nil {
+							t.Fatalf("missing port for %s", name)
+						}
+						if !ported {
+							f = c.Orig[a]
+						}
+						c.Ports[a] = func() {
+							f()
+							out.states = append(out.states, name)
+							vars := map[string]uint16{}
+							for n, off := range p.prog.Vars {
+								vars[n] = c.RW(m.DataSeg, off)
+							}
+							out.snapshots = append(out.snapshots, vars)
+						}
+					}
+					visits := 0
+					c.Ports[p.prog.Names["state_attract"]] = func() {
+						visits++
+						next := uint16(0)
+						if visits == 1 {
+							next = 11
+						}
+						if visits > 2 {
+							t.Fatal("unexpected attract visit")
+						}
+						c.WW(m.DataSeg, p.prog.Vars["game_state"], next)
+						c.Ret = c.Pop()
+					}
+					why, err := m.Run()
+					if err != nil || why != "exit 0" {
+						t.Fatalf("exit: %s (%v)", why, err)
+					}
+					if !slices.Equal(out.states, []string{"state_load_table", "state_reload", "state_load_table", "state_quit"}) {
+						t.Fatalf("state calls %v", out.states)
+					}
+					scores := "HISCORES.PD1"
+					if p.label == "PD2" {
+						scores = "HISCORES.PD2"
+					}
+					out.scores, err = os.ReadFile(filepath.Join(m.Saves, scores))
+					if err != nil || len(out.scores) == 0 {
+						t.Fatalf("save %s: %v", scores, err)
+					}
+					return out
+				}
+				want, got := run(false), run(true)
+				for i, vars := range want.snapshots {
+					for n, v := range vars {
+						if w := got.snapshots[i][n]; v != w {
+							t.Errorf("%s (%d), %s: translated %04X, ported %04X", want.states[i], i, n, v, w)
+						}
+					}
+				}
+				if !bytes.Equal(want.scores, got.scores) {
+					t.Error("saved high scores differ")
+				}
 			})
 		}
 	}

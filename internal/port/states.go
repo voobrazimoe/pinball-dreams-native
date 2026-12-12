@@ -503,3 +503,37 @@ func (b *Ball) servePanelText() {
 	}
 	b.call("show_text")
 }
+
+// stateLoadTable prepares the selected playfield with the display disabled,
+// installs sound, then makes the table palette visible for attract mode.
+func (b *Ball) stateLoadTable() {
+	c, v := b.c, &b.v
+	for _, name := range []string{"video_display_off", "load_table_files", "table_setup",
+		"init_table_lamps", "index_flipper_shapes", "init_playfield", "video_display_off", "hiscore_texts"} {
+		b.call(name)
+	}
+	b.wb(v.musicAll, 0)
+	b.ww(v.gameState, 2)
+	b.ww(v.videoCallback, b.names["flush_palette"])
+	b.call("sound_driver_install")
+	if !c.CF {
+		b.call("sound_driver_init")
+	}
+	if c.CF {
+		b.call("fatal_error_exit")
+		return
+	}
+	c.AX = b.lampSeg
+	c.ES = c.AX
+	c.SI = b.rw(v.tablePaletteOffset)
+	b.call("set_palette")
+	b.call("video_display_on")
+	b.ww(v.tableStartWord, 0x5208)
+}
+
+func (b *Ball) stateReload() { b.ww(b.v.gameState, 1) }
+
+func (b *Ball) stateQuit() {
+	b.call("save_hiscores")
+	b.ww(b.v.gameState, 10)
+}

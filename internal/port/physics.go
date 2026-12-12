@@ -61,9 +61,10 @@ func (b *Ball) callAt(addr uint16) {
 
 // vars are the data segment offsets of the state, by hints name.
 type vars struct {
-	ballX, ballY, ballDX, ballDY uint16
-	stepX, stepY, dirX, dirY     uint16 // pixels to cross and their direction
-	stepsLeft, walk              uint16
+	tablePaletteOffset, videoCallback, tableStartWord uint16
+	ballX, ballY, ballDX, ballDY                      uint16
+	stepX, stepY, dirX, dirY                          uint16 // pixels to cross and their direction
+	stepsLeft, walk                                   uint16
 
 	flippersOff, keyState, keyLeft, keyRight uint16
 	leftFlipper, rightFlipper                uint16 // speed, angle, frame, drawn frame
@@ -156,6 +157,7 @@ var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_upd
 	"check_hole_capture", "check_hole_capture_2", "check_hole_capture_3", "set_bonus_multiplier_2", "set_bonus_multiplier_3", "set_bonus_multiplier_4", "set_bonus_multiplier_5", "set_bonus_multiplier_6", "set_bonus_multiplier_7", "set_bonus_multiplier_8", "set_bonus_multiplier_9", "set_bonus_multiplier_10", "lamp_on_color", "copy_palette_entry", "reset_locks",
 	"show_text", "show_player_score", "show_total_score", "show_tally_score", "play_message", "play_idle_message", "tally_bonus", "tally_step",
 	"light_groups_clear_forced", "reset_modes_for_ball", "reset_triggers_for_ball", "reset_modes_for_game", "reset_triggers_for_game", "check_tilt", "plunger_update", "scroll_follow_ball", "scroll_update",
+	"state_load_table", "state_quit", "state_reload",
 	"prepare_ball", "light_groups_clear_all", "state_tilt", "state_ball_lost", "end_of_ball_bonus", "add_count_points", "state_serve_ball", "state_ball_held", "serve_panel_text", "state_attract", "attract_keys", "attract_step", "tour_scroll", "attract_scroll", "show_scroll", "attract_lights_step", "light_refresh_attract", "new_game", "clear_record_scores", "reset_players", "clear_shown_lights", "table_game_start", "state_game_over", "check_high_scores", "hiscore_texts", "table_setup", "table_setup_0", "table_setup_1", "table_setup_2", "table_setup_3", "state_pause", "confirm_quit", "enter_high_score", "insert_high_score", "compare_score", "enter_initials", "clear_keyboard_state", "state_play", "serve_next_ball", "next_player_or_game_over", "reset_ball_state", "clear_target_lights", "clear_target_lights_of", "table_ball_start", "clear_mode_timers", "reset_lamp_palette", "mode_routine_none", "mode_routine_none_2", "mode_routine_none_3", "mode_routine_none_4"}
 
 // Install replaces the routines of the program bound to c, using the
@@ -269,6 +271,9 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		"plunger_update":            b.plungerUpdate,
 		"scroll_follow_ball":        b.scrollFollowBall,
 		"scroll_update":             b.scrollUpdate,
+		"state_load_table":          b.stateLoadTable,
+		"state_quit":                b.stateQuit,
+		"state_reload":              b.stateReload,
 		"prepare_ball":              b.prepareBall,
 		"reset_ball_state":          b.resetBallState,
 		"clear_target_lights":       b.clearTargetLights,
@@ -418,6 +423,7 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.scrollPos, "scroll_pos"}, {&v.scrollPosHi, "scroll_pos_hi"}, {&v.scrollSpeed, "scroll_speed"}, {&v.scrollSpeedHi, "scroll_speed_hi"}, {&v.screenMode, "screen_mode"}, {&v.screenStart, "screen_start"},
 		{&v.startX, "ball_start_x"}, {&v.startY, "ball_start_y"}, {&v.difficulty, "difficulty"}, {&v.ballFlag9E, "ball_flag_9e"}, {&v.ballFlag9B, "ball_flag_9b"}, {&v.table1Start, "table1_start_trigger"}, {&v.table3Start, "table3_start_trigger"}, {&v.table3Mode, "table3_start_mode"}, {&v.paletteColors, "palette_color_count"}, {&v.ballsPerGame, "balls_per_game"}, {&v.ballsPlayed, "balls_played"},
 		{&v.musicAll, "music_request"},
+		{&v.tablePaletteOffset, "table_palette_offset"}, {&v.videoCallback, "video_callback"}, {&v.tableStartWord, "table_start_word"},
 		{&v.tiltText, "tilt_text"},
 		{&v.lastPlayer, "last_player"}, {&v.countLeft, "count_left"}, {&v.countStep, "count_step"}, {&v.countPoints, "count_points"}, {&v.finalText, "final_score_text"}, {&v.multiplierText, "multiplier_text"},
 		{&v.heldText, "held_text"}, {&v.savedScore, "saved_score"}, {&v.lostMessage, "lost_message"}, {&v.countMessage, "count_message"}, {&v.countWidth, "msg_count_width"},

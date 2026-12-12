@@ -163,6 +163,10 @@ var 8CEA table_palette_offset ; offset of the table palette in segment 0570
 var 8188 state_table ; 16 near pointers, one handler per game state
 name 0000:4F39 state_quit ; state 0: saves the high scores and goes to state 0Ah (exit_program)
 name 0000:009F state_load_table ; state 1: loads the table files, sets up the playfield, starts the sound driver and the palette, then state 2
+name 0000:0E2C init_table_lamps
+name 0000:1A45 index_flipper_shapes
+var 845A video_callback
+var 845C table_start_word ; set to 5208h after enabling the display
 name 0000:00EB state_attract ; state 2: resets the table and runs the attract mode; goes to state 3 when a game starts (0000:0215)
 name 0000:04E6 state_serve_ball ; state 3: the jingles and the ball put in the plunger lane, then state 5
 name 0000:041F state_ball_held ; state 4: entered from check_hole_capture when a hole or lock takes the ball (not traced further)
