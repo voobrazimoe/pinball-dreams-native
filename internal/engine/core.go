@@ -11,6 +11,7 @@ import (
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/overlay"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/storage"
 
+	"pinballdreams/internal/install"
 	"pinballdreams/internal/options"
 )
 
@@ -50,9 +51,16 @@ type Core struct {
 	seed        string // the game's DELUXE folder, for the options record
 }
 
-// LoadCore starts the Deluxe menu when the build has it and the game has
-// DELUXE, else the table played last of the game in data.
+// LoadCore starts the edition's selector, or the last table when the
+// selector is disabled. A standalone import has only four table slots.
 func LoadCore(progs Programs, data, state string, ns int64) (*Core, error) {
+	id := install.Standalone(data)
+	if id != 0 && state != "" {
+		state = filepath.Join(state, "DOS"+strconv.Itoa(id))
+		if err := os.MkdirAll(state, 0700); err != nil {
+			return nil, err
+		}
+	}
 	if progs.Saves == "" {
 		progs.Saves = state // flat beside fullscreen.cfg, as in Fantasies
 	}
@@ -64,12 +72,22 @@ func LoadCore(progs Programs, data, state string, ns int64) (*Core, error) {
 			}
 		}
 	}
-	if (progs.Menu.Run != nil || progs.Menu.New != nil) && os.Getenv("PD_MENU") != "off" {
+	table := savedTable(state)
+	if id != 0 {
+		if os.Getenv("PD_MENU") != "off" {
+			e, err := loadStandalone(progs, data, id, ns)
+			if err != nil {
+				return nil, err
+			}
+			return newCore(e, data, state, ns), nil
+		}
+		table = (id-1)*4 + table%4
+	} else if (progs.Menu.Run != nil || progs.Menu.New != nil) && os.Getenv("PD_MENU") != "off" {
 		if e, err := LoadMenu(progs, data, ns); err == nil {
 			return newCore(e, data, state, ns), nil
 		}
 	}
-	e, err := Load(progs, data, savedTable(state), ns)
+	e, err := Load(progs, data, table, ns)
 	if err != nil {
 		return nil, err
 	}

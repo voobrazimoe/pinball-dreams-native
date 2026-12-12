@@ -39,15 +39,14 @@ var programs = engine.Programs{
 var app = storage.App{Folder: "pinballdreams", WindowsFolder: "PinballDreams"}
 
 // importDialog is the first start without the game, as in Fantasies:
-// import the original files (an unpacked CD or a GOG installation with
-// game.gog) into the app's storage, or quit. There is no bundled demo.
+// import the original files from a DOS, CD or GOG installation into the app's storage, or quit. There is no bundled demo.
 var importDialog = launch.Game{
 	Title: "Pinball Dreams",
-	Text: "Pinball Dreams needs the original Pinball Dreams Deluxe files.\n\n" +
-		"Import them from the GOG installation (the folder with game.gog)\n" +
-		"or from the CD (the folder with DELUXE, DREAMS1 and DREAMS2).\n" +
-		"They are copied into the game's own storage; the originals stay unchanged.",
-	PickTitle: "Choose the Pinball Dreams Deluxe folder (GOG installation or CD)",
+	Text: "Pinball Dreams needs the original files.\n\n" +
+		"Choose an unpacked DOS folder with PD.EXE or PD2.EXE,\n" +
+		"a GOG installation with game.gog or a Deluxe CD folder.\n" +
+		"The originals stay unchanged.",
+	PickTitle: "Choose the Pinball Dreams folder",
 	Copy:      install.Copy,
 	Validate:  install.CheckSource,
 }
@@ -64,12 +63,12 @@ func gameDir(explicit, storageDir string) (string, error) {
 		if install.Complete(dir) {
 			return dir, nil
 		}
-		// a GOG installation is imported once, then played from storage
+		// Keep each episode separate even if Deluxe is already installed.
 		imported := filepath.Join(storageDir, "Data")
-		if install.Complete(imported) {
-			return imported, nil
+		if id := install.SourceID(dir); id != 0 {
+			imported += fmt.Sprintf("-DOS%d", id)
 		}
-		if err := launch.Import(importDialog, dir, imported); err != nil {
+		if err := install.EnsureImport(dir, imported); err != nil {
 			return "", fmt.Errorf("%s: %w", explicit, err)
 		}
 		return imported, nil
@@ -90,7 +89,7 @@ func gameDir(explicit, storageDir string) (string, error) {
 }
 
 func run() error {
-	dataFlag := flag.String("data-dir", "", "Pinball Dreams Deluxe folder (DELUXE, DREAMS1, DREAMS2) or a GOG installation with game.gog")
+	dataFlag := flag.String("data-dir", "", "unpacked DOS, Deluxe CD, GOG or imported game folder")
 	game := flag.String("game", "", "same as -data-dir")
 	configDir := flag.String("config-dir", "", "folder for settings, high scores and the imported game (default: userdata beside the program)")
 	duration := flag.Duration("duration", 0, "close after this long (smoke tests)")

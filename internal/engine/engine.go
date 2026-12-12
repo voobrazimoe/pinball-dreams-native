@@ -34,7 +34,7 @@ const (
 	ModePaused  = 6
 	ModeGameEnd = 8
 	ModeQuit    = 11
-	ModeMenu    = 12 // the Deluxe menu
+	ModeMenu    = 12 // table selector
 	TableCount  = 8
 	TickHz      = 70.086 // VGA 400-line refresh; the driver's timer follows it
 	SampleRate  = 48000
@@ -168,6 +168,15 @@ func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Mac
 	}
 	m.Sound = dos.NewSound()
 	m.Saves, m.OnSave, m.OnRead = e.progs.Saves, e.progs.OnSave, e.readOptions
+	if m.Selector != nil {
+		m.OnRead = func(name string, b []byte) {
+			e.readOptions(name, b)
+			// These editions have no 350-line CRTC tables.
+			if name == "DDPCOPTN.BIN" && len(b) == 13 {
+				b[12] = 1
+			}
+		}
+	}
 	// A private release omits the translated copies of ported routines.
 	// Only oracle builds can honor the translation-only debug switch.
 	oracle := m.C.Orig[prog.Names["ball_frame"]] != nil
@@ -357,7 +366,11 @@ func (e *Engine) SetAction(a Action, down bool) error {
 // Tab switches to the next table, on the host's clock of the last Advance.
 func (e *Engine) Key(code uint8) {
 	if code == 0x0F && e.menu == nil {
-		e.SetTable((e.table+1)%TableCount, e.now)
+		next := (e.table + 1) % TableCount
+		if e.m.Selector != nil {
+			next = (e.table/4)*4 + (e.table+1)%4
+		}
+		e.SetTable(next, e.now)
 		return
 	}
 	if code == 0x1C && !e.ended && e.m != e.menu {

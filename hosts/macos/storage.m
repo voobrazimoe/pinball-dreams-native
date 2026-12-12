@@ -4,21 +4,13 @@
 // The importer returns an allocated error message or NULL on success.
 extern char *pd_import_new(const char *source, const char *destination);
 
+extern int pd_dos_source(const char *folder);
+extern int pd_game_ready(const char *folder);
+
 static NSString *const folderPreference=@"GameFolder";
 
-static NSString *child(NSString *folder,NSString *name) {
-    for (NSString *entry in [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:nil])
-        if ([entry caseInsensitiveCompare:name]==NSOrderedSame)
-            return [folder stringByAppendingPathComponent:entry];
-    return nil;
-}
-static BOOL has(NSString *folder,NSString *sub,NSString *file) {
-    NSString *dir=child(folder,sub);
-    return dir && child(dir,file);
-}
 static BOOL pd_valid_game_folder(NSString *folder) {
-    return folder && (has(folder,@"DREAMS1",@"PD.PDA") || has(folder,@"DREAMS1",@"PD.EXE"))
-                  && (has(folder,@"DREAMS2",@"PD2.PDA") || has(folder,@"DREAMS2",@"PD2.EXE"));
+    return folder.length && pd_game_ready(folder.fileSystemRepresentation);
 }
 BOOL pf_storage_prepare(NSString **data,NSString **state,NSError **error) {
     NSFileManager *fm=NSFileManager.defaultManager;
@@ -31,33 +23,37 @@ BOOL pf_storage_prepare(NSString **data,NSString **state,NSError **error) {
                         attributes:@{NSFilePosixPermissions:@0700} error:error]) return NO;
     NSString *saved=[NSUserDefaults.standardUserDefaults stringForKey:folderPreference];
     NSString *env=NSProcessInfo.processInfo.environment[@"PD_GAME_DIR"];
-    if (pd_valid_game_folder(env)) { *data=env; return YES; }
-    NSString *imported=[root stringByAppendingPathComponent:@"Data"];
-    if (pd_valid_game_folder(imported)) { *data=imported; return YES; }
-    NSString *folder=pd_valid_game_folder(saved) ? saved : nil;
+    NSString *standard=[root stringByAppendingPathComponent:@"Data"];
+    BOOL choose=([NSEvent modifierFlags] & NSEventModifierFlagOption)!=0;
+    NSString *folder=env.length ? env : nil;
+    if (!folder && !choose) {
+        if (pd_valid_game_folder(saved)) { *data=saved; return YES; }
+        if (pd_valid_game_folder(standard)) { *data=standard; return YES; }
+    }
     while (YES) {
         if (!folder) {
             NSOpenPanel *panel=[NSOpenPanel openPanel];
             panel.canChooseDirectories=YES; panel.canChooseFiles=NO; panel.allowsMultipleSelection=NO;
-            panel.message=@"Choose your Pinball Dreams Deluxe CD folder, GOG installation or imported data.";
+            panel.message=@"Choose an unpacked DOS game, Deluxe CD, GOG installation or imported data.";
             panel.prompt=@"Choose";
             if ([panel runModal]!=NSModalResponseOK) return NO;
             folder=panel.URL.path;
         }
-        // Already imported folders can be used in place.
-        if (has(folder,@"DREAMS1",@"PD.PDA") && has(folder,@"DREAMS2",@"PD2.PDA")) {
-            [NSUserDefaults.standardUserDefaults setObject:folder forKey:folderPreference];
+        if (pd_valid_game_folder(folder)) {
+            if (!env.length) [NSUserDefaults.standardUserDefaults setObject:folder forKey:folderPreference];
             *data=folder;
             return YES;
         }
+        int idNumber=pd_dos_source(folder.fileSystemRepresentation);
+        NSString *imported=idNumber ? [standard stringByAppendingFormat:@"-DOS%d",idNumber] : standard;
         char *failure=pd_import_new(folder.fileSystemRepresentation,imported.fileSystemRepresentation);
         if (!failure) {
-            [NSUserDefaults.standardUserDefaults setObject:imported forKey:folderPreference];
+            if (!env.length) [NSUserDefaults.standardUserDefaults setObject:imported forKey:folderPreference];
             *data=imported;
             return YES;
         }
         NSAlert *alert=[NSAlert new];
-        alert.messageText=@"Could not import Pinball Dreams Deluxe";
+        alert.messageText=@"Could not import Pinball Dreams";
         alert.informativeText=[NSString stringWithUTF8String:failure];
         free(failure);
         folder=nil;

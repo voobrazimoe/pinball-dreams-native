@@ -10,7 +10,7 @@ source is made from the player's own copy each time, into `build/`.
 
 ## Play from a local import
 
-The Deluxe data importer accepts the supported GOG installation (with
+The Deluxe importer accepts the supported GOG installation (with
 `game.gog`) or an unpacked CD. Pick it once on macOS, or create a new
 folder from the command line.
 
@@ -25,6 +25,29 @@ are needed for the one-time import and optional reference comparisons.
     tools/build_macos.sh universal
 
 See [build and verification](docs/recomp.md).
+
+### Standalone DOS editions
+
+Pinball Dreams and Pinball Dreams II each work on their own. Extract the
+archive first. Pick the folder containing `PD.EXE` or `PD2.EXE`, the tables
+and the music. Each supported revision imports its own selector, score
+screen, fonts, messages, rules, four tables and MODs. The original program
+is needed once. Keep the two imports in different folders.
+
+    go run ./cmd/pdimport "/path/to/Dreams" "/path/to/imported-dos1"
+    go run ./cmd/pdimport "/path/to/Dreams2" "/path/to/imported-dos2"
+
+Hold Option while starting the macOS app to choose another edition. It
+keeps the previous imports. `PD_GAME_DIR` selects a folder for one launch.
+On Windows and Linux use `-data-dir`. Scores and game options are separate
+for each DOS edition. F1–F4 select a table, Space switches between the
+selector and high scores, and Esc leaves the selector. During play Esc
+returns to attract mode, where Esc and Y return to the selector.
+
+The standalone path starts at the selector in 320×200. The DOS startup
+slides and sound setup are skipped. The tracker plays the original samples
+in Dreams I at the nearest supported note. Other executable revisions and
+Amiga disks require separate importers. See [DOS layouts and tests](docs/standalone.md).
 
 ## Stage 1: source from the programs
 

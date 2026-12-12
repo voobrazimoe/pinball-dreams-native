@@ -1,4 +1,4 @@
-// Command pdimport creates an EXE-free data folder from a local Deluxe installation.
+// Command pdimport creates an EXE-free data folder from a local DOS or Deluxe installation.
 package main
 
 import (
