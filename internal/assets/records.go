@@ -72,6 +72,7 @@ func Find(dir, name string) (string, error) {
 // Image holds the initial memory and stack parameters for a port.
 type Image struct {
 	Selector              *Selector
+	EffectPeriods         [4]uint16
 	Bytes                 []byte
 	SS, SP, Extra, CS, IP uint16
 }

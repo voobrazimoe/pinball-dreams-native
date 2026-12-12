@@ -157,7 +157,7 @@ func Copy(source, stage string) error {
 				}
 			}
 		}
-		return nil
+		return e.copyDOSIntro(dir, filepath.Join(stage, e.folder))
 	}
 	if err := stageFiles(source, stage); err != nil {
 		return err

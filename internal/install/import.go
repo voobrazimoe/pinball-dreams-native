@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"pinballdreams/internal/assets"
 )
 
 // ImportNew builds a sibling staging tree so incomplete data never becomes
@@ -31,8 +32,19 @@ func ImportNew(src, dst string) error {
 // EnsureImport reuses an existing local import only for the same edition.
 // Never replace a different game or ignore an invalid folder selection.
 func EnsureImport(src, dst string) error {
-	if Imported(dst) && Standalone(dst) == SourceID(src) {
-		return CheckSource(src)
+	id := SourceID(src)
+	if Imported(dst) && Standalone(dst) == id {
+		if err := CheckSource(src); err != nil {
+			return err
+		}
+		if id != 0 {
+			e := editions[id-1]
+			folder := find(dst, e.folder)
+			if find(folder, assets.DOSIntroFolder) == "" {
+				return e.copyDOSIntro(src, folder)
+			}
+		}
+		return nil
 	}
 	return ImportNew(src, dst)
 }

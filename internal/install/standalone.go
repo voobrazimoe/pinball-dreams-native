@@ -101,6 +101,9 @@ func (e edition) importDOS(src, stage string) error {
 			return err
 		}
 	}
+	if err := e.copyDOSIntro(src, dir); err != nil {
+		return err
+	}
 	// Dreams II may append four bytes to the 16 nine-byte records.
 	if p := find(src, "HISCORES"); p != "" {
 		scores, err := os.ReadFile(p)

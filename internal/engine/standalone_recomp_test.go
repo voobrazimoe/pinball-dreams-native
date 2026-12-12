@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"pinballdreams/internal/assets"
 	"pinballdreams/internal/install"
 	"pinballdreams/internal/options"
 )
@@ -26,6 +27,15 @@ func TestStandaloneDOS(t *testing.T) {
 			data, state := filepath.Join(t.TempDir(), "Data"), t.TempDir()
 			if err := install.ImportNew(source, data); err != nil {
 				t.Fatal(err)
+			}
+			// Upgrade an import made before startup records were supported.
+			folder := filepath.Join(data, fmt.Sprintf("DREAMS%d", id))
+			startup := filepath.Join(folder, assets.DOSIntroFolder)
+			if err := os.Rename(startup, filepath.Join(t.TempDir(), "old-intro")); err != nil {
+				t.Fatal(err)
+			}
+			if !install.Imported(data) {
+				t.Fatal("old import no longer recognized")
 			}
 			if err := install.EnsureImport(source, data); err != nil {
 				t.Fatal(err)
@@ -49,6 +59,7 @@ func TestStandaloneDOS(t *testing.T) {
 			}
 			data = copyDir
 			p := tablePrograms()
+			testDOSOpening(t, p, data, state, id)
 			c, err := LoadCore(p, data, state, epoch)
 			if err != nil {
 				t.Fatal(err)
@@ -129,5 +140,74 @@ func TestStandaloneDOS(t *testing.T) {
 				t.Fatal("Tab crossed editions")
 			}
 		})
+	}
+}
+
+func testDOSOpening(t *testing.T, p Programs, data, state string, id int) {
+	t.Helper()
+	p.Intro = true
+	c, err := LoadCore(p, data, state, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	e := c.e
+	if !e.intro || e.m.Sound.Player == nil {
+		t.Fatal("missing startup slides or music")
+	}
+	path, _, err := e.exe(e.table)
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := "PD.EXE"
+	if id == 2 {
+		program = "PD2.EXE"
+	}
+	opening, err := loadDOSIntro(path, program)
+	if err != nil || opening == nil {
+		t.Fatalf("startup data: %v", err)
+	}
+	audible := false
+	clock := testClock{now: epoch, step: func(now int64) {
+		e.Advance(now, func(pcm []byte) {
+			if audible {
+				return
+			}
+			for _, sample := range pcm {
+				if sample != 0 {
+					audible = true
+					break
+				}
+			}
+		})
+	}}
+	fade := 16 * id
+	for i, slide := range assets.DOSIntroSlides(program) {
+		if i > 0 {
+			prev := opening.slides[i-1]
+			for range 2*fade + prev.HoldFrames {
+				clock.now = e.next() + 100
+				clock.step(clock.now)
+			}
+		}
+		for j, want := range opening.pictures[i] {
+			if got := e.m.VGA.Planes[j&3][j>>2]; got != want {
+				t.Fatalf("%s pixel %d differs", slide.File, j)
+			}
+		}
+	}
+	if !audible {
+		t.Fatal("intro music is silent")
+	}
+	for tries := 0; tries < 200 && e.intro && e.Frame().Rect.Dx() != 640; tries++ {
+		clock.run(sec / 20)
+	}
+	if !e.intro || e.Frame().Rect.Dx() != 640 || e.Frame().Rect.Dy() != 200 {
+		t.Fatal("credits failed to scroll in 640x200")
+	}
+	e.Key(0x39)
+	clock.run(sec)
+	if !e.InMenu() {
+		t.Fatal("Space did not skip credits to the selector")
 	}
 }

@@ -100,6 +100,7 @@ func unpackStandalone(name string, b []byte) Image {
 	copy(x[alphabet:], chunks[5])
 	copy(x[defaults:], chunks[6])
 	copy(x[options:], "DDPCOPTN.BIN")
+	var effectPeriods [4]uint16
 	if second {
 		rebase(callSites2, -4)
 		rebase(textSites2, 0x78)
@@ -111,7 +112,7 @@ func unpackStandalone(name string, b []byte) Image {
 		rebase(specialSites1, -0x28)
 		rebase(textSites1, 0xb6)
 		rebase(spriteSites1, -lampDelta)
-		standaloneMusic(data[music:], chunks[8], chunks[9], chunks[10])
+		effectPeriods = standaloneMusic(data[music:], chunks[8], chunks[9], chunks[10])
 	}
 	for i := range 8 {
 		adjust(queue-128+2*i, -playerDelta)
@@ -150,20 +151,18 @@ func unpackStandalone(name string, b []byte) Image {
 		palette = 0x2db8
 	}
 	selector := &Selector{Font: chunks[0][:6400], Palette: chunks[0][palette:][:1536], Positions: chunks[7], Alphabet: chunks[len(chunks)-2], Captions: chunks[len(chunks)-1]}
-	return Image{Bytes: data, SS: layout.SS, SP: layout.SP, Extra: layout.Extra, Selector: selector}
+	return Image{Bytes: data, SS: layout.SS, SP: layout.SP, Extra: layout.Extra, Selector: selector, EffectPeriods: effectPeriods}
 }
 
-// Dreams 1 stores MOD orders and sample numbers in separate banks. Its
-// mixer uses a period per table. Choose the closest note supported by
-// the shared tracker. Keep the original module and order numbers intact.
-func standaloneMusic(out, tracks, index, effects []byte) {
+// Dreams I stores MOD orders and sample numbers in separate banks.
+func standaloneMusic(out, tracks, index, effects []byte) (periods [4]uint16) {
 	word := func(b []byte, off int) int { return int(binary.LittleEndian.Uint16(b[off:])) }
 	put := func(off, v int) { binary.LittleEndian.PutUint16(out[off:], uint16(v)) }
 	for i := range 4 {
 		module := 0x2d + i*11
 		put(13+4*i, module)
 		copy(out[module:], fmt.Sprintf("LEVEL%d.MOD", i+1))
-		out[15+4*i] = index[8+i]
+
 		out[16+4*i] = index[12+i]
 		put(0x3b2+2*i, int(index[12+i]))
 		start := word(index, 2*i) - word(index, 0)
@@ -171,6 +170,7 @@ func standaloneMusic(out, tracks, index, effects []byte) {
 		if i < 3 {
 			end = word(index, 2*i+2) - word(index, 0)
 		}
+		out[15+4*i] = tracks[start]
 		dest := 0x302 + i*41
 		put(0x3a6+i*2, dest)
 		copy(out[dest:], tracks[start:end])
@@ -181,17 +181,11 @@ func standaloneMusic(out, tracks, index, effects []byte) {
 		}
 		dest = 0x9a + 4*sample
 		put(0x3ba+i*2, dest)
-		period := word(effects, 8+2*i)
-		note := byte(14)
-		if period < 395 {
-			note = 15
-		}
-		if period < 320 {
-			note = 19
-		}
+		periods[i] = uint16(word(effects, 8+2*i))
 		for _, id := range effects[16+sample : 16+stop] {
-			out[dest], out[dest+1], out[dest+2], out[dest+3] = note, 64, id, 4
+			out[dest], out[dest+1], out[dest+2], out[dest+3] = 0, 64, id, 4
 			dest += 4
 		}
 	}
+	return periods
 }
