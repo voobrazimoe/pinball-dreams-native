@@ -180,7 +180,7 @@ back to the built-in table at `DS:82FD` when the file is missing.
     06h  word  key binding 2
     08h  word  key binding 3
     0Ah  word  key binding 4
-    0Ch  byte  video mode: 2 = 320x400, otherwise 320x200
+    0Ch  byte  video mode: 2 = 320x350, otherwise 320x200
 
 A key binding is a 16-bit value: the low byte is the index into the
 `key_state` byte array and the high byte is the bit mask tested there.

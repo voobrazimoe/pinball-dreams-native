@@ -148,6 +148,10 @@ func TestMousePlunger(t *testing.T) {
 	if !e.MousePlunger() {
 		t.Fatal("no ball in the lane for the mouse")
 	}
+	e.MouseMove(40, 0)
+	if e.mouseHeld {
+		t.Fatal("horizontal motion engaged the plunger")
+	}
 	e.MouseMove(0, 40)
 	run(sec / 2)
 	if pull := e.m.C.RW(e.m.DataSeg, pd.Vars["plunger_pull"]); pull == 0 {
