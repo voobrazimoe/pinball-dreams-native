@@ -17,10 +17,13 @@ folder from the command line.
     go run ./cmd/pdimport "/path/to/Deluxe" "/path/to/imported-game"
 
 The new folder has the menu, eight tables, original intro and any available
-OGG tracks. It does not need the DOS executables. Both table programs and
-the playfield viewer use the imported records. Building the private macOS
-app requires only DELUXE/DDPCMAIN.EXE for the menu. PD.EXE and PD2.EXE
-are used for first import and optional reference comparisons.
+OGG tracks. It does not need the DOS executables. The selector, both table programs and
+the playfield viewer use the imported records. Building the macOS app
+requires Go, Python 3 and the Xcode command line tools. The game files
+are needed for the one-time import and optional reference comparisons.
+
+    tools/build_macos.sh universal
+
 See [build and verification](docs/recomp.md).
 
 ## Stage 1: source from the programs

@@ -64,7 +64,7 @@ func LoadCore(progs Programs, data, state string, ns int64) (*Core, error) {
 			}
 		}
 	}
-	if progs.Menu.New != nil && os.Getenv("PD_MENU") != "off" {
+	if (progs.Menu.Run != nil || progs.Menu.New != nil) && os.Getenv("PD_MENU") != "off" {
 		if e, err := LoadMenu(progs, data, ns); err == nil {
 			return newCore(e, data, state, ns), nil
 		}

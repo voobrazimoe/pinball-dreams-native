@@ -1,0 +1,255 @@
+package deluxe
+
+import (
+	"encoding/binary"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"pinballdreams/internal/options"
+)
+
+type panel struct {
+	*menu
+	layout, icons, background, record []byte
+	pixels                            [320 * 200]byte
+	order                             [48 * 24]int
+}
+
+func (m *menu) options() error {
+	p := &panel{
+		menu: m, layout: m.segment(0xc6e),
+		icons:      file(m.Dir, "DDPCICON.SPR"),
+		background: file(m.Dir, "DDPCBKGD.VGA"),
+		record:     m.record(options.Name, options.Defaults),
+	}
+	if len(p.background) != 64000 || len(p.icons) < 16474 {
+		return fmt.Errorf("invalid options artwork")
+	}
+	for i := range 15 {
+		off := word(p.icons, 2*i)
+		if off+4+48*24 > len(p.icons) {
+			return fmt.Errorf("invalid icon %d", i)
+		}
+	}
+	m.VGA.Mode13()
+	m.NextFrame()
+	clear(m.VGA.DAC[:])
+	p.shuffle()
+	m.centerPointer(184)
+	m.NextFrame()
+	p.draw()
+	pal := p.layout[0x301:]
+	m.fade(pal, true, 256, m.NextFrame)
+	hover, phase := -1, 0
+	held := false
+	for {
+		m.NextFrame()
+		clicked, escape := m.input(2)
+		if escape {
+			break
+		}
+		i := p.button()
+		if i != hover {
+			if hover >= 0 {
+				p.border(hover, 0)
+			}
+			if i >= 0 {
+				p.border(i, 255)
+			}
+			hover = i
+		}
+		if i >= 0 {
+			a := 0x2aa + phase/4*3
+			m.VGA.DAC[255] = [3]byte{p.layout[a] / 2, p.layout[a+1], p.layout[a+2]}
+			phase = (phase + 1) % 64
+		}
+		p.show()
+		if !clicked {
+			held = false
+			continue
+		}
+		if held || i < 0 {
+			continue
+		}
+		held = true
+		switch i {
+		case 4:
+			p.defineKeys()
+			hover = -1
+			p.draw()
+		case 5, 6:
+			if i == 5 {
+				if err := p.save(); err != nil {
+					return err
+				}
+			}
+			m.fade(pal, false, 256, m.NextFrame)
+			return nil
+		default:
+			index := i
+			if i == 7 {
+				index = 12
+			}
+			p.record[index] = p.record[index]%p.rect(i)[9] + 1
+			p.icon(i, true)
+		}
+	}
+	m.fade(pal, false, 256, m.NextFrame)
+	return nil
+}
+
+func (p *panel) save() error {
+	if p.Saves == "" {
+		return nil
+	}
+	if err := os.MkdirAll(p.Saves, 0700); err != nil {
+		return err
+	}
+	path := filepath.Join(p.Saves, options.Name)
+	if err := os.WriteFile(path, p.record, 0600); err != nil {
+		return err
+	}
+	if p.OnSave != nil {
+		p.OnSave(path)
+	}
+	return nil
+}
+
+func (p *panel) rect(i int) []byte { return p.layout[10+i*10:] }
+
+func (p *panel) button() int {
+	for i := range 8 {
+		if contains(p.rect(i), p.Mouse.X/2, p.Mouse.Y) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (p *panel) border(i int, color byte) {
+	r := p.rect(i)
+	x, y, right, bottom := word(r, 0)-2, word(r, 2)-2, word(r, 4)+1, word(r, 6)+1
+	for j := x; j <= right; j++ {
+		p.pixels[y*320+j] = color
+		p.pixels[bottom*320+j] = color
+	}
+	for j := y; j <= bottom; j++ {
+		p.pixels[j*320+x] = color
+		p.pixels[j*320+right] = color
+	}
+}
+
+func (p *panel) show() {
+	p.blit(0, p.pixels[:])
+	pos := 320*p.Mouse.Y + min(p.Mouse.X/2, 304)
+	for i, c := range p.icons[word(p.icons, 0)+4:][:256] {
+		if c != 0 {
+			a := pos + i/16*320 + i%16
+			p.VGA.Planes[a&3][a>>2] = c
+		}
+	}
+}
+
+func (p *panel) draw() {
+	copy(p.pixels[:], p.background)
+	for i := range 8 {
+		p.icon(i, false)
+	}
+	for i := range int(p.layout[0x2dc]) {
+		r := p.layout[0x2dd+i*6:]
+		p.text(word(r, 0), word(r, 2), terminated(p.layout[word(r, 4):]))
+	}
+	p.show()
+}
+
+// The selector reveals each changed icon in 24 batches of 48 pixels.
+// Its timer seed is zero in the host, so the permutation is repeatable.
+func (p *panel) shuffle() {
+	for i := range p.order {
+		p.order[i] = i
+	}
+	var seed uint16
+	next := func() int {
+		for {
+			seed = 257*seed + 41
+			if seed < 1151 {
+				return int(seed)
+			}
+		}
+	}
+	for range 4000 {
+		i, j := next(), next()
+		p.order[i], p.order[j] = p.order[j], p.order[i]
+	}
+}
+
+func (p *panel) icon(i int, animate bool) {
+	r := p.rect(i)
+	value := byte(1)
+	if i < 4 {
+		value = p.record[i]
+	} else if i == 7 {
+		value = p.record[12]
+	}
+	if value < 1 || value > r[9] {
+		value = 1
+	}
+	id := int(p.layout[word(p.layout, 0x67+2*i)+int(value)-1]) + 1
+	start := 320*word(r, 2) + word(r, 0)
+	src := p.icons[word(p.icons, 2*id)+4:]
+	for j, k := range p.order {
+		p.pixels[start+k/48*320+k%48] = src[k]
+		if animate && j%48 == 47 {
+			p.show()
+			p.NextFrame()
+		}
+	}
+}
+
+func (p *panel) text(x, y int, label []byte) {
+	font := p.fonts[9600:]
+	for _, c := range label {
+		if c < 32 || c > 126 {
+			break
+		}
+		glyph := font[word(font, 2*int(c-32))+4:]
+		for i, b := range glyph[:64] {
+			if b != 254 {
+				p.pixels[(y+i/8)*320+x+i%8] = b
+			}
+		}
+		x += 8
+	}
+}
+
+func (p *panel) defineKeys() {
+	pal := p.layout[0x301:]
+	p.fade(pal, false, 256, p.NextFrame)
+	p.blit(0, p.background)
+	p.fade(pal, true, 256, p.NextFrame)
+	var assigned [256]bool
+	for i := range 4 {
+		prompt := terminated(p.layout[word(p.layout, 0x2a0+2*i):])
+		copy(p.pixels[:], p.background)
+		p.text(160-len(prompt)*4, 96, prompt)
+		p.blit(0, p.pixels[:])
+		for {
+			for !p.anyKey() {
+				p.NextFrame()
+			}
+			code := p.data[lastKey]
+			p.release()
+			if assigned[code] {
+				continue
+			}
+			assigned[code] = true
+			binding := uint16(code>>3) | 1<<(8+(code&7))
+			binary.LittleEndian.PutUint16(p.record[4+2*i:], binding)
+			break
+		}
+	}
+	p.blit(0, p.background)
+	p.fade(pal, false, 256, p.NextFrame)
+	p.fade(pal, true, 256, p.NextFrame)
+}

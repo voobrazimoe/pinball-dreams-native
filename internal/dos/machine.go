@@ -27,8 +27,9 @@ const (
 	memTop  = 0xA000
 )
 
-// Program is what a generated package provides.
+// Program provides either a native entry point or CPU bindings.
 type Program struct {
+	Run   func(*Machine) error
 	New   func(c *x86.CPU) // binds the routines to c
 	Names map[string]uint16
 	Vars  map[string]uint16
@@ -145,7 +146,9 @@ func LoadArgs(exe string, prog Program, args string) (*Machine, error) {
 			m.keyLoops[i] = a + 0x0B
 		}
 	}
-	prog.New(c)
+	if prog.New != nil {
+		prog.New(c)
+	}
 	return m, nil
 }
 
@@ -163,6 +166,12 @@ func (m *Machine) Run() (why string, err error) {
 			err = fmt.Errorf("%v (frame %d)", r, m.Frame)
 		}
 	}()
+	if m.Prog.Run != nil {
+		if err := m.Prog.Run(m); err != nil {
+			return "error", err
+		}
+		return "exit 0", nil
+	}
 	m.C.Call(m.entry)
 	return "returned", nil
 }
@@ -177,7 +186,7 @@ func (m *Machine) hook(addr uint16) {
 		switch addr {
 		case m.Prog.Names["wait_frame"]:
 			if m.DataByte("music_on") == 0 {
-				m.frame()
+				m.NextFrame()
 			}
 		case m.frameLoop:
 			if m.DataByte("music_tick") != 0 {
@@ -185,19 +194,19 @@ func (m *Machine) hook(addr uint16) {
 			}
 			// the driver's timer runs the menu's callback, which moves the
 			// pointer and sets music_tick; it ends in retf
-			m.frame()
+			m.NextFrame()
 			c.Push(c.CS)
 			c.Push(m.frameLoop)
 			c.Call(m.Prog.Names["menu_timer_callback"])
 		case m.keyLoops[0], m.keyLoops[1]:
-			m.frame()
+			m.NextFrame()
 		}
 		return
 	}
 	switch addr {
 	case m.Prog.Names["wait_vsync"]:
 		if m.DataByte("sound_driver_active") == 0 {
-			m.frame()
+			m.NextFrame()
 		}
 	case m.tickLoop:
 		if m.DataByte("sound_tick") != 0 {
@@ -205,14 +214,15 @@ func (m *Machine) hook(addr uint16) {
 		}
 		// the driver's timer would run the callback now; it ends in retf.
 		// The frame is counted first, as the oracle does.
-		m.frame()
+		m.NextFrame()
 		c.Push(c.CS)
 		c.Push(m.tickLoop)
 		c.Call(m.Prog.Names["sound_timer_callback"])
 	}
 }
 
-func (m *Machine) frame() {
+// NextFrame yields to the host for display, sound and input.
+func (m *Machine) NextFrame() {
 	m.Frame++
 	if m.OnFrame != nil && !m.OnFrame(m) {
 		panic(stop{"frames"})
@@ -286,10 +296,10 @@ func (m *Machine) interrupt(n byte) {
 		switch {
 		case c.AX == 0x13:
 			m.VGA.Mode13()
-			m.Mouse.modeRange(639, 199)
+			m.Mouse.SetRange(639, 199)
 		case c.AX == 0x12:
 			m.VGA.SetMode12()
-			m.Mouse.modeRange(639, 479)
+			m.Mouse.SetRange(639, 479)
 		case c.AH() == 0x4F:
 			m.vesa()
 		}
@@ -532,9 +542,9 @@ type Mouse struct {
 	minY, maxY int
 }
 
-// modeRange is what a mouse driver does when the video mode changes: the
+// SetRange is what a mouse driver does when the video mode changes: the
 // pointer's range becomes the new screen's.
-func (o *Mouse) modeRange(maxX, maxY int) {
+func (o *Mouse) SetRange(maxX, maxY int) {
 	o.minX, o.maxX, o.minY, o.maxY = 0, maxX, 0, maxY
 	o.Move(0, 0)
 }

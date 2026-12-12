@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"pinballdreams/build/gen/menu"
 	"pinballdreams/build/gen/pd"
 	"pinballdreams/build/gen/pd2"
+	"pinballdreams/internal/deluxe"
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/x86"
 )
@@ -40,7 +40,7 @@ func tablePrograms() Programs {
 
 func menuPrograms(t *testing.T) Programs {
 	p := tablePrograms()
-	p.Menu = dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment}
+	p.Menu = deluxe.Program()
 	p.Saves = t.TempDir()
 	return p
 }
