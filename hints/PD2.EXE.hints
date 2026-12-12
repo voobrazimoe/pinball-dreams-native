@@ -136,6 +136,17 @@ var 96EF text_cursor_page ; text cursor page for set_text_cursor
 var 83BE sound_driver_active ; nonzero while the sound driver is loaded
 var 83BF sound_tick ; set by sound_timer_callback to release wait_vsync
 var 9AA8 music_enabled
+seg 088F table_data
+var 30FD previous_game_record
+var 66F2 unused_score_message
+var 795B unused_score_text
+name 0000:3D0A add_matching_score
+name 0000:3D66 mode_routine_none_6
+name 0000:3D68 switch_game_record
+name 0000:40FA arm_lock_lights
+var 9770 layer_color
+var 8D99 lamp_sprites
+var 00A8 flippers_path
 var 7D5A sprite_tick_flag
 var 845F fade_direction ; 0 none, 1 up, 2 down
 var 8460 fade_delay ; frames until the next volume step
@@ -588,7 +599,7 @@ var 8A98 game_over_player ; player whose final score is shown (counts down)
 var 8A9A game_over_last_player ; last_player of the game that ended
 var 6808 hiscore_text ; 4 texts of 15h bytes: initials, then the score from +5
 name 0000:4CD5 load_lamp_palette ; with VGA palette option 1: lamp palette from the lamp_colors segment
-name 0000:4B54 copy_lamp_palette ; lamp off palette = lamp on palette at half brightness
+name 0000:4B54 prepare_lamp_palette ; lamp off palette = lamp on palette at half brightness
 name 0000:0D04 init_layer_sprites ; puts the mirror width and the list at SI into the sprite records of the layer
 ; table setups in order (tools/setuphints.py): word ADDR VALUE, si ADDR, call NAME; table 4 = common start of table_setup
 setup 0 word 845D 0009
@@ -597,7 +608,7 @@ setup 0 word 89D4 1F78
 setup 0 word 89D6 21B8
 setup 0 word 89D2 003D
 setup 0 call load_lamp_palette
-setup 0 call copy_lamp_palette
+setup 0 call prepare_lamp_palette
 setup 0 word 8CFE 0000
 setup 0 word 89C6 000B
 setup 0 word 9765 479F
@@ -659,7 +670,7 @@ setup 1 word 89D4 2338
 setup 1 word 89D6 2578
 setup 1 word 89D2 002E
 setup 1 call load_lamp_palette
-setup 1 call copy_lamp_palette
+setup 1 call prepare_lamp_palette
 setup 1 word 8CFE 0000
 setup 1 word 89C6 0014
 setup 1 word 9765 492D
@@ -721,7 +732,7 @@ setup 2 word 89D4 26F8
 setup 2 word 89D6 2938
 setup 2 word 89D2 0033
 setup 2 call load_lamp_palette
-setup 2 call copy_lamp_palette
+setup 2 call prepare_lamp_palette
 setup 2 word 8CFE 0000
 setup 2 word 89C6 000A
 setup 2 word 9765 4AA5
@@ -784,7 +795,7 @@ setup 3 word 89D4 2AB8
 setup 3 word 89D6 2CF8
 setup 3 word 89D2 003E
 setup 3 call load_lamp_palette
-setup 3 call copy_lamp_palette
+setup 3 call prepare_lamp_palette
 setup 3 word 8CFE 0000
 setup 3 word 89C6 000A
 setup 3 word 9765 4BF7

@@ -1,4 +1,4 @@
-//go:build recomp
+//go:build recomp && !pdnative
 
 package port
 
@@ -12,6 +12,7 @@ import (
 	"pinballdreams/internal/assets"
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/install"
+	"pinballdreams/internal/options"
 )
 
 // Running video ports twice in-place would advance the display clock
@@ -36,39 +37,46 @@ func TestImportedDisplay(t *testing.T) {
 					crtc   [25]byte
 					planes [4][32]byte
 				}
-				var ref []snapshot
-				for _, name := range []string{p.exe, data} {
-					m, err := dos.Load(name, p.prog, table)
-					if err != nil {
-						t.Fatal(err)
-					}
-					m.Saves = t.TempDir()
-					if name == data {
-						if _, err := Install(m.C, p.prog); err != nil {
+				for _, mode := range []byte{1, 2} {
+					var ref []snapshot
+					for _, name := range []string{p.exe, data} {
+						m, err := dos.Load(name, p.prog, table)
+						if err != nil {
 							t.Fatal(err)
 						}
-					}
-					play(m, int64(table))
-					input := m.OnFrame
-					m.OnFrame = func(m *dos.Machine) bool {
-						input(m)
-						base := int(p.prog.Segs["collision_index"]) * 16
-						s := snapshot{index: sha256.Sum256(m.C.Mem[base : base+2048]), dac: m.VGA.DAC, crtc: m.VGA.CRTC}
-						if m.Frame <= 50 || m.Frame%37 == 0 {
+						m.Saves = t.TempDir()
+						record := append([]byte(nil), options.Defaults...)
+						record[12] = mode
+						if err := os.WriteFile(filepath.Join(m.Saves, options.Name), record, 0600); err != nil {
+							t.Fatal(err)
+						}
+						if name == data {
+							if _, err := Install(m.C, p.prog); err != nil {
+								t.Fatal(err)
+							}
+							// Do not allow the source translation to fill any holes.
+							m.C.Funcs = m.C.Ports
+						}
+						play(m, int64(table))
+						input := m.OnFrame
+						m.OnFrame = func(m *dos.Machine) bool {
+							input(m)
+							base := int(p.prog.Segs["collision_index"]) * 16
+							s := snapshot{index: sha256.Sum256(m.C.Mem[base : base+2048]), dac: m.VGA.DAC, crtc: m.VGA.CRTC}
 							for i := range s.planes {
 								s.planes[i] = sha256.Sum256(m.VGA.Planes[i][:])
 							}
+							if name == p.exe {
+								ref = append(ref, s)
+							} else if s != ref[m.Frame-1] {
+								t.Errorf("mode %d frame %d: index=%t palette=%t CRTC=%t planes=%t", mode, m.Frame, s.index != ref[m.Frame-1].index, s.dac != ref[m.Frame-1].dac, s.crtc != ref[m.Frame-1].crtc, s.planes != ref[m.Frame-1].planes)
+								return false
+							}
+							return m.Frame < 2500
 						}
-						if name == p.exe {
-							ref = append(ref, s)
-						} else if s != ref[m.Frame-1] {
-							t.Errorf("frame %d: index=%t palette=%t CRTC=%t planes=%t", m.Frame, s.index != ref[m.Frame-1].index, s.dac != ref[m.Frame-1].dac, s.crtc != ref[m.Frame-1].crtc, s.planes != ref[m.Frame-1].planes)
-							return false
+						if why, err := m.Run(); err != nil || m.Frame != 2500 {
+							t.Fatalf("frame %d: %s %v", m.Frame, why, err)
 						}
-						return m.Frame < 2500
-					}
-					if why, err := m.Run(); err != nil || m.Frame != 2500 {
-						t.Fatalf("frame %d: %s %v", m.Frame, why, err)
 					}
 				}
 			})

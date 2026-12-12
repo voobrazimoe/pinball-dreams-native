@@ -6,7 +6,6 @@ import (
 
 	"pinballdreams/internal/assets"
 	"pinballdreams/internal/dos"
-	"pinballdreams/internal/gamedata"
 )
 
 // The first three pictures have fixed holds. The title stays up for
@@ -25,7 +24,7 @@ func (e *Engine) playIntro(menu *dos.Machine, dir, arg string) {
 	}
 	var pictures [len(introSlides)][]byte
 	for i, s := range introSlides {
-		p, err := gamedata.FindFile(dir, s.file)
+		p, err := assets.FindFile(dir, s.file)
 		if err != nil {
 			return
 		}

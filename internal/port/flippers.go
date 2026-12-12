@@ -91,7 +91,7 @@ func (b *Ball) setSpriteFrame() {
 	c, v := b.c, &b.v
 	slot := v.spriteFlags + c.SI
 	c.DI = uint16(c.BL()) << 8
-	c.AX = 0xa820 + 384*uint16(c.BL())
+	c.AX = spriteBase + frameStride*uint16(c.BL())
 	if b.rw(slot+12) == c.AX {
 		return
 	}

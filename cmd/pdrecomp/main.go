@@ -13,6 +13,7 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,7 +32,7 @@ type key struct {
 }
 
 func main() {
-	exe := flag.String("exe", "game/DREAMS1/PD.EXE", "PD.EXE or PD2.EXE")
+	exe := flag.String("exe", "game/DREAMS1/PD.EXE", "PD.PDA, PD2.PDA or the original table program")
 	table := flag.Int("table", 0, "table number 0-3")
 	frames := flag.Int("frames", 300, "frames to run")
 	keys := flag.String("keys", "", "FRAME:SCANCODE:1|0,...")
@@ -41,7 +42,7 @@ func main() {
 	ported := flag.Bool("port", false, "run the hand-written routines (internal/port) instead of the translated ones")
 	flag.Parse()
 	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup}
-	if strings.HasSuffix(strings.ToUpper(*exe), "PD2.EXE") {
+	if strings.EqualFold(strings.TrimSuffix(filepath.Base(*exe), filepath.Ext(*exe)), "PD2") {
 		prog = dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup}
 	}
 	var ks []key
@@ -102,7 +103,7 @@ func main() {
 			want[n] = true
 		}
 	}
-	if *ported {
+	if *ported || m.C.Orig[prog.Names["start"]] == nil || strings.EqualFold(filepath.Ext(*exe), ".PDA") {
 		if _, err := port.Install(m.C, prog); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)

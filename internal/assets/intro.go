@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-
-	"pinballdreams/internal/gamedata"
 )
 
 const IntroPalette = "INTRO.PAL"
@@ -17,7 +15,7 @@ const PaletteSize = 256 * 3
 // also be selected directly, without writing anything into them.
 func IntroColors(dir string) ([]byte, error) {
 	const size = 4 * PaletteSize
-	if path, err := gamedata.FindFile(dir, IntroPalette); err == nil {
+	if path, err := FindFile(dir, IntroPalette); err == nil {
 		b, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
@@ -27,7 +25,7 @@ func IntroColors(dir string) ([]byte, error) {
 		}
 		return b, nil
 	}
-	p, err := gamedata.FindFile(dir, "DDPCINTR.EXE")
+	p, err := FindFile(dir, "DDPCINTR.EXE")
 	if err != nil {
 		return nil, err
 	}

@@ -184,3 +184,67 @@ func (b *Ball) checkHoleCapture(mark uint16) {
 func (b *Ball) setBonusMultiplier(n uint8) func() {
 	return func() { b.wb(b.v.bonusMultiplier, n) }
 }
+
+// addMatchingScore compares four words independently, in memory order.
+// A later record wins only if none of its words is smaller than the
+// current player's. The current score is added to the selected record.
+func (b *Ball) addMatchingScore() {
+	c, v := b.c, &b.v
+	c.BX = b.rw(v.playerRecord)
+	c.SI = v.playerRecordsData
+	for off := uint16(0); off < 8; off += 2 {
+		c.AX = b.rw(c.BX + off)
+		b.ww(v.triggerUnused+off, c.AX)
+	}
+	c.DI = c.SI
+	c.SetDL(b.rb(v.lastPlayer))
+	for {
+		c.SetDL(c.DL() - 1)
+		if int8(c.DL()) < 0 {
+			break
+		}
+		c.SI += 0x98
+		matches := true
+		for off := uint16(0); off < 8; off += 2 {
+			c.AX = b.rw(c.SI + off)
+			if b.rw(v.triggerUnused+off) > c.AX {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			c.DI = c.SI
+		}
+	}
+	c.BP = c.BX
+	b.bcdAdd(c.DI, c.BP)
+}
+
+func (b *Ball) switchGameRecord() {
+	c, v := b.c, &b.v
+	b.wb(v.musicRequest, 0x11)
+	mask := b.rb(v.playerBit)
+	on, off := v.table3GameRecord, v.previousGameRecord
+	b.wb(on+0x22, b.rb(on+0x22)|mask)
+	c.BX = off
+	c.SetAL(^mask)
+	b.wb(off+0x22, c.Logic8(b.rb(off+0x22)&^mask))
+}
+
+func (b *Ball) armLockLights() {
+	c, v := b.c, &b.v
+	if b.rb(v.lockChanged) == 0 {
+		b.wb(v.locksArmed, 0xff)
+		c.SetDL(b.rb(v.playerBit))
+		for c.SI = b.rw(v.lockHoles); int16(b.rw(c.SI)) >= 0; c.SI += 6 {
+			c.CX = b.rw(c.SI + 2)
+			if c.CX == 0 {
+				continue
+			}
+			c.DI = c.CX
+			b.wb(c.DI, b.rb(c.DI)|0x14)
+			b.wb(c.DI+1, b.rb(c.DI+1)|c.DL())
+		}
+	}
+	c.Sub8(b.rb(v.modeDone), 0, false)
+}

@@ -11,6 +11,7 @@ import (
 // flagsOut are the flags a routine's callers test after it returns; the
 // others are not compared by Check.
 var flagsOut = map[string]string{
+	"arm_lock_lights": "Z", "add_matching_score": "Z", "switch_game_record": "Z",
 	"ball_step_deltas":          "",
 	"flippers_and_gravity":      "",
 	"flipper_update":            "",
@@ -139,6 +140,17 @@ var flagsOut = map[string]string{
 // Video, palette writes and frame waits must not run twice. Compare
 // those externally, with separate machines and the same input.
 var unchecked = map[string]bool{
+	"state_unused_0C": true,
+	// Playfield setup and sprite composition change VGA memory and latches.
+	"init_layer_sprites":     true,
+	"init_table_lamps":       true,
+	"prepare_lamp_palette":   true,
+	"init_playfield":         true,
+	"set_video_mode_320x400": true,
+	"split_table2m_planes":   true,
+	"build_flipper_sprites":  true,
+	"sprite_rects":           true,
+
 	// Startup, state dispatch and interrupt handlers run on the live machine.
 	"start":                      true,
 	"main_loop":                  true,

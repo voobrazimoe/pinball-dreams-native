@@ -10,6 +10,7 @@ player's own copy of the game; its output stays local.
 import os
 import re
 import struct
+import argparse
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -319,11 +320,16 @@ def show_table(d, ptrs, vars_, names):
     if w.routines:
         print('-- mode routines: ' + ' '.join(
             w.names.get(r, '%04X' % r) for r in sorted(w.routines)))
+    return w.routines
 
 
 def main():
-    path = sys.argv[1]
-    only = int(sys.argv[2]) if len(sys.argv) > 2 else None
+    parser = argparse.ArgumentParser(description="Inspect a Dreams table script")
+    parser.add_argument('path')
+    parser.add_argument('table', type=int, nargs='?')
+    parser.add_argument('--check-ports', help='comma-separated names from tools/listports.go')
+    args = parser.parse_args()
+    path, only = args.path, args.table
     mz, md, ds, names, vars_ = load(path)
     d = Data(mz, ds)
     for t in range(4):
@@ -331,7 +337,14 @@ def main():
             continue
         start = names['table_setup_%d' % t]
         print('== table %d (setup %04X)' % (t, start))
-        show_table(d, setup_stores(mz, md, start), vars_, names)
+        targets = show_table(d, setup_stores(mz, md, start), vars_, names)
+        if args.check_ports is not None:
+            ports = set(args.check_ports.split(','))
+            bound = {addr for name, addr in names.items() if name in ports}
+            missing = targets - bound
+            if missing:
+                raise SystemExit('unbound mode callbacks: ' +
+                                 ', '.join('%04X' % a for a in sorted(missing)))
 
 
 if __name__ == '__main__':

@@ -11,13 +11,12 @@ import (
 
 	"pinballdreams/internal/assets"
 	"pinballdreams/internal/dos"
-	"pinballdreams/internal/gamedata"
 )
 
 // LoadMenu starts the Deluxe menu from imported data or a CD folder. It
 // launches a table on the same goroutine and resumes when the table quits.
 func LoadMenu(progs Programs, data string, ns int64) (*Engine, error) {
-	dir, err := gamedata.FindFile(data, "DELUXE")
+	dir, err := assets.FindFile(data, "DELUXE")
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +34,7 @@ func LoadMenu(progs Programs, data string, ns int64) (*Engine, error) {
 	e := &Engine{progs: progs, data: data, pulses: map[uint8]int{}, menu: m}
 	// the CD's audio tracks (the intro's music), from the GOG install's
 	// MUSIC folder; none without it
-	if dir, err := gamedata.FindFile(data, "MUSIC"); err == nil {
+	if dir, err := assets.FindFile(data, "MUSIC"); err == nil {
 		if disc, err := cdaudio.Open(dir, cdDataSectors); err == nil {
 			e.cd = cdaudio.NewPlayer(disc, SampleRate)
 		}
@@ -114,7 +113,7 @@ func (e *Engine) playClips(menu *dos.Machine, dir, arg string) {
 	e.clip, e.skipClip = true, false
 	defer func() { e.clip = false }()
 	for _, name := range clipNames[arg] {
-		p, err := gamedata.FindFile(dir, name)
+		p, err := assets.FindFile(dir, name)
 		if err != nil {
 			continue
 		}
