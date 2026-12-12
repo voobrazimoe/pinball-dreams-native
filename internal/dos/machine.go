@@ -53,11 +53,12 @@ type stop struct{ why string }
 
 // Machine is one run of the program.
 type Machine struct {
-	Selector *assets.Selector
-	C        *x86.CPU
-	Prog     Program
-	Dir      string // folder of the EXE
-	Root     string // folder above it (c:\deluxe\...)
+	Selector      *assets.Selector
+	effectPeriods [4]uint16
+	C             *x86.CPU
+	Prog          Program
+	Dir           string // folder of the EXE
+	Root          string // folder above it (c:\deluxe\...)
 	// OnSave, when set, hears of each file the program wrote and closed.
 	OnSave func(path string)
 	// OnRead sees (and may change) what the program reads from a file,
@@ -128,7 +129,7 @@ func LoadArgs(exe string, prog Program, args string) (*Machine, error) {
 	m := &Machine{C: c, Prog: prog, Dir: dir, Root: filepath.Dir(dir), entry: img.IP,
 		files: map[uint16]*file{}, nextHandle: 5, allocNext: end, cwd: dir, DataSeg: prog.DataSeg,
 		drive: 3, cwds: map[uint8]string{}}
-	m.Selector = img.Selector
+	m.Selector, m.effectPeriods = img.Selector, img.EffectPeriods
 	if m.Selector != nil && prog.New != nil {
 		if err := bindStandaloneTable(m, prog); err != nil {
 			return nil, err

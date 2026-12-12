@@ -3,6 +3,7 @@ package assets
 import (
 	"crypto/sha256"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -72,11 +73,15 @@ func Find(dir, name string) (string, error) {
 // Image holds the initial memory and stack parameters for a port.
 type Image struct {
 	Selector              *Selector
+	EffectPeriods         [4]uint16
 	Bytes                 []byte
 	SS, SP, Extra, CS, IP uint16
 }
 
 func digest(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
+
+// ErrLegacyStandalone identifies an import missing some flipper heights.
+var ErrLegacyStandalone = errors.New("DOS import needs updated flipper data. Choose the original DOS game folder again")
 
 // Read also supports the original image for the translation oracle.
 func Read(path string) (Image, error) {
@@ -90,8 +95,13 @@ func Read(path string) (Image, error) {
 	name := strings.TrimSuffix(strings.ToUpper(filepath.Base(path)), ".PDA") + ".EXE"
 	l, ok := layouts[name]
 	hash := digest(b)
-	if layout, found := standalone[name]; found && hash == layout.packed {
-		return unpackStandalone(name, b), nil
+	if layout, found := standalone[name]; found {
+		switch hash {
+		case layout.packed:
+			return unpackStandalone(name, b), nil
+		case layout.legacy:
+			return Image{}, ErrLegacyStandalone
+		}
 	}
 	if !ok || hash != l.packed {
 		return Image{}, fmt.Errorf("invalid Dreams data: %s", path)

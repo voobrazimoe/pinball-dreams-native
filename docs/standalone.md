@@ -32,12 +32,18 @@ any extracted records out of the repository.
   It reloads scores after returning from a table. With `PD_MENU=off`,
   the saved table and Tab stay within the installed episode.
 
-The selector is keyboard driven. Only the original 200-line mode is
-available. Dreams I uses separate sample and period banks. Its effects
-use tracker periods 404, 381 and 302 for source periods 400, 390 and 300.
-Dreams II already uses the shared note-based format. The tests exercise
-playback and transitions but do not establish sample or frame parity
-with a DOS machine.
+The selector is keyboard driven and uses the original 200-line mode.
+The opening sequences use each episode's original VGA files, `INTRO.MOD`,
+`FONT.SPR` and locally imported palette and credit records. The engine
+reads the original glyph bitmaps for the monochrome 640×200 scroll.
+Missing startup files in an older import still allow a direct start at
+the selector.
+
+Dreams I passes the period from its effect bank to the shared MOD
+mixer. Dreams II and Deluxe use note numbers. The same tracker mixes
+all editions. Tests verify the imported slide order, original frame
+pixels, credit screen, playable sound and menu transitions. They do
+not establish PCM parity with DOS hardware.
 
 ## Verification
 

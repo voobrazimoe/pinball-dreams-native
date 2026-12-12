@@ -44,10 +44,14 @@ for each DOS edition. F1–F4 select a table, Space switches between the
 selector and high scores, and Esc leaves the selector. During play Esc
 returns to attract mode, where Esc and Y return to the selector.
 
-The standalone path starts at the selector in 320×200. The DOS startup
-slides and sound setup are skipped. The tracker plays the original samples
-in Dreams I at the nearest supported note. Other executable revisions and
-Amiga disks require separate importers. See [DOS layouts and tests](docs/standalone.md).
+With the original startup files present, the standalone editions play
+the opening slides, MOD music and scrolling credits. Press a key to skip.
+For an older import, hold Option on macOS and choose the original folder
+again, or pass that folder with `-data-dir` on Windows and Linux. This adds
+the opening files to your existing import and keeps the scores.
+
+Other executable revisions and Amiga disks require separate importers.
+See [DOS layouts and tests](docs/standalone.md).
 
 ## Stage 1: source from the programs
 

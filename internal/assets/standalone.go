@@ -9,23 +9,26 @@ import (
 
 // Unpacked DOS releases. Offsets refer to the unrelocated MZ load image.
 // The span order is graphics, table records, messages, file extensions,
-// physics descriptors, initials alphabet, score defaults, score positions,
+// physics descriptors and per-pose flipper heights, initials alphabet,
+// score defaults, score positions,
 // and the edition's music data, selector alphabet and captions. No DOS startup or driver code is retained.
 type standaloneLayout struct {
-	source, packed string
-	spans          []span
+	source, packed, legacy string
+	spans                  []span
 }
 
 var standalone = map[string]standaloneLayout{
 	"PD.EXE": {
 		source: "ccd3fb6c3f42c45f694b339c5ab6a894c1aa151523e0a2479969978e905b26be",
-		packed: "f38d1bbbf9dee1914889d42e1455edba53cda49960865ab0e5455949067d72f2",
-		spans:  []span{{0x70c0, 0xa590}, {0xa5f9, 0x10b71}, {0x10b71, 0x12596}, {0x1259f, 0x125ab}, {0x125db, 0x12667}, {0x12863, 0x12888}, {0x128da, 0x1296a}, {0x128ca, 0x128da}, {0x1c3e8, 0x1c46a}, {0x1c47e, 0x1c48e}, {0x20c77, 0x20cd4}, {0x128a3, 0x128ca}, {0x1296a, 0x12c64}},
+		packed: "ed7d47c46aec1113d78f07c5173b7a01b1b38c814ce1c0a15010e700e885d5eb",
+		legacy: "f38d1bbbf9dee1914889d42e1455edba53cda49960865ab0e5455949067d72f2",
+		spans:  []span{{0x70c0, 0xa590}, {0xa5f9, 0x10b71}, {0x10b71, 0x12596}, {0x1259f, 0x125ab}, {0x125db, 0x12693}, {0x12863, 0x12888}, {0x128da, 0x1296a}, {0x128ca, 0x128da}, {0x1c3e8, 0x1c46a}, {0x1c47e, 0x1c48e}, {0x20c77, 0x20cd4}, {0x128a3, 0x128ca}, {0x1296a, 0x12c64}},
 	},
 	"PD2.EXE": {
 		source: "90725e7c7f2500b982b381a29bfb9c41c3a2d468f689bf78074e1395fdbb8a5e",
-		packed: "ddbc1fe858df60997c19f95ee1ce2e47a48f2df445db60469dfdf7dd71d2ed75",
-		spans:  []span{{0x6250, 0x9690}, {0x9738, 0xfd82}, {0xfd82, 0x11707}, {0x11710, 0x1171c}, {0x117f5, 0x11881}, {0x11a6d, 0x11a92}, {0x11ae5, 0x11b75}, {0x11ad5, 0x11ae5}, {0x141a0, 0x14562}, {0x11aae, 0x11ad5}, {0x11b79, 0x11ead}},
+		packed: "460f1948bf6833ec8fe677ec30ecaa9b9da58241ee60c22b3f542cfb1f2a3325",
+		legacy: "ddbc1fe858df60997c19f95ee1ce2e47a48f2df445db60469dfdf7dd71d2ed75",
+		spans:  []span{{0x6250, 0x9690}, {0x9738, 0xfd82}, {0xfd82, 0x11707}, {0x11710, 0x1171c}, {0x117f5, 0x1188b}, {0x11a6d, 0x11a92}, {0x11ae5, 0x11b75}, {0x11ad5, 0x11ae5}, {0x141a0, 0x14562}, {0x11aae, 0x11ad5}, {0x11b79, 0x11ead}},
 	},
 }
 
@@ -100,6 +103,7 @@ func unpackStandalone(name string, b []byte) Image {
 	copy(x[alphabet:], chunks[5])
 	copy(x[defaults:], chunks[6])
 	copy(x[options:], "DDPCOPTN.BIN")
+	var effectPeriods [4]uint16
 	if second {
 		rebase(callSites2, -4)
 		rebase(textSites2, 0x78)
@@ -111,7 +115,7 @@ func unpackStandalone(name string, b []byte) Image {
 		rebase(specialSites1, -0x28)
 		rebase(textSites1, 0xb6)
 		rebase(spriteSites1, -lampDelta)
-		standaloneMusic(data[music:], chunks[8], chunks[9], chunks[10])
+		effectPeriods = standaloneMusic(data[music:], chunks[8], chunks[9], chunks[10])
 	}
 	for i := range 8 {
 		adjust(queue-128+2*i, -playerDelta)
@@ -150,20 +154,18 @@ func unpackStandalone(name string, b []byte) Image {
 		palette = 0x2db8
 	}
 	selector := &Selector{Font: chunks[0][:6400], Palette: chunks[0][palette:][:1536], Positions: chunks[7], Alphabet: chunks[len(chunks)-2], Captions: chunks[len(chunks)-1]}
-	return Image{Bytes: data, SS: layout.SS, SP: layout.SP, Extra: layout.Extra, Selector: selector}
+	return Image{Bytes: data, SS: layout.SS, SP: layout.SP, Extra: layout.Extra, Selector: selector, EffectPeriods: effectPeriods}
 }
 
-// Dreams 1 stores MOD orders and sample numbers in separate banks. Its
-// mixer uses a period per table. Choose the closest note supported by
-// the shared tracker. Keep the original module and order numbers intact.
-func standaloneMusic(out, tracks, index, effects []byte) {
+// Dreams I stores MOD orders and sample numbers in separate banks.
+func standaloneMusic(out, tracks, index, effects []byte) (periods [4]uint16) {
 	word := func(b []byte, off int) int { return int(binary.LittleEndian.Uint16(b[off:])) }
 	put := func(off, v int) { binary.LittleEndian.PutUint16(out[off:], uint16(v)) }
 	for i := range 4 {
 		module := 0x2d + i*11
 		put(13+4*i, module)
 		copy(out[module:], fmt.Sprintf("LEVEL%d.MOD", i+1))
-		out[15+4*i] = index[8+i]
+
 		out[16+4*i] = index[12+i]
 		put(0x3b2+2*i, int(index[12+i]))
 		start := word(index, 2*i) - word(index, 0)
@@ -171,6 +173,7 @@ func standaloneMusic(out, tracks, index, effects []byte) {
 		if i < 3 {
 			end = word(index, 2*i+2) - word(index, 0)
 		}
+		out[15+4*i] = tracks[start]
 		dest := 0x302 + i*41
 		put(0x3a6+i*2, dest)
 		copy(out[dest:], tracks[start:end])
@@ -181,17 +184,11 @@ func standaloneMusic(out, tracks, index, effects []byte) {
 		}
 		dest = 0x9a + 4*sample
 		put(0x3ba+i*2, dest)
-		period := word(effects, 8+2*i)
-		note := byte(14)
-		if period < 395 {
-			note = 15
-		}
-		if period < 320 {
-			note = 19
-		}
+		periods[i] = uint16(word(effects, 8+2*i))
 		for _, id := range effects[16+sample : 16+stop] {
-			out[dest], out[dest+1], out[dest+2], out[dest+3] = note, 64, id, 4
+			out[dest], out[dest+1], out[dest+2], out[dest+3] = 0, 64, id, 4
 			dest += 4
 		}
 	}
+	return periods
 }

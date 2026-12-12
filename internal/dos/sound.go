@@ -60,7 +60,17 @@ func (s *Sound) int66(m *Machine) {
 		s.m, s.callback, s.callbackSeen = m, c.DX, true
 	case 0x11: // BL note, BH volume, CL sample, DL channel (all 1-based)
 		if s.Player != nil {
-			s.Player.Trigger(int(c.DX&0xFF)-1, int(c.CX&0xFF), int(c.BX&0xFF), int(c.BX>>8))
+			channel, sample, volume := int(c.DL())-1, int(c.CL()), int(c.BH())
+			// The original Dreams I mixer takes a hardware period per table.
+			// Dreams II and Deluxe use note numbers and MOD finetune.
+			if m.effectPeriods != [4]uint16{} {
+				table := m.DataByte("table_number")
+				if table < 4 {
+					s.Player.TriggerPeriod(channel, sample, int(m.effectPeriods[table]), volume)
+				}
+			} else {
+				s.Player.Trigger(channel, sample, int(c.BL()), volume)
+			}
 		}
 	case 0x12: // DS:DX module file name
 		path := m.path(c.DS, c.DX)

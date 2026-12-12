@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -60,7 +61,7 @@ func Standalone(dir string) int {
 			continue
 		}
 		if path := find(root, e.program+".PDA"); path != "" {
-			if img, err := assets.Read(path); err == nil && img.Selector != nil {
+			if img, err := assets.Read(path); (err == nil && img.Selector != nil) || errors.Is(err, assets.ErrLegacyStandalone) {
 				return e.id
 			}
 		}
@@ -100,6 +101,9 @@ func (e edition) importDOS(src, stage string) error {
 		if err = copyFile(find(src, n), filepath.Join(dir, n)); err != nil {
 			return err
 		}
+	}
+	if err := e.copyDOSIntro(src, dir); err != nil {
+		return err
 	}
 	// Dreams II may append four bytes to the 16 nine-byte records.
 	if p := find(src, "HISCORES"); p != "" {

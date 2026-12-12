@@ -21,9 +21,9 @@ func loadStandalone(p Programs, data string, id int, ns int64) (*Engine, error) 
 	if err != nil {
 		return nil, err
 	}
-	name := "PDTIT.VGA"
+	name, program := "PDTIT.VGA", "PD.EXE"
 	if id == 2 {
-		name = "SELECT.VGA"
+		name, program = "SELECT.VGA", "PD2.EXE"
 	}
 	var pages [2][]byte
 	resource := func(name string) (string, error) { return assets.FindFile(filepath.Dir(path), name) }
@@ -44,8 +44,21 @@ func loadStandalone(p Programs, data string, id int, ns int64) (*Engine, error) 
 	if err != nil {
 		return nil, err
 	}
+	var intro *dosIntro
+	if p.Intro {
+		intro, err = loadDOSIntro(path, program)
+		if err != nil {
+			return nil, err
+		}
+	}
 	menu := dos.Program{Vars: prog.Vars, DataSeg: prog.DataSeg}
 	menu.Run = func(m *dos.Machine) error {
+		if intro != nil {
+			e.playDOSIntro(m, intro, id)
+			if err := m.Sound.PlayModule(song); err != nil {
+				return err
+			}
+		}
 		return e.selectDOS(m, path, song, id, pages, prog)
 	}
 	m, err := dos.LoadArgs(path, menu, "")
@@ -53,9 +66,14 @@ func loadStandalone(p Programs, data string, id int, ns int64) (*Engine, error) 
 		return nil, err
 	}
 	m.Saves, m.Sound = p.Saves, dos.NewSound()
-	if err = m.Sound.PlayModule(song); err != nil {
+	initialSong := song
+	if intro != nil {
+		initialSong = intro.music
+	}
+	if err = m.Sound.PlayModule(initialSong); err != nil {
 		return nil, err
 	}
+
 	e.menu = m
 	e.launch(m, ns)
 	return e, nil
@@ -64,6 +82,7 @@ func loadStandalone(p Programs, data string, id int, ns int64) (*Engine, error) 
 func (e *Engine) selectDOS(m *dos.Machine, path, song string, id int, pages [2][]byte, prog dos.Program) error {
 	v, s := m.VGA, m.Selector
 	v.Mode13()
+	clear(v.DAC[:])
 	for i, x := range s.Palette[720:768] {
 		v.DAC[240+i/3][i%3] = x
 	}
