@@ -21,7 +21,8 @@ import (
 // Ball is the physics state of one program, read and written in place in
 // the game's data segment.
 type Ball struct {
-	fullPalette bool // PD2 stores all 256 entries together
+	extendedKey bool
+	dreams2     bool // PD2 uses a full palette and two detail layers on every table
 	c           *x86.CPU
 	ds          uint16
 	v           vars
@@ -64,6 +65,11 @@ func (b *Ball) callAt(addr uint16) {
 
 // vars are the data segment offsets of the state, by hints name.
 type vars struct {
+	workStart, flippersSeg, stateTable, keyboardVector uint16
+
+	scorePath, scoreDefaults, optionsPath, tablePaths, tableExtensions uint16
+	tableBuffer, writeSize, fileHandle                                 uint16
+
 	fadeDirection, fadeDelay, soundVolume, musicEnabled, spriteTickFlag uint16
 
 	flipperDescriptor                                 uint16
@@ -153,6 +159,13 @@ type vars struct {
 
 // Routines are the names of the routines this package replaces.
 var Routines = []string{
+	"start", "main_loop", "exit_program", "fatal_error_exit",
+	"parse_command_line_digit", "install_keyboard_handler",
+	"restore_keyboard_handler", "keyboard_interrupt_handler",
+
+	"load_file", "save_file", "load_hiscores", "save_hiscores",
+	"load_options", "dos_alloc_memory", "dos_free_memory", "load_table_files",
+
 	"idle_video_callback",
 	"sound_driver_install", "sound_driver_exec", "sound_driver_init",
 	"sound_driver_unload", "sound_driver_callback", "sound_timer_callback",
@@ -192,7 +205,8 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 	if b.cells, ok = prog.Segs["collision_index"]; !ok {
 		return nil, fmt.Errorf("physics: no segment collision_index in the hints")
 	}
-	_, b.fullPalette = prog.Vars["full_palette_offset"]
+	b.v.fileHandle = prog.Vars["file_handle"] // only PD keeps a copy in the data segment
+	_, b.dreams2 = prog.Vars["full_palette_offset"]
 	if b.lampSeg, ok = prog.Segs["lamp_colors"]; !ok {
 		return nil, fmt.Errorf("port: no segment lamp_colors in the hints")
 	}
@@ -207,6 +221,24 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		c.Ports = map[uint16]func(){}
 	}
 	ports := map[string]func(){
+		"start":                      b.startTable,
+		"main_loop":                  b.mainLoop,
+		"exit_program":               b.exitProgram,
+		"fatal_error_exit":           b.fatalExit,
+		"parse_command_line_digit":   b.parseTable,
+		"install_keyboard_handler":   b.installKeyboard,
+		"restore_keyboard_handler":   b.restoreKeyboard,
+		"keyboard_interrupt_handler": b.keyboardInterrupt,
+
+		"load_file":        b.loadFile,
+		"save_file":        b.saveFile,
+		"load_hiscores":    b.loadHighScores,
+		"save_hiscores":    b.saveHighScores,
+		"load_options":     b.loadOptions,
+		"dos_alloc_memory": b.allocMemory,
+		"dos_free_memory":  b.freeMemory,
+		"load_table_files": b.loadTableFiles,
+
 		"idle_video_callback":      func() {}, // selected while the display is idle
 		"sound_driver_install":     b.installSound,
 		"sound_driver_exec":        b.installSound,
@@ -394,13 +426,17 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		if f == nil {
 			return nil, fmt.Errorf("physics: routine %s has no port", n)
 		}
-		far := n == "sound_timer_callback" || n == "sound_driver_callback"
+		irq := n == "keyboard_interrupt_handler"
+		far := irq || n == "sound_timer_callback" || n == "sound_driver_callback"
 		c.Ports[a] = func() {
 			f()
 			c.Ret = c.Pop()
 			if far {
-				c.Pop()
-			} // saved CS on a driver callback
+				c.Pop() // saved CS
+			}
+			if irq {
+				c.SetFlags(c.Pop())
+			}
 		}
 	}
 	return b, nil
@@ -426,6 +462,10 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.flippersOff, "flippers_off"}, {&v.keyState, "key_state"},
 		{&v.keyLeft, "key_left_flipper"}, {&v.keyRight, "key_right_flipper"},
 		{&v.leftFlipper, "left_flipper"}, {&v.rightFlipper, "right_flipper"},
+		{&v.workStart, "work_start"}, {&v.flippersSeg, "flippers_segment"}, {&v.stateTable, "state_table"}, {&v.keyboardVector, "old_int9_offset"},
+		{&v.scorePath, "hiscore_path"}, {&v.scoreDefaults, "hiscore_defaults"}, {&v.optionsPath, "options_path"},
+		{&v.tablePaths, "table_paths"}, {&v.tableExtensions, "table_extensions"},
+		{&v.tableBuffer, "table2m_segment"}, {&v.writeSize, "file_write_size"},
 		{&v.fadeDirection, "fade_direction"}, {&v.fadeDelay, "fade_delay"}, {&v.soundVolume, "sound_volume"},
 		{&v.musicEnabled, "music_enabled"}, {&v.spriteTickFlag, "sprite_tick_flag"},
 		{&v.soundTick, "sound_tick"}, {&v.paletteMode, "palette_mode"},

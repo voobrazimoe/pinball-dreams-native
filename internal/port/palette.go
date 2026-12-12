@@ -58,7 +58,7 @@ func (b *Ball) setPalette() {
 	dx := c.DX
 	b.waitVsync()
 	c.DX = dx
-	if b.fullPalette {
+	if b.dreams2 {
 		c.Out(0x3c8, 0)
 		b.writeColors(c.ES, c.SI, 256)
 		c.SI += 256 * 3

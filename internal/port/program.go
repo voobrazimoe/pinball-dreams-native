@@ -1,0 +1,96 @@
+package port
+
+import "pinballdreams/internal/dos"
+
+// startTable enters one table program. The engine provides the selection
+// in the command tail and manages the transition back to the menu.
+func (b *Ball) startTable() {
+	c, v := b.c, &b.v
+	c.DS, c.ES = b.ds, dos.PSP
+	c.BX = 0x1a40
+	if b.dreams2 {
+		c.BX = 0x1a4a
+	}
+	c.SetAH(0x4a)
+	c.Int(0x21)
+	if c.CF {
+		c.AX = 3
+		c.Int(0x10)
+		c.AX = 0x4c01
+		c.Int(0x21)
+		return
+	}
+	c.ES = b.ds
+	c.BX = dos.PSP
+	b.parseTable()
+	if c.CF {
+		b.fatalExit()
+		return
+	}
+	table := c.BL()
+	c.DF = false
+	for i := v.workStart; i < v.flippersSeg; i++ {
+		b.wb(i, 0)
+	}
+	c.AX = 0x13
+	c.Int(0x10)
+	b.installKeyboard()
+	b.wb(v.musicAll, noRequest)
+	b.wb(v.effectRequest, noRequest)
+	b.wb(v.musicRequest, noRequest)
+	b.wb(v.tableNumber, table)
+	b.ww(v.videoCallback, b.names["idle_video_callback"])
+	b.wb(v.gameRunning, 0)
+	b.loadHighScores()
+	b.clearKeyboardState()
+	b.ww(v.gameState, 1)
+	b.loadOptions()
+	b.mainLoop()
+}
+
+// Only four table slots exist. Do not let a malformed command tail
+// select a record past the last extension or module descriptor.
+func (b *Ball) parseTable() {
+	c := b.c
+	c.CF = true
+	for i := range uint16(c.RB(c.BX, 0x80)) {
+		ch := c.RB(c.BX, 0x81+i)
+		if ch == ' ' {
+			continue
+		}
+		if ch >= '0' && ch <= '3' {
+			c.SetAL(ch - '0')
+			c.SetBL(c.AL())
+			c.CF = false
+		}
+		return
+	}
+}
+
+func (b *Ball) mainLoop() {
+	for {
+		state := b.rw(b.v.gameState) & 15
+		b.c.BX = b.rw(b.v.stateTable + 2*state)
+		b.callAt(b.c.BX)
+	}
+}
+
+func (b *Ball) fatalExit() {
+	b.unloadSound()
+	b.c.AX = 3
+	b.c.Int(0x10)
+	if b.dreams2 {
+		b.c.AX = 210
+		b.waitFrameCount()
+	}
+	b.exitProgram()
+}
+
+func (b *Ball) exitProgram() {
+	b.restoreKeyboard()
+	b.c.CX = 256 * 3
+	b.fillPalette()
+	b.clearVideoMemory()
+	b.c.AX = 0x4c00
+	b.c.Int(0x21)
+}

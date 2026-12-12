@@ -139,6 +139,26 @@ var flagsOut = map[string]string{
 // Video, palette writes and frame waits must not run twice. Compare
 // those externally, with separate machines and the same input.
 var unchecked = map[string]bool{
+	// Startup, state dispatch and interrupt handlers run on the live machine.
+	"start":                      true,
+	"main_loop":                  true,
+	"exit_program":               true,
+	"fatal_error_exit":           true,
+	"parse_command_line_digit":   true,
+	"install_keyboard_handler":   true,
+	"restore_keyboard_handler":   true,
+	"keyboard_interrupt_handler": true,
+
+	// The filesystem and allocation map belong to the machine.
+	"load_file":        true,
+	"save_file":        true,
+	"load_hiscores":    true,
+	"save_hiscores":    true,
+	"load_options":     true,
+	"dos_alloc_memory": true,
+	"dos_free_memory":  true,
+	"load_table_files": true,
+
 	// The mixer cannot be rewound by copying CPU memory. TestTableAudio
 	// compares two independent players, including every frame of PCM.
 	"sound_driver_install":     true,

@@ -117,6 +117,8 @@ name 0000:52EE sound_driver_fade_volume ; int 66h AL=6: ramps the music volume u
 name 0000:536E sound_driver_play_track ; int 66h AL=10h: starts the indexed track from the DS:0005 table
 name 0000:53C0 sound_driver_play_music ; int 66h AL=6/10h: sets volume and starts the selected music
 name 0000:545D sound_driver_play_sample ; int 66h AL=11h: plays the sample descriptor from the DS:03BA table
+var 8486 work_start
+var 81BB state_table
 var 8A9B game_state ; index into the state handler table at DS:81BB
 var 96F4 file_write_size ; number of bytes save_file writes
 var 83BA checksum_low ; low word of the environment checksum
@@ -227,6 +229,11 @@ name 0000:38A9 target_timers ; counts down the timers of type 7 targets
 name 0000:38D9 hole_release ; keeps the ball held while a hole award runs, then releases it with sound 8
 var 9AA1 flippers_segment ; segment of the allocated FLIPPERS.SPR buffer
 var 9AA5 table2m_segment ; segment of the allocated TABLE2M buffer
+var 80EF hiscore_path
+var 830E hiscore_defaults
+var 846F options_path
+var 80C8 table_paths
+var 8106 table_extensions
 var 83C1 hiscore_table ; 4 tables x 4 records x 9 bytes
 var 9AA7 options ; 13-byte DDPCOPTN.BIN options block
 var 8CFB table_palette_offset ; offset of the table palette in segment 0570
