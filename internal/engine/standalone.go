@@ -65,7 +65,7 @@ func loadStandalone(p Programs, data string, id int, ns int64) (*Engine, error) 
 	if err != nil {
 		return nil, err
 	}
-	m.Saves, m.Sound = p.Saves, dos.NewSound()
+	m.Saves, m.OnSave, m.Sound = p.Saves, p.OnSave, dos.NewSound()
 	initialSong := song
 	if intro != nil {
 		initialSong = intro.music
@@ -89,7 +89,7 @@ func (e *Engine) selectDOS(m *dos.Machine, path, song string, id int, pages [2][
 	if id == 1 {
 		v.DAC[254] = [3]byte{47, 0, 0}
 	}
-	captions := bytes.Split(bytes.TrimSuffix(s.Captions, []byte{0}), []byte{0})
+	captions := append([][]byte{[]byte("F10 SETTINGS")}, bytes.Split(bytes.TrimSuffix(s.Captions, []byte{0}), []byte{0})...)
 	key := func(k uint8) bool { return m.C.RB(m.DataSeg, prog.Vars["key_state"]+uint16(k>>3))&(1<<(k&7)) != 0 }
 	page, line := 0, 0
 	for {
@@ -109,6 +109,7 @@ func (e *Engine) selectDOS(m *dos.Machine, path, song string, id int, pages [2][
 		selected := -1
 		// Fade each screen over 16 pairs of retraces. Latch brief key presses
 		// during the transition so the F keys always select on first press.
+		settingsOpened := false
 		for tick := 0; tick < 32+561; tick++ {
 			if tick < 32 {
 				level(tick / 2)
@@ -121,6 +122,11 @@ func (e *Engine) selectDOS(m *dos.Machine, path, song string, id int, pages [2][
 				}
 			}
 			m.NextFrame()
+			if key(0x44) {
+				e.dosOptions(m, key)
+				settingsOpened = true
+				break
+			}
 			for i := range 4 {
 				if key(0x3b + byte(i)) {
 					selected = i
@@ -132,6 +138,10 @@ func (e *Engine) selectDOS(m *dos.Machine, path, song string, id int, pages [2][
 			if selected >= 0 || key(0x39) {
 				break
 			}
+		}
+		if settingsOpened {
+			line = 0
+			continue
 		}
 		for n := 15; n >= 0; n-- {
 			level(n)

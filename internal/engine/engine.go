@@ -168,15 +168,6 @@ func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Mac
 	}
 	m.Sound = dos.NewSound()
 	m.Saves, m.OnSave, m.OnRead = e.progs.Saves, e.progs.OnSave, e.readOptions
-	if m.Selector != nil {
-		m.OnRead = func(name string, b []byte) {
-			e.readOptions(name, b)
-			// These editions have no 350-line CRTC tables.
-			if name == "DDPCOPTN.BIN" && len(b) == 13 {
-				b[12] = 1
-			}
-		}
-	}
 	// A private release omits the translated copies of ported routines.
 	// Only oracle builds can honor the translation-only debug switch.
 	oracle := m.C.Orig[prog.Names["ball_frame"]] != nil

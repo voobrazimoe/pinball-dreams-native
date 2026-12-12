@@ -134,12 +134,8 @@ func TestStandaloneDOS(t *testing.T) {
 			if !e.ended {
 				t.Fatal("Esc did not quit")
 			}
+			checkDOSOptions(t, p, data, state, c.state, id)
 			t.Setenv("PD_MENU", "off")
-			opt := bytes.Clone(options.Defaults)
-			opt[12] = 2
-			if err := os.WriteFile(filepath.Join(c.state, options.Name), opt, 0600); err != nil {
-				t.Fatal(err)
-			}
 			saveTable(c.state, 4*(2-id)+3)
 			direct, err := LoadCore(p, data, state, epoch)
 			if err != nil {
@@ -148,7 +144,7 @@ func TestStandaloneDOS(t *testing.T) {
 			defer direct.Close()
 			clock = menuClock(direct.e)
 			clock.run(2 * sec)
-			if direct.e.Table() != 4*(id-1)+3 || direct.Frame().Rect.Dy() != 200 {
+			if direct.e.Table() != 4*(id-1)+3 || direct.Frame().Rect.Dy() != 350 {
 				t.Fatal("wrong direct table or resolution")
 			}
 			direct.Key(0x0f)
@@ -264,5 +260,65 @@ func checkFlipperContacts(t *testing.T, e *Engine, table int) {
 			}
 		}
 		c.WB(ds, side.frameAddr, original)
+	}
+}
+
+func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string, id int) {
+	t.Helper()
+	core, err := LoadCore(p, data, state, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer core.Close()
+	clock := menuClock(core.e)
+	tap := func(code uint8) {
+		core.Key(code)
+		clock.run(sec / 4)
+	}
+	clock.run(sec / 2)
+	menu := bytes.Clone(core.Frame().Pix)
+	tap(0x44) // F10
+	if bytes.Equal(core.Frame().Pix, menu) {
+		t.Fatal("F10 did not open settings")
+	}
+	tap(0x39) // 320x350
+	tap(0x50)
+	tap(0x39) // five balls
+	tap(0x50)
+	tap(0x39) // high angle
+	tap(0x50)
+	tap(0x39) // monochrome
+	tap(0x50)
+	tap(0x39) // jingles only
+	tap(0x1c) // save
+	record, err := os.ReadFile(filepath.Join(editionState, options.Name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(record) != 13 || record[0] != 2 || record[2] != 1 || record[3] != 2 || record[12] != 2 {
+		t.Fatalf("unexpected settings record %x", record)
+	}
+	if got := options.LoadMusic(editionState).String(); got != "jingles" {
+		t.Fatalf("music mode %s", got)
+	}
+	tap(0x44)
+	tap(0x39) // change the resolution back
+	tap(1)    // cancel
+	if after, err := os.ReadFile(filepath.Join(editionState, options.Name)); err != nil || !bytes.Equal(after, record) {
+		t.Fatalf("cancel changed settings: %v", err)
+	}
+	tap(0x3b)
+	clock.run(3 * sec)
+	m := core.e.m
+	if core.e.Table() != (id-1)*4 || core.e.InMenu() || core.Frame().Rect.Dy() != 350 {
+		t.Fatalf("high resolution table did not open: %v", core.Frame().Rect)
+	}
+	if m.DataByte("options") != 5 || m.DataByte("difficulty") != 2 {
+		t.Fatal("table did not load balls or angle")
+	}
+	tap(0x3b) // game for one player
+	clock.run(2 * sec)
+	if m.DataByte("gravity_y") != 11 {
+		t.Fatalf("high angle gravity: %d", m.DataByte("gravity_y"))
 	}
 }
