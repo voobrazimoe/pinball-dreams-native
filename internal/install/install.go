@@ -1,4 +1,4 @@
-// Package install finds and imports the player's Pinball Dreams Deluxe
+// Package install finds and imports standalone DOS releases and Deluxe
 // files: an unpacked CD (DELUXE, DREAMS1, DREAMS2, HISTORY) or a GOG
 // installation, whose CD is the image game.gog. Import copies the folders
 // the port reads into the app's storage; the source is never changed.
@@ -57,9 +57,13 @@ func Complete(dir string) bool { return Validate(dir) == nil }
 
 // Validate accepts an unpacked game folder.
 func Validate(dir string) error {
+	if id := Standalone(dir); id != 0 {
+		e := editions[id-1]
+		return e.validate(find(dir, e.folder))
+	}
 	for _, r := range required {
 		if path(dir, r) == "" && path(dir, strings.TrimSuffix(r, ".EXE")+".PDA") == "" {
-			return fmt.Errorf("%s is missing: choose the Pinball Dreams Deluxe folder (with DELUXE, DREAMS1 and DREAMS2) or the GOG installation (with game.gog)", strings.ReplaceAll(r, "/", string(filepath.Separator)))
+			return fmt.Errorf("%s is missing: choose the unpacked DOS folder (PD.EXE or PD2.EXE), the Pinball Dreams Deluxe folder (with DELUXE, DREAMS1 and DREAMS2) or the GOG installation (with game.gog)", strings.ReplaceAll(r, "/", string(filepath.Separator)))
 		}
 	}
 	return nil
@@ -80,6 +84,13 @@ func Image(dir string) string {
 // CheckSource accepts what Copy can import: a game folder or a GOG
 // installation.
 func CheckSource(dir string) error {
+	if e, ok := sourceEdition(dir); ok {
+		name := e.program + ".EXE"
+		if _, err := assets.StandaloneRecords(find(dir, name), name); err != nil {
+			return err
+		}
+		return e.validate(dir)
+	}
 	if Validate(dir) == nil {
 		return nil
 	}
@@ -129,6 +140,24 @@ func Copy(source, stage string) error {
 	}
 	if len(entries) != 0 {
 		return errors.New("the import staging directory must be empty")
+	}
+	if e, ok := sourceEdition(source); ok {
+		return e.importDOS(source, stage)
+	}
+	if id := Standalone(source); id != 0 {
+		e := editions[id-1]
+		dir := find(source, e.folder)
+		if err := e.validate(dir); err != nil {
+			return err
+		}
+		for _, n := range append(e.files(), e.program+".PDA", Seeds[id-1]) {
+			if p := find(dir, n); p != "" {
+				if err := copyFile(p, filepath.Join(stage, e.folder, n)); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	}
 	if err := stageFiles(source, stage); err != nil {
 		return err

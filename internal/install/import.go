@@ -27,3 +27,12 @@ func ImportNew(src, dst string) error {
 	}
 	return os.Rename(stage, dst)
 }
+
+// EnsureImport reuses an existing local import only for the same edition.
+// Never replace a different game or ignore an invalid folder selection.
+func EnsureImport(src, dst string) error {
+	if Imported(dst) && Standalone(dst) == SourceID(src) {
+		return CheckSource(src)
+	}
+	return ImportNew(src, dst)
+}

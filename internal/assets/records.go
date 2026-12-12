@@ -71,6 +71,7 @@ func Find(dir, name string) (string, error) {
 
 // Image holds the initial memory and stack parameters for a port.
 type Image struct {
+	Selector              *Selector
 	Bytes                 []byte
 	SS, SP, Extra, CS, IP uint16
 }
@@ -88,7 +89,11 @@ func Read(path string) (Image, error) {
 	}
 	name := strings.TrimSuffix(strings.ToUpper(filepath.Base(path)), ".PDA") + ".EXE"
 	l, ok := layouts[name]
-	if !ok || digest(b) != l.packed {
+	hash := digest(b)
+	if layout, found := standalone[name]; found && hash == layout.packed {
+		return unpackStandalone(name, b), nil
+	}
+	if !ok || hash != l.packed {
 		return Image{}, fmt.Errorf("invalid Dreams data: %s", path)
 	}
 	data := make([]byte, l.spans[len(l.spans)-1].end)
