@@ -51,6 +51,7 @@ entry 0000:4208
 entry 0000:4A9E
 entry 0000:4B49
 entry 0000:4B77
+name 0000:4B77 idle_video_callback
 entry 0000:4B78
 entry 0000:4CC6
 entry 0000:4DB6
@@ -132,6 +133,8 @@ var 96EE text_cursor_row ; text cursor row for set_text_cursor
 var 96EF text_cursor_page ; text cursor page for set_text_cursor
 var 83BE sound_driver_active ; nonzero while the sound driver is loaded
 var 83BF sound_tick ; set by sound_timer_callback to release wait_vsync
+var 9AA8 music_enabled
+var 7D5A sprite_tick_flag
 var 845F fade_direction ; 0 none, 1 up, 2 down
 var 8460 fade_delay ; frames until the next volume step
 var 8461 sound_volume ; current music volume (0 to 1FFh)

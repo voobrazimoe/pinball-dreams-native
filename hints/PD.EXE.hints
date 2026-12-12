@@ -50,6 +50,7 @@ entry 0000:421A
 entry 0000:4A8E
 entry 0000:4BD8
 entry 0000:4BE4
+name 0000:4BE4 idle_video_callback
 entry 0000:4BE5
 entry 0000:4D33
 entry 0000:4E57
@@ -136,6 +137,8 @@ name 0000:5410 sound_driver_play_music ; int 66h AL=6/10h: sets volume and start
 name 0000:54AD sound_driver_play_sample ; int 66h AL=11h: plays the sample descriptor from the DS:03BA table
 var 83AD sound_driver_active ; nonzero while the sound driver is loaded
 var 83AE sound_tick ; set by sound_timer_callback to release wait_vsync
+var 9A97 music_enabled
+var 7CE6 sprite_tick_flag
 var 844E fade_direction ; 0 none, 1 up, 2 down
 var 844F fade_delay ; frames until the next volume step
 var 8450 sound_volume ; current music volume (0 to 1FFh)

@@ -157,6 +157,8 @@ func TestLoadReloadQuit(t *testing.T) {
 						t.Fatal(err)
 					}
 					m.Saves = t.TempDir()
+					var closed []string
+					m.OnSave = func(path string) { closed = append(closed, path) }
 					if ported {
 						if _, err := Install(m.C, p.prog); err != nil {
 							t.Fatal(err)
@@ -181,6 +183,11 @@ func TestLoadReloadQuit(t *testing.T) {
 							out.states = append(out.states, name)
 							vars := map[string]uint16{}
 							for n, off := range p.prog.Vars {
+								// The port skips SOUND.CFG on each load. The retired
+								// DOS handle is different, so check the closed file below.
+								if name == "state_quit" && n == "file_handle" {
+									continue
+								}
 								vars[n] = c.RW(m.DataSeg, off)
 							}
 							out.snapshots = append(out.snapshots, vars)
@@ -210,9 +217,13 @@ func TestLoadReloadQuit(t *testing.T) {
 					if p.label == "PD2" {
 						scores = "HISCORES.PD2"
 					}
-					out.scores, err = os.ReadFile(filepath.Join(m.Saves, scores))
-					if err != nil || len(out.scores) == 0 {
-						t.Fatalf("save %s: %v", scores, err)
+					path := filepath.Join(m.Saves, scores)
+					if !slices.Equal(closed, []string{path}) {
+						t.Fatalf("closed saves %q, want only %q", closed, path)
+					}
+					out.scores, err = os.ReadFile(path)
+					if err != nil || len(out.scores) != 4*4*9 {
+						t.Fatalf("save %s: %d bytes, %v", scores, len(out.scores), err)
 					}
 					return out
 				}

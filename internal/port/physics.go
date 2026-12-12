@@ -26,11 +26,13 @@ type Ball struct {
 	ds          uint16
 	v           vars
 
-	names   map[string]uint16
-	setup   [][4]uint16 // table setup steps from the hints
-	cells   uint16      // segment of the collision row index and cell lists
-	lampSeg uint16      // segment of the lamp colors
-	saveSeg uint16      // segment of the save flags
+	names    map[string]uint16
+	setup    [][4]uint16 // table setup steps from the hints
+	cells    uint16      // segment of the collision row index and cell lists
+	musicSeg uint16
+	audio    tableAudio
+	lampSeg  uint16 // segment of the lamp colors
+	saveSeg  uint16 // segment of the save flags
 
 	// Paths counts how often the walk took each of its branches, for tests.
 	Paths map[string]int
@@ -62,6 +64,8 @@ func (b *Ball) callAt(addr uint16) {
 
 // vars are the data segment offsets of the state, by hints name.
 type vars struct {
+	fadeDirection, fadeDelay, soundVolume, musicEnabled, spriteTickFlag uint16
+
 	flipperDescriptor                                 uint16
 	soundTick, paletteMode                            uint16
 	tablePaletteOffset, videoCallback, tableStartWord uint16
@@ -149,6 +153,12 @@ type vars struct {
 
 // Routines are the names of the routines this package replaces.
 var Routines = []string{
+	"idle_video_callback",
+	"sound_driver_install", "sound_driver_exec", "sound_driver_init",
+	"sound_driver_unload", "sound_driver_callback", "sound_timer_callback",
+	"sound_driver_set_volume", "sound_driver_play_module", "sound_driver_fade_volume",
+	"sound_driver_play_track", "sound_driver_play_music", "sound_driver_play_sample",
+
 	"scan_collision_run", "build_collision_index", "index_flipper_shapes",
 	"flipper_sprites", "set_sprite_frame", "flush_palette", "set_palette",
 	"fill_palette", "load_lamp_palette", "set_screen_start", "set_crtc_line_compare",
@@ -186,6 +196,10 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 	if b.lampSeg, ok = prog.Segs["lamp_colors"]; !ok {
 		return nil, fmt.Errorf("port: no segment lamp_colors in the hints")
 	}
+	if b.musicSeg, ok = prog.Segs["music_state"]; !ok {
+		return nil, fmt.Errorf("port: no segment music_state in the hints")
+	}
+	b.audio.ramp = 256
 	if b.saveSeg, ok = prog.Segs["save_flags"]; !ok {
 		return nil, fmt.Errorf("port: no segment save_flags in the hints")
 	}
@@ -193,6 +207,20 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		c.Ports = map[uint16]func(){}
 	}
 	ports := map[string]func(){
+		"idle_video_callback":      func() {}, // selected while the display is idle
+		"sound_driver_install":     b.installSound,
+		"sound_driver_exec":        b.installSound,
+		"sound_driver_init":        b.initSound,
+		"sound_driver_unload":      b.unloadSound,
+		"sound_driver_callback":    b.musicJump,
+		"sound_timer_callback":     b.soundTimer,
+		"sound_driver_set_volume":  b.rampSound,
+		"sound_driver_play_module": b.playModule,
+		"sound_driver_fade_volume": b.fadeSound,
+		"sound_driver_play_track":  b.playTrack,
+		"sound_driver_play_music":  b.playMusic,
+		"sound_driver_play_sample": b.playSample,
+
 		"scan_collision_run":    b.scanCollisionRun,
 		"build_collision_index": b.buildCollisionIndex,
 		"index_flipper_shapes":  b.indexFlipperShapes,
@@ -366,9 +394,13 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		if f == nil {
 			return nil, fmt.Errorf("physics: routine %s has no port", n)
 		}
+		far := n == "sound_timer_callback" || n == "sound_driver_callback"
 		c.Ports[a] = func() {
 			f()
 			c.Ret = c.Pop()
+			if far {
+				c.Pop()
+			} // saved CS on a driver callback
 		}
 	}
 	return b, nil
@@ -394,6 +426,8 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.flippersOff, "flippers_off"}, {&v.keyState, "key_state"},
 		{&v.keyLeft, "key_left_flipper"}, {&v.keyRight, "key_right_flipper"},
 		{&v.leftFlipper, "left_flipper"}, {&v.rightFlipper, "right_flipper"},
+		{&v.fadeDirection, "fade_direction"}, {&v.fadeDelay, "fade_delay"}, {&v.soundVolume, "sound_volume"},
+		{&v.musicEnabled, "music_enabled"}, {&v.spriteTickFlag, "sprite_tick_flag"},
 		{&v.soundTick, "sound_tick"}, {&v.paletteMode, "palette_mode"},
 		{&v.leftDrawn, "left_flipper_drawn"}, {&v.rightDrawn, "right_flipper_drawn"},
 		{&v.gravityX, "gravity_x"}, {&v.gravityY, "gravity_y"}, {&v.spin, "ball_spin"},
