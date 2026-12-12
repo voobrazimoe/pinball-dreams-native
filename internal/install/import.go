@@ -1,9 +1,11 @@
 package install
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+
 	"pinballdreams/internal/assets"
 )
 
@@ -33,18 +35,50 @@ func ImportNew(src, dst string) error {
 // Never replace a different game or ignore an invalid folder selection.
 func EnsureImport(src, dst string) error {
 	id := SourceID(src)
-	if Imported(dst) && Standalone(dst) == id {
+	existing := Standalone(dst)
+	if existing == id && (id != 0 || Imported(dst)) {
 		if err := CheckSource(src); err != nil {
 			return err
 		}
 		if id != 0 {
 			e := editions[id-1]
 			folder := find(dst, e.folder)
-			if find(folder, assets.DOSIntroFolder) == "" {
-				return e.copyDOSIntro(src, folder)
+			if err := e.validate(folder); err != nil {
+				return err
 			}
+			if find(folder, assets.DOSIntroFolder) == "" {
+				if err := e.copyDOSIntro(src, folder); err != nil {
+					return err
+				}
+			}
+			return e.updateFlipperData(src, folder)
 		}
 		return nil
 	}
 	return ImportNew(src, dst)
+}
+
+// updateFlipperData replaces only a known older record. Extract the
+// missing data from the same supported local executable.
+func (e edition) updateFlipperData(source, folder string) error {
+	path := find(folder, e.program+".PDA")
+	if _, err := assets.Read(path); !errors.Is(err, assets.ErrLegacyStandalone) {
+		return err
+	}
+	name := e.program + ".EXE"
+	data, err := assets.StandaloneRecords(find(source, name), name)
+	if err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(folder, ".pdarecord-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(temp.Name())
+	_, writeErr := temp.Write(data)
+	closeErr := temp.Close()
+	if err := errors.Join(writeErr, closeErr); err != nil {
+		return err
+	}
+	return os.Rename(temp.Name(), path)
 }

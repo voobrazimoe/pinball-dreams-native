@@ -4,6 +4,7 @@ package engine
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,14 +29,29 @@ func TestStandaloneDOS(t *testing.T) {
 			if err := install.ImportNew(source, data); err != nil {
 				t.Fatal(err)
 			}
-			// Upgrade an import made before startup records were supported.
+			// Upgrade an import made before the full flipper and startup records were supported.
 			folder := filepath.Join(data, fmt.Sprintf("DREAMS%d", id))
 			startup := filepath.Join(folder, assets.DOSIntroFolder)
 			if err := os.Rename(startup, filepath.Join(t.TempDir(), "old-intro")); err != nil {
 				t.Fatal(err)
 			}
-			if !install.Imported(data) {
-				t.Fatal("old import no longer recognized")
+			// Version one omitted the tail of the flipper height list. Removing
+			// just that span reconstructs a known old record for this fixture.
+			program := []string{"PD.PDA", "PD2.PDA"}[id-1]
+			record := filepath.Join(folder, program)
+			b, err := os.ReadFile(record)
+			if err != nil {
+				t.Fatal(err)
+			}
+			begin, size := 46341, 44
+			if id == 2 {
+				begin, size = 46247, 10
+			}
+			if err := os.WriteFile(record, append(b[:begin:begin], b[begin+size:]...), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := install.Validate(data); !errors.Is(err, assets.ErrLegacyStandalone) {
+				t.Fatalf("old collision data was not flagged for upgrade: %v", err)
 			}
 			if err := install.EnsureImport(source, data); err != nil {
 				t.Fatal(err)
@@ -86,6 +102,7 @@ func TestStandaloneDOS(t *testing.T) {
 				if q || int(tb) != 4*(id-1)+i || mode != ModeAttract || e.m.Sound.Player == nil {
 					t.Fatalf("F%d table %d mode %d quit %v player %v", i+1, tb, mode, q, e.m.Sound.Player != nil)
 				}
+				checkFlipperContacts(t, e, int(tb))
 				e.Key(0x3b)
 				clock.run(2 * sec)
 				e.SetAction(Spring, true)
@@ -209,5 +226,43 @@ func testDOSOpening(t *testing.T, p Programs, data, state string, id int) {
 	clock.run(sec)
 	if !e.InMenu() {
 		t.Fatal("Space did not skip credits to the selector")
+	}
+}
+
+// Probe from above both blades while the table is paused at a frame
+// boundary. The original turn uses 17 distinct collision poses.
+func checkFlipperContacts(t *testing.T, e *Engine, table int) {
+	t.Helper()
+	m, c := e.m, e.m.C
+	snapshot := *c
+	defer func() { *c = snapshot }()
+	ds, vars := m.DataSeg, m.Prog.Vars
+	mirror := c.RW(ds, vars["mirror_width"])
+	for _, side := range []struct {
+		frameAddr, x uint16
+		kind         uint8
+	}{
+		{vars["left_flipper_drawn"], 100, 1},
+		{vars["right_flipper_drawn"], mirror - 100, 2},
+	} {
+		original := c.RB(ds, side.frameAddr)
+		for pose := byte(0); pose <= 16; pose++ {
+			c.WB(ds, side.frameAddr, pose)
+			hit := false
+			for y := uint16(418); y < 490; y++ {
+				c.BX, c.DX, c.CX, c.AX = side.x, y, 0, 1
+				c.WB(ds, vars["dir_y"], 1)
+				c.Push(0)
+				c.Call(m.Prog.Names["ball_probe"])
+				if c.CF && c.ZF && c.RB(ds, vars["cell_kind"]) == side.kind {
+					hit = true
+					break
+				}
+			}
+			if !hit {
+				t.Errorf("table %d, flipper %d pose %d has no contact in the playfield", table, side.kind, pose)
+			}
+		}
+		c.WB(ds, side.frameAddr, original)
 	}
 }

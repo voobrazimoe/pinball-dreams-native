@@ -1,6 +1,7 @@
 package install
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -60,7 +61,7 @@ func Standalone(dir string) int {
 			continue
 		}
 		if path := find(root, e.program+".PDA"); path != "" {
-			if img, err := assets.Read(path); err == nil && img.Selector != nil {
+			if img, err := assets.Read(path); (err == nil && img.Selector != nil) || errors.Is(err, assets.ErrLegacyStandalone) {
 				return e.id
 			}
 		}

@@ -59,7 +59,11 @@ func Complete(dir string) bool { return Validate(dir) == nil }
 func Validate(dir string) error {
 	if id := Standalone(dir); id != 0 {
 		e := editions[id-1]
-		return e.validate(find(dir, e.folder))
+		folder := find(dir, e.folder)
+		if _, err := assets.Read(find(folder, e.program+".PDA")); err != nil {
+			return err
+		}
+		return e.validate(folder)
 	}
 	for _, r := range required {
 		if path(dir, r) == "" && path(dir, strings.TrimSuffix(r, ".EXE")+".PDA") == "" {
@@ -147,7 +151,7 @@ func Copy(source, stage string) error {
 	if id := Standalone(source); id != 0 {
 		e := editions[id-1]
 		dir := find(source, e.folder)
-		if err := e.validate(dir); err != nil {
+		if err := Validate(source); err != nil {
 			return err
 		}
 		for _, n := range append(e.files(), e.program+".PDA", Seeds[id-1]) {
