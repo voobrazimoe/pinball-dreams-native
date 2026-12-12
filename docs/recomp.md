@@ -208,8 +208,12 @@ cannot be compared with the translation, which hangs there;
 `TestPauseAndHighScore` pauses (P), answers the quit question with N,
 plays on, and enters a high score on every table.
 
-Still translated among the states: `state_load_table`, `state_quit` and
-`state_reload` (file loading and the exit).
+The remaining state handlers are ported too. `state_load_table` coordinates
+table setup, the sound driver and palette, `state_reload` requests a new
+load, and `state_quit` saves scores before exit. File and driver routines
+still use their existing implementations. `TestLoadReloadQuit` compares
+two loads and a quit with the translation on every table, including the
+saved high scores.
 
 The table setups are ported as data: `table_setup_0..3` and the start of
 `table_setup` only store numbers and addresses into DS, set SI and call

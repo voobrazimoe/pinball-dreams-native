@@ -135,7 +135,8 @@ var flagsOut = map[string]string{
 // runs (it is checked as part of ball_substep); tally_bonus, the states and
 // scroll_update wait for frames inside, and a frame cannot be run twice.
 // The dumps of whole games cover them.
-var unchecked = map[string]bool{"hit_dispatch": true, "tally_bonus": true, "scroll_update": true, "state_play": true, "state_tilt": true, "state_ball_lost": true, "end_of_ball_bonus": true, "state_serve_ball": true, "state_ball_held": true, "state_attract": true, "attract_step": true, "tour_scroll": true, "attract_scroll": true, "show_scroll": true, "state_game_over": true, "check_high_scores": true, "state_pause": true, "confirm_quit": true, "enter_high_score": true, "insert_high_score": true, "enter_initials": true, "clear_keyboard_state": true}
+// Loading and quitting perform DOS and device I/O; TestLoadReloadQuit compares separate runs.
+var unchecked = map[string]bool{"state_load_table": true, "state_quit": true, "hit_dispatch": true, "tally_bonus": true, "scroll_update": true, "state_play": true, "state_tilt": true, "state_ball_lost": true, "end_of_ball_bonus": true, "state_serve_ball": true, "state_ball_held": true, "state_attract": true, "attract_step": true, "tour_scroll": true, "attract_scroll": true, "show_scroll": true, "state_game_over": true, "check_high_scores": true, "state_pause": true, "confirm_quit": true, "enter_high_score": true, "insert_high_score": true, "enter_initials": true, "clear_keyboard_state": true}
 
 // regsDead are registers a routine leaves behind that no caller reads.
 var regsDead = map[string]string{
