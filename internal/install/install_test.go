@@ -4,7 +4,10 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"pinballdreams/internal/assets"
 )
 
 // record is an ISO 9660 directory record.
@@ -84,7 +87,8 @@ func TestImportFromGOGImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	stage := t.TempDir()
-	if err := Copy(gog, stage); err != nil {
+	// This synthetic ISO tests staging, before revision checks and extraction.
+	if err := stageFiles(gog, stage); err != nil {
 		t.Fatal(err)
 	}
 	if err := Validate(stage); err != nil {
@@ -115,5 +119,77 @@ func TestImportFromGameFolder(t *testing.T) {
 	}
 	if err := Validate(stage); err != nil {
 		t.Fatal(err)
+	}
+	if err := filepath.WalkDir(stage, func(p string, d os.DirEntry, err error) error {
+		if err == nil && strings.EqualFold(filepath.Ext(p), ".EXE") {
+			t.Errorf("retained executable %s", p)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	second := t.TempDir()
+	if err := Copy(stage, second); err != nil {
+		t.Fatal(err)
+	}
+	bad := filepath.Join(second, "DREAMS1", "PD.PDA")
+	if err := os.WriteFile(bad, []byte("truncated"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := assets.Read(bad); err == nil {
+		t.Fatal("accepted damaged records")
+	}
+	if err := Copy(second, t.TempDir()); err == nil {
+		t.Fatal("reimported damaged records")
+	}
+
+}
+
+func TestImportRejectsOverlappingFolders(t *testing.T) {
+	src := t.TempDir()
+	if err := Copy(src, src); err == nil {
+		t.Fatal("accepted in-place conversion")
+	}
+	if err := Copy(src, mustTemp(t, src)); err == nil {
+		t.Fatal("accepted nested staging folder")
+	}
+}
+
+func mustTemp(t *testing.T, parent string) string {
+	t.Helper()
+	dir, err := os.MkdirTemp(parent, "nested")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestImportNewPreservesDestination(t *testing.T) {
+	src := t.TempDir()
+	for _, rel := range required {
+		file := filepath.Join(src, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("unknown revision"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	parent := t.TempDir()
+	dst := filepath.Join(parent, "Data")
+	if err := ImportNew(src, dst); err == nil {
+		t.Fatal("accepted unknown revision")
+	}
+	if files, err := os.ReadDir(parent); err != nil || len(files) != 0 {
+		t.Fatal("left staging files", files, err)
+	}
+	if err := os.WriteFile(dst, []byte("existing"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ImportNew(src, dst); err == nil {
+		t.Fatal("accepted existing destination")
+	}
+	if b, err := os.ReadFile(dst); err != nil || string(b) != "existing" {
+		t.Fatal("overwrote destination", err)
 	}
 }

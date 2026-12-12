@@ -1,5 +1,5 @@
 // Package dos runs a program translated by tools/x86go.py: it loads the
-// player's EXE image into the x86 machine like DOS does and answers the
+// imported records (or an original image for comparison) and answers the
 // interrupts the game uses (files, memory, vectors). It is the Go
 // counterpart of tools/oracle.py and behaves the same way, so a frame here
 // is a frame there.
@@ -8,7 +8,6 @@ package dos
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/cdaudio"
 	"io"
@@ -17,13 +16,14 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"pinballdreams/internal/assets"
 	"pinballdreams/internal/vga"
 	"pinballdreams/internal/x86"
 )
 
 const (
 	PSP     = 0x0100
-	LoadSeg = PSP + 0x10
+	LoadSeg = assets.LoadSegment
 	memTop  = 0xA000
 )
 
@@ -99,49 +99,31 @@ type Machine struct {
 	cwds  map[uint8]string
 }
 
-// Load reads the EXE and prepares the machine to run it with the command
+// Load reads the program data and prepares the machine to run it with the command
 // tail " <table>".
 func Load(exe string, prog Program, table int) (*Machine, error) {
 	return LoadArgs(exe, prog, fmt.Sprintf(" %d", table))
 }
 
-// LoadArgs reads the EXE and prepares the machine to run it with a command
+// LoadArgs reads the program data and prepares the machine to run it with a command
 // tail (without the CR).
 func LoadArgs(exe string, prog Program, args string) (*Machine, error) {
-	d, err := os.ReadFile(exe)
+	img, err := assets.Read(exe)
 	if err != nil {
 		return nil, err
 	}
-	if len(d) < 0x1C || d[0] != 'M' || d[1] != 'Z' {
-		return nil, errors.New("not an MZ executable")
-	}
-	h := func(i int) uint16 { return binary.LittleEndian.Uint16(d[2+2*i:]) }
-	lastp, pages, nrel, hdr, minx := h(0), h(1), h(2), h(3), h(4)
-	ss, sp, ip, cs, relo := h(6), h(7), h(9), h(10), h(11)
-	size := int(pages) * 512
-	if lastp != 0 {
-		size -= 512 - int(lastp)
-	}
-	img := d[int(hdr)*16 : size]
 	c := x86.New()
-	copy(c.Mem[LoadSeg*16:], img)
-	for i := 0; i < int(nrel); i++ {
-		o := binary.LittleEndian.Uint16(d[int(relo)+4*i:])
-		s := binary.LittleEndian.Uint16(d[int(relo)+4*i+2:])
-		a := int(LoadSeg+s)*16 + int(o)
-		v := binary.LittleEndian.Uint16(c.Mem[a:]) + LoadSeg
-		binary.LittleEndian.PutUint16(c.Mem[a:], v)
-	}
-	end := LoadSeg + uint16((len(img)+15)/16) + minx
+	copy(c.Mem[LoadSeg*16:], img.Bytes)
+	end := LoadSeg + uint16((len(img.Bytes)+15)/16) + img.Extra
 	tail := args + "\r"
 	psp := c.Mem[PSP*16 : PSP*16+256]
 	psp[0], psp[1] = 0xCD, 0x20
 	binary.LittleEndian.PutUint16(psp[2:], memTop)
 	psp[0x80] = byte(len(tail) - 1)
 	copy(psp[0x81:], tail)
-	c.CS, c.SS, c.SP, c.DS, c.ES = LoadSeg+cs, LoadSeg+ss, sp, PSP, PSP
+	c.CS, c.SS, c.SP, c.DS, c.ES = LoadSeg+img.CS, LoadSeg+img.SS, img.SP, PSP, PSP
 	dir := filepath.Dir(exe)
-	m := &Machine{C: c, Prog: prog, Dir: dir, Root: filepath.Dir(dir), entry: ip,
+	m := &Machine{C: c, Prog: prog, Dir: dir, Root: filepath.Dir(dir), entry: img.IP,
 		files: map[uint16]*file{}, nextHandle: 5, allocNext: end, cwd: dir, DataSeg: prog.DataSeg,
 		drive: 3, cwds: map[uint8]string{}}
 	m.VGA = vga.New()
@@ -210,11 +192,6 @@ func (m *Machine) hook(addr uint16) {
 		case m.keyLoops[0], m.keyLoops[1]:
 			m.frame()
 		}
-		return
-	}
-	if a, ok := m.Prog.Names["wait_retrace"]; ok && addr == a+0x22 {
-		// the intro (DDPCINTR) waits for the vertical retrace
-		m.frame()
 		return
 	}
 	switch addr {

@@ -74,3 +74,46 @@ func (b *Ball) flipperUpdate(rec uint16, held bool) {
 	c := b.c
 	c.AX, c.BX, c.CX, c.DX = 0, rec+2, uint16(frame), 0x10000-flipperStep
 }
+
+// flipperSprites maps 17 collision poses to five pictures per side.
+func (b *Ball) flipperSprites() {
+	c, v := b.c, &b.v
+	for _, rec := range [...]uint16{v.leftFlipper, v.rightFlipper} {
+		b.ww(rec+6, b.rw(rec+2))
+	}
+	c.SI, c.BX = 0x20, uint16(b.rb(v.leftDrawn)>>2)
+	b.setSpriteFrame()
+	c.SI, c.BX = 0x40, 5+uint16(b.rb(v.rightDrawn)>>2)
+	b.setSpriteFrame()
+}
+
+func (b *Ball) setSpriteFrame() {
+	c, v := b.c, &b.v
+	slot := v.spriteFlags + c.SI
+	c.DI = uint16(c.BL()) << 8
+	c.AX = 0xa820 + 384*uint16(c.BL())
+	if b.rw(slot+12) == c.AX {
+		return
+	}
+	b.ww(slot+12, c.AX)
+	b.wb(slot, b.rb(slot)|2)
+	c.DI = b.rw(v.spriteFrames) + 10*c.BX
+	for off := uint16(2); off <= 8; off += 2 {
+		c.AX = b.rw(c.DI + off)
+		b.ww(slot+off, c.AX)
+	}
+}
+
+// Each collision pose starts with a length that includes the length
+// word itself. The collision tests want pointers to the following spans.
+func (b *Ball) indexFlipperShapes() {
+	c := b.c
+	desc := b.v.flipperDescriptor
+	c.ES, c.BX = b.rw(desc+2), b.rw(desc)
+	c.AX = c.ES
+	for i := range uint16(17) {
+		c.CX = b.rw(c.BX)
+		b.ww(b.v.flipperShapes+2*i, c.BX+2)
+		c.BX += c.CX
+	}
+}

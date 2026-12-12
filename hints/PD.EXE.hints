@@ -115,6 +115,7 @@ name 0000:4B39 set_palette ; writes a palette from ES:SI to the VGA registers 3C
 name 0000:4E57 set_video_mode_320x200 ; int 10h mode 13h with chain-4 off for 320x200
 name 0000:4E7D set_video_mode_320x240 ; int 10h mode 13h and CRTC timing for 320x240
 name 0000:4EC1 set_video_mode_320x400 ; int 10h mode 13h and CRTC timing for 320x400
+var 9A98 palette_mode ; 1 selects a monochrome palette
 var 89C1 palette_color_count ; number of colors in the current palette
 var 89C7 palette_buffer ; temporary palette entries used by palette effects
 var 96DC text_cursor_column ; text cursor column for set_text_cursor
@@ -435,6 +436,7 @@ var 977C bounce_along ; speed along the surface during a bounce
 var 972B bounce_bias_y ; word added to the y speed before a bounce and taken off after it
 seg 12A6 collision_index ; row index of the current collision layer: per row a word offset and two cell counts
 var 9774 probe_y ; y of the pixel ball_probe tests (its x is in rot_cos, which the probe borrows)
+var 821E flipper_descriptor ; pointer to the 17 flipper collision shapes
 var 8222 layer_lo ; collision layer descriptor of TBLDETLO for build_collision_index
 var 8226 layer_hi ; collision layer descriptor of TBLDETHI
 var 7D00 sprite_flags ; bit 1: the ball sprite moved this frame

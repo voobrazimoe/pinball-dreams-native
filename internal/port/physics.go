@@ -21,9 +21,10 @@ import (
 // Ball is the physics state of one program, read and written in place in
 // the game's data segment.
 type Ball struct {
-	c  *x86.CPU
-	ds uint16
-	v  vars
+	fullPalette bool // PD2 stores all 256 entries together
+	c           *x86.CPU
+	ds          uint16
+	v           vars
 
 	names   map[string]uint16
 	setup   [][4]uint16 // table setup steps from the hints
@@ -61,6 +62,8 @@ func (b *Ball) callAt(addr uint16) {
 
 // vars are the data segment offsets of the state, by hints name.
 type vars struct {
+	flipperDescriptor                                 uint16
+	soundTick, paletteMode                            uint16
 	tablePaletteOffset, videoCallback, tableStartWord uint16
 	ballX, ballY, ballDX, ballDY                      uint16
 	stepX, stepY, dirX, dirY                          uint16 // pixels to cross and their direction
@@ -145,7 +148,14 @@ type vars struct {
 }
 
 // Routines are the names of the routines this package replaces.
-var Routines = []string{"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe", "flipper_sweep", "ball_substep", "hit_dispatch", "bounce_and_restep", "ball_frame",
+var Routines = []string{
+	"scan_collision_run", "build_collision_index", "index_flipper_shapes",
+	"flipper_sprites", "set_sprite_frame", "flush_palette", "set_palette",
+	"fill_palette", "load_lamp_palette", "set_screen_start", "set_crtc_line_compare",
+	"set_video_mode_13h", "clear_video_memory", "set_vga_plane", "set_vga_write_mode_0",
+	"set_vga_write_mode_1", "draw_char", "wait_vsync", "wait_frames",
+	"video_display_on", "video_display_off",
+	"ball_step_deltas", "flippers_and_gravity", "flipper_update", "udiv16", "sdiv16", "ball_bounce", "collision_lookup", "ball_probe", "flipper_sweep", "ball_substep", "hit_dispatch", "bounce_and_restep", "ball_frame",
 	"find_zone_hit", "find_bumper_hit", "find_slingshot_hit", "find_target_hit",
 	"light_linked", "light_target", "bcd_add", "award_hit_score",
 	"clear_hit_state", "hole_release", "run_cell_event",
@@ -172,6 +182,7 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 	if b.cells, ok = prog.Segs["collision_index"]; !ok {
 		return nil, fmt.Errorf("physics: no segment collision_index in the hints")
 	}
+	_, b.fullPalette = prog.Vars["full_palette_offset"]
 	if b.lampSeg, ok = prog.Segs["lamp_colors"]; !ok {
 		return nil, fmt.Errorf("port: no segment lamp_colors in the hints")
 	}
@@ -182,6 +193,30 @@ func Install(c *x86.CPU, prog dos.Program) (*Ball, error) {
 		c.Ports = map[uint16]func(){}
 	}
 	ports := map[string]func(){
+		"scan_collision_run":    b.scanCollisionRun,
+		"build_collision_index": b.buildCollisionIndex,
+		"index_flipper_shapes":  b.indexFlipperShapes,
+		"flipper_sprites":       b.flipperSprites,
+		"set_sprite_frame":      b.setSpriteFrame,
+		"flush_palette":         b.flushPalette,
+		"set_palette":           b.setPalette,
+		"fill_palette":          b.fillPalette,
+		"load_lamp_palette":     b.loadLampPalette,
+		"set_screen_start":      b.setScreenStart,
+		"set_crtc_line_compare": b.setLineCompare,
+		"set_video_mode_13h":    b.setVideoMode13,
+		"clear_video_memory":    b.clearVideoMemory,
+		"set_vga_plane":         func() { b.planes(c.DL(), c.DH()) },
+		"set_vga_write_mode_0":  func() { b.register(graphics, 5, 0) },
+		"set_vga_write_mode_1":  func() { b.planes(15, 0); b.register(graphics, 5, 1) },
+		"draw_char":             b.drawPanelGlyph,
+		"wait_vsync":            b.waitVsync,
+		"wait_frames":           b.waitFrameCount,
+		// BIOS display enable/disable has no visible effect on the
+		// frame-based host, just as in dos.Machine.interrupt.
+		"video_display_on":  func() {},
+		"video_display_off": func() {},
+
 		"ball_step_deltas":          b.stepDeltas,
 		"flippers_and_gravity":      b.flippersAndGravity,
 		"flipper_update":            func() { b.flipperUpdate(c.BX, !c.ZF) },
@@ -359,6 +394,7 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.flippersOff, "flippers_off"}, {&v.keyState, "key_state"},
 		{&v.keyLeft, "key_left_flipper"}, {&v.keyRight, "key_right_flipper"},
 		{&v.leftFlipper, "left_flipper"}, {&v.rightFlipper, "right_flipper"},
+		{&v.soundTick, "sound_tick"}, {&v.paletteMode, "palette_mode"},
 		{&v.leftDrawn, "left_flipper_drawn"}, {&v.rightDrawn, "right_flipper_drawn"},
 		{&v.gravityX, "gravity_x"}, {&v.gravityY, "gravity_y"}, {&v.spin, "ball_spin"},
 		{&v.effectRequest, "effect_request"}, {&v.flipperPressed, "flipper_pressed"},
@@ -437,6 +473,7 @@ func (v *vars) load(m map[string]uint16) error {
 		{&v.soundDriverActive, "sound_driver_active"}, {&v.entryScore, "entry_score"}, {&v.entryInitials, "entry_initials"}, {&v.entryLetter, "entry_letter"}, {&v.letterSet, "letter_set"}, {&v.entryText, "entry_text"}, {&v.pauseText, "pause_text"}, {&v.quitText, "quit_text"},
 		{&v.randomLights, "random_lights"}, {&v.randomAward, "random_light_award"}, {&v.randomFlash, "random_flash"},
 		{&v.pendingEvent, "pending_event"}, {&v.detailLayer, "detail_layer"},
+		{&v.flipperDescriptor, "flipper_descriptor"},
 		{&v.layerLo, "layer_lo"}, {&v.layerHi, "layer_hi"},
 		{&v.rects[0], "bumper_rects"}, {&v.rects[1], "slingshot_rects"}, {&v.rects[2], "target_rects"},
 		{&v.rectsLo[0], "bumper_rects_lo"}, {&v.rectsLo[1], "slingshot_rects_lo"}, {&v.rectsLo[2], "target_rects_lo"},

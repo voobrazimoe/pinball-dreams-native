@@ -66,3 +66,42 @@ func parity(v uint8) bool {
 	v ^= v >> 1
 	return v&1 == 0
 }
+
+// scanCollisionRun advances BX past the kinds, leaving the number of
+// cells in AX. Empty runs have one marker and no angle or x arrays.
+func (b *Ball) scanCollisionRun() {
+	c := b.c
+	first := c.RB(c.ES, c.BX)
+	c.SetCL(first + 1)
+	c.BX++
+	if first == 0xff {
+		c.AX = 0
+		return
+	}
+	c.AX = 1
+	for kind := first; kind&0x80 == 0; {
+		if c.AX == 255 {
+			panic("invalid collision run length")
+		}
+		kind = c.RB(c.ES, c.BX)
+		c.BX++
+		c.AX++
+	}
+}
+
+// buildCollisionIndex switches to the selected layer and indexes both
+// halves of each row. The first pointer skips the kinds and angles.
+func (b *Ball) buildCollisionIndex() {
+	c := b.c
+	c.ES, c.BX = b.rw(c.BX+2), b.rw(c.BX)
+	for row := range uint16(512) {
+		dst := 4 * row
+		b.scanCollisionRun()
+		c.WW(c.ES, dst, c.BX+c.AX)
+		c.WB(c.ES, dst+2, c.AL())
+		c.BX += 2 * c.AX
+		b.scanCollisionRun()
+		c.WB(c.ES, dst+3, c.AL())
+		c.BX += 2 * c.AX
+	}
+}

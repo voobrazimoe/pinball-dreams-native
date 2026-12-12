@@ -1,5 +1,11 @@
 # Deluxe menu
 
+The following notes describe the DOS originals. In the port the menu
+still runs translated. The slide show and FLI player are native Go code.
+On an imported installation the DOS command names select handlers and
+do not refer to files on disk. See [runtime data](recomp.md#runtime-data-and-private-builds).
+
+
 `DELUXE.BAT` runs `DELUXE\DDPCMAIN.EXE`. It rebuilds byte for byte like the
 games; so do `DDPCINTR.EXE` (intro) and `DDFLIPLY.EXE` (FLI player). All
 code of DDPCMAIN and DDPCINTR is reached. DDFLIPLY is mostly compiler

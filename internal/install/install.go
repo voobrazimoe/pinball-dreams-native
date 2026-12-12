@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"pinballdreams/internal/assets"
 	"strings"
 )
 
@@ -57,7 +58,7 @@ func Complete(dir string) bool { return Validate(dir) == nil }
 // Validate accepts an unpacked game folder.
 func Validate(dir string) error {
 	for _, r := range required {
-		if path(dir, r) == "" {
+		if path(dir, r) == "" && path(dir, strings.TrimSuffix(r, ".EXE")+".PDA") == "" {
 			return fmt.Errorf("%s is missing: choose the Pinball Dreams Deluxe folder (with DELUXE, DREAMS1 and DREAMS2) or the GOG installation (with game.gog)", strings.ReplaceAll(r, "/", string(filepath.Separator)))
 		}
 	}
@@ -101,6 +102,75 @@ func CheckSource(dir string) error {
 // Copy copies Folders from source (a game folder or a GOG installation)
 // into stage, then the GOG installation's own saves over the CD's.
 func Copy(source, stage string) error {
+	// Source and destination must be disjoint. A staging folder inside
+	// DREAMS1, for instance, would be copied recursively into itself.
+	from, err := filepath.EvalSymlinks(source)
+	if err != nil {
+		return err
+	}
+	to, err := filepath.EvalSymlinks(stage)
+	if err != nil {
+		return err
+	}
+	from, err = filepath.Abs(from)
+	if err != nil {
+		return err
+	}
+	to, err = filepath.Abs(to)
+	if err != nil {
+		return err
+	}
+	if rel, err := filepath.Rel(from, to); err == nil && (rel == "." || filepath.IsLocal(rel)) {
+		return errors.New("choose a new destination outside the source folder")
+	}
+	entries, err := os.ReadDir(stage)
+	if err != nil {
+		return err
+	}
+	if len(entries) != 0 {
+		return errors.New("the import staging directory must be empty")
+	}
+	if err := stageFiles(source, stage); err != nil {
+		return err
+	}
+	for _, r := range required {
+		dir, name := filepath.Split(filepath.FromSlash(r))
+		if err := assets.Import(filepath.Join(stage, dir), name); err != nil {
+			return err
+		}
+	}
+	dir := filepath.Join(stage, "DELUXE")
+	if find(dir, "DDPCINTR.EXE") != "" || find(dir, assets.IntroPalette) != "" {
+		pal, err := assets.IntroColors(dir)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(dir, assets.IntroPalette), pal, 0600); err != nil {
+			return err
+		}
+	}
+	// Only prune the private staging tree, never the source.
+	for _, folder := range append([]string{Music}, Folders...) {
+		root := filepath.Join(stage, folder)
+		if _, err := os.Stat(root); os.IsNotExist(err) {
+			continue
+		}
+		if err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !d.IsDir() && strings.EqualFold(filepath.Ext(p), ".EXE") {
+				return os.Remove(p)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func stageFiles(source, stage string) error {
 	if Validate(source) == nil {
 		for _, f := range Folders {
 			if src := path(source, f); src != "" {

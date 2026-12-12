@@ -10,7 +10,6 @@ package main
 import (
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 
-	"pinballdreams/build/gen/intro"
 	"pinballdreams/build/gen/menu"
 	"pinballdreams/build/gen/pd"
 	"pinballdreams/build/gen/pd2"
@@ -23,7 +22,7 @@ var programs = engine.Programs{
 	PD:    dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
 	PD2:   dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
 	Menu:  dos.Program{New: func(c *x86.CPU) { menu.New(c) }, Names: menu.Names, Vars: menu.Vars, DataSeg: menu.DataSegment},
-	Intro: dos.Program{New: func(c *x86.CPU) { intro.New(c) }, Names: intro.Names, Vars: intro.Vars, DataSeg: intro.DataSegment},
+	Intro: true,
 }
 
 func init() {

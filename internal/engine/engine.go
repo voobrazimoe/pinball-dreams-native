@@ -12,6 +12,7 @@ import (
 	"image"
 	"os"
 
+	"pinballdreams/internal/assets"
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/gamedata"
 	"pinballdreams/internal/port"
@@ -51,8 +52,8 @@ type Programs struct {
 	// Menu is DDPCMAIN.EXE; when set and the game has DELUXE, the engine
 	// starts in the menu, which runs the tables.
 	Menu dos.Program
-	// Intro is DDPCINTR.EXE, which the menu runs first; optional.
-	Intro dos.Program
+	// Intro enables the opening slide show before the menu clips.
+	Intro bool
 	// Saves is the folder for what the games write (high scores, options);
 	// empty drops the writes.
 	Saves string
@@ -77,7 +78,8 @@ type Engine struct {
 	ticks  uint64
 	pulses map[uint8]int
 	// clip: a clip plays (DDFLIPLY); a key or click sets skipClip
-	clip, skipClip bool
+	clip, skipClip   bool
+	intro, skipIntro bool
 	// a nudge released sooner than keyPulseTick after it went down stays
 	// down until then, for the same reason (Space confirms a letter)
 	nudgeDown, nudgeUp uint64
@@ -112,7 +114,7 @@ func (e *Engine) exe(table int) (string, dos.Program, error) {
 	if err != nil {
 		return "", prog, err
 	}
-	path, err := gamedata.FindFile(dir, name)
+	path, err := assets.Find(dir, name)
 	return path, prog, err
 }
 
@@ -167,8 +169,10 @@ func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Mac
 	}
 	m.Sound = dos.NewSound()
 	m.Saves, m.OnSave, m.OnRead = e.progs.Saves, e.progs.OnSave, e.readOptions
-	// the hand-written routines; PD_PORT=translated keeps the translation
-	if prog.DataSeg != 0 && os.Getenv("PD_PORT") != "translated" {
+	// A private release omits the translated copies of ported routines.
+	// Only oracle builds can honor the translation-only debug switch.
+	oracle := m.C.Orig[prog.Names["ball_frame"]] != nil
+	if prog.DataSeg != 0 && (!oracle || os.Getenv("PD_PORT") != "translated") {
 		b, err := port.Install(m.C, prog)
 		if err != nil {
 			return nil, err
@@ -302,6 +306,9 @@ func (e *Engine) Frame() *image.RGBA { return e.img }
 // shipped file sets both Ctrl keys for the flippers), so the action sets the
 // key_state bit of the binding the game has loaded, whatever key that is.
 func (e *Engine) SetAction(a Action, down bool) error {
+	if e.intro {
+		return nil
+	}
 	var binding string
 	if e.InMenu() {
 		// the menu moves its pointer with the cursor keys: the left
@@ -368,6 +375,10 @@ func (e *Engine) Key(code uint8) {
 	if e.ended {
 		return
 	}
+	if e.intro {
+		e.skipIntro = true
+		return
+	}
 	if e.clip {
 		e.skipClip = true
 		return
@@ -380,6 +391,9 @@ func (e *Engine) Key(code uint8) {
 func (e *Engine) State() (tick uint64, mode uint32, table uint32, quit bool) {
 	if e.ended {
 		return e.ticks, ModeQuit, uint32(e.table), true
+	}
+	if e.intro {
+		return e.ticks, ModeStartup, uint32(e.table), false
 	}
 	if e.m == e.menu {
 		return e.ticks, ModeMenu, uint32(e.table), false

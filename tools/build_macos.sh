@@ -16,12 +16,12 @@ case "$target" in
     *) echo 'target: universal, arm64 or x86_64' >&2; exit 2 ;;
 esac
 find_ci() { find "$1" -maxdepth 1 -iname "$2" | head -1; }
+ports=$(go run tools/listports.go)
 d1=$(find_ci "$game" DREAMS1); d2=$(find_ci "$game" DREAMS2)
-python3 tools/x86go.py "$(find_ci "$d1" PD.EXE)" pd build/gen/pd --hook wait_vsync,wait_vsync+13
-python3 tools/x86go.py "$(find_ci "$d2" PD2.EXE)" pd2 build/gen/pd2 --hook wait_vsync,wait_vsync+13
+python3 tools/x86go.py "$(find_ci "$d1" PD.EXE)" pd build/gen/pd --hook wait_vsync,wait_vsync+13 --ports "$ports"
+python3 tools/x86go.py "$(find_ci "$d2" PD2.EXE)" pd2 build/gen/pd2 --hook wait_vsync,wait_vsync+13 --ports "$ports"
 dx=$(find_ci "$game" DELUXE)
 python3 tools/x86go.py "$(find_ci "$dx" DDPCMAIN.EXE)" menu build/gen/menu --hook wait_frame,wait_frame+14,wait_keys_released+B,wait_key_down+B
-python3 tools/x86go.py "$(find_ci "$dx" DDPCINTR.EXE)" intro build/gen/intro --hook wait_retrace+22
 gofmt -w build/gen
 build=build/macos-$target
 mkdir -p "$build"
@@ -41,7 +41,7 @@ for arch in "${archs[@]}"; do
     case "$arch" in arm64) goarch=arm64 ;; x86_64) goarch=amd64 ;; esac
     flags="-isysroot $sdk -arch $arch -mmacosx-version-min=13.0"
     GOOS=darwin GOARCH="$goarch" CGO_ENABLED=1 CGO_CFLAGS="$flags" CGO_LDFLAGS="$flags" \
-        go build -tags recomp -trimpath -buildmode=c-archive -o "$build/libpdengine-$arch.a" ./cmd/pdengine
+        go build -tags recomp,pdnative -trimpath -buildmode=c-archive -o "$build/libpdengine-$arch.a" ./cmd/pdengine
     "$CC" -arch "$arch" -isysroot "$sdk" -mmacosx-version-min=13.0 -Wall -Wextra -O2 "${objc[@]}" \
         -Ihosts/macos -I"$shared" "$shared/main.m" "$shared/gamepad.m" "$shared/frame_view.m" hosts/macos/storage.m \
         "$shared/audio_host.m" "$shared/native_input.m" "$shared/host_logic.c" "$build/libpdengine-$arch.a" \

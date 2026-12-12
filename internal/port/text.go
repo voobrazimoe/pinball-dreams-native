@@ -1,8 +1,7 @@
 package port
 
-// Panel text. Characters are drawn one at a time by draw_char (still
-// translated: it writes the VGA planes) at column text_column. Texts end
-// with FFh.
+// Panel text. drawPanelGlyph paints one character at text_column in the
+// four VGA planes. Texts end with FFh.
 
 // drawChar draws DL at the current column and moves to the next one.
 func (b *Ball) drawChar() {
