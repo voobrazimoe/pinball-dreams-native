@@ -1,6 +1,9 @@
 #import <AppKit/AppKit.h>
 #import "storage.h"
 
+// The importer returns an allocated error message or NULL on success.
+extern char *pd_import_new(const char *source, const char *destination);
+
 static NSString *const folderPreference=@"GameFolder";
 
 static NSString *child(NSString *folder,NSString *name) {
@@ -14,7 +17,8 @@ static BOOL has(NSString *folder,NSString *sub,NSString *file) {
     return dir && child(dir,file);
 }
 static BOOL pd_valid_game_folder(NSString *folder) {
-    return folder && has(folder,@"DREAMS1",@"PD.EXE") && has(folder,@"DREAMS2",@"PD2.EXE");
+    return folder && (has(folder,@"DREAMS1",@"PD.PDA") || has(folder,@"DREAMS1",@"PD.EXE"))
+                  && (has(folder,@"DREAMS2",@"PD2.PDA") || has(folder,@"DREAMS2",@"PD2.EXE"));
 }
 BOOL pf_storage_prepare(NSString **data,NSString **state,NSError **error) {
     NSFileManager *fm=NSFileManager.defaultManager;
@@ -28,21 +32,35 @@ BOOL pf_storage_prepare(NSString **data,NSString **state,NSError **error) {
     NSString *saved=[NSUserDefaults.standardUserDefaults stringForKey:folderPreference];
     NSString *env=NSProcessInfo.processInfo.environment[@"PD_GAME_DIR"];
     if (pd_valid_game_folder(env)) { *data=env; return YES; }
-    if (pd_valid_game_folder(saved)) { *data=saved; return YES; }
+    NSString *imported=[root stringByAppendingPathComponent:@"Data"];
+    if (pd_valid_game_folder(imported)) { *data=imported; return YES; }
+    NSString *folder=pd_valid_game_folder(saved) ? saved : nil;
     while (YES) {
-        NSOpenPanel *panel=[NSOpenPanel openPanel];
-        panel.canChooseDirectories=YES; panel.canChooseFiles=NO; panel.allowsMultipleSelection=NO;
-        panel.message=@"Choose the folder of your Pinball Dreams Deluxe that holds DREAMS1 and DREAMS2.";
-        panel.prompt=@"Choose";
-        if ([panel runModal]!=NSModalResponseOK) return NO;
-        NSString *folder=panel.URL.path;
-        if (pd_valid_game_folder(folder)) {
+        if (!folder) {
+            NSOpenPanel *panel=[NSOpenPanel openPanel];
+            panel.canChooseDirectories=YES; panel.canChooseFiles=NO; panel.allowsMultipleSelection=NO;
+            panel.message=@"Choose your Pinball Dreams Deluxe CD folder, GOG installation or imported data.";
+            panel.prompt=@"Choose";
+            if ([panel runModal]!=NSModalResponseOK) return NO;
+            folder=panel.URL.path;
+        }
+        // Already imported folders can be used in place.
+        if (has(folder,@"DREAMS1",@"PD.PDA") && has(folder,@"DREAMS2",@"PD2.PDA")) {
             [NSUserDefaults.standardUserDefaults setObject:folder forKey:folderPreference];
-            *data=folder; return YES;
+            *data=folder;
+            return YES;
+        }
+        char *failure=pd_import_new(folder.fileSystemRepresentation,imported.fileSystemRepresentation);
+        if (!failure) {
+            [NSUserDefaults.standardUserDefaults setObject:imported forKey:folderPreference];
+            *data=imported;
+            return YES;
         }
         NSAlert *alert=[NSAlert new];
-        alert.messageText=@"Not a Pinball Dreams Deluxe folder";
-        alert.informativeText=@"The folder needs DREAMS1/PD.EXE and DREAMS2/PD2.EXE.";
+        alert.messageText=@"Could not import Pinball Dreams Deluxe";
+        alert.informativeText=[NSString stringWithUTF8String:failure];
+        free(failure);
+        folder=nil;
         [alert runModal];
     }
 }

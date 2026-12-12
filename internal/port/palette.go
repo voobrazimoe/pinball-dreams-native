@@ -28,3 +28,84 @@ func (b *Ball) resetLocks() {
 		}
 	}
 }
+
+func (b *Ball) writeColors(seg, off, count uint16) {
+	for range int(count) * 3 {
+		b.c.Out(0x3c9, b.c.RB(seg, off))
+		off++
+	}
+}
+
+func (b *Ball) flushPalette() {
+	b.c.Out(0x3c8, 64)
+	b.writeColors(b.ds, b.v.lampPalette, b.rw(b.v.paletteColors))
+}
+
+func (b *Ball) fillPalette() {
+	dx := b.c.DX
+	b.waitVsync()
+	b.c.DX = dx
+	b.c.Out(0x3c8, 0)
+	for range b.c.CX {
+		b.c.Out(0x3c9, 0)
+	}
+}
+
+// The upper half of the DAC holds two copies of the playfield colors.
+// The last two entries belong to the score panel.
+func (b *Ball) setPalette() {
+	c := b.c
+	dx := c.DX
+	b.waitVsync()
+	c.DX = dx
+	if b.fullPalette {
+		c.Out(0x3c8, 0)
+		b.writeColors(c.ES, c.SI, 256)
+		c.SI += 256 * 3
+		return
+	}
+	count := 64 + b.rw(b.v.paletteColors)
+	c.BP = 128 - count
+	c.Out(0x3c8, 0)
+	b.writeColors(c.ES, c.SI, count)
+	for range int(c.BP) * 3 {
+		c.Out(0x3c9, 0)
+	}
+	b.writeColors(c.ES, c.SI, 64)
+	b.writeColors(c.ES, c.SI, 64)
+	c.SI += 64 * 3
+	panel := [6]byte{20, 10, 5, 60, 30, 15}
+	if b.rb(b.v.paletteMode) == 1 {
+		panel = [6]byte{16, 16, 16, 63, 63, 63}
+	}
+	c.Out(0x3c8, 254)
+	for _, v := range panel {
+		c.Out(0x3c9, v)
+	}
+}
+
+// Monochrome mode truncates each channel twice before adding the
+// weighted contributions. A single rounded luminance differs visibly.
+func (b *Ball) loadLampPalette() {
+	v := &b.v
+	if b.rb(v.paletteMode) != 1 {
+		return
+	}
+	gray := func(off, n uint16) {
+		for range n {
+			var y int
+			for i, w := range [...]int{30, 59, 11} {
+				channel := int(b.c.RB(b.lampSeg, off+uint16(i)))
+				y += (channel * 64 / 100) * w / 64
+			}
+			for i := range uint16(3) {
+				b.c.WB(b.lampSeg, off+i, byte(y))
+			}
+			off += 3
+		}
+	}
+	n := b.rw(v.paletteColors)
+	gray(b.rw(v.lampOnPalette), n)
+	gray(b.rw(v.lampOffPalette), n)
+	gray(b.rw(v.tablePaletteOffset), 64)
+}

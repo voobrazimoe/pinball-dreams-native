@@ -136,7 +136,24 @@ var flagsOut = map[string]string{
 // scroll_update wait for frames inside, and a frame cannot be run twice.
 // The dumps of whole games cover them.
 // Loading and quitting perform DOS and device I/O; TestLoadReloadQuit compares separate runs.
-var unchecked = map[string]bool{"state_load_table": true, "state_quit": true, "hit_dispatch": true, "tally_bonus": true, "scroll_update": true, "state_play": true, "state_tilt": true, "state_ball_lost": true, "end_of_ball_bonus": true, "state_serve_ball": true, "state_ball_held": true, "state_attract": true, "attract_step": true, "tour_scroll": true, "attract_scroll": true, "show_scroll": true, "state_game_over": true, "check_high_scores": true, "state_pause": true, "confirm_quit": true, "enter_high_score": true, "insert_high_score": true, "enter_initials": true, "clear_keyboard_state": true}
+// Video, palette writes and frame waits must not run twice. Compare
+// those externally, with separate machines and the same input.
+var unchecked = map[string]bool{
+	"flush_palette":         true,
+	"set_palette":           true,
+	"fill_palette":          true,
+	"load_lamp_palette":     true,
+	"set_screen_start":      true,
+	"set_crtc_line_compare": true,
+	"set_video_mode_13h":    true,
+	"clear_video_memory":    true,
+	"set_vga_plane":         true,
+	"set_vga_write_mode_0":  true,
+	"set_vga_write_mode_1":  true,
+	"draw_char":             true,
+	"wait_vsync":            true,
+	"wait_frames":           true,
+	"state_load_table":      true, "state_quit": true, "hit_dispatch": true, "tally_bonus": true, "scroll_update": true, "state_play": true, "state_tilt": true, "state_ball_lost": true, "end_of_ball_bonus": true, "state_serve_ball": true, "state_ball_held": true, "state_attract": true, "attract_step": true, "tour_scroll": true, "attract_scroll": true, "show_scroll": true, "state_game_over": true, "check_high_scores": true, "state_pause": true, "confirm_quit": true, "enter_high_score": true, "insert_high_score": true, "enter_initials": true, "clear_keyboard_state": true}
 
 // regsDead are registers a routine leaves behind that no caller reads.
 var regsDead = map[string]string{

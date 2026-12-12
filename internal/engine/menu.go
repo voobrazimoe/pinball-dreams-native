@@ -9,19 +9,19 @@ import (
 	"strconv"
 	"strings"
 
+	"pinballdreams/internal/assets"
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/gamedata"
 )
 
-// LoadMenu starts the Deluxe menu (DELUXE/DDPCMAIN.EXE in data). The menu
-// runs the tables itself: its exec of PD.EXE or PD2.EXE runs that table on
-// the same goroutine, and the menu goes on when the table quits.
+// LoadMenu starts the Deluxe menu from imported data or a CD folder. It
+// launches a table on the same goroutine and resumes when the table quits.
 func LoadMenu(progs Programs, data string, ns int64) (*Engine, error) {
 	dir, err := gamedata.FindFile(data, "DELUXE")
 	if err != nil {
 		return nil, err
 	}
-	path, err := gamedata.FindFile(dir, "DDPCMAIN.EXE")
+	path, err := assets.Find(dir, "DDPCMAIN.EXE")
 	if err != nil {
 		return nil, err
 	}
@@ -49,9 +49,8 @@ func LoadMenu(progs Programs, data string, ns int64) (*Engine, error) {
 // tracks follow it).
 const cdDataSectors = 28480
 
-// exec is the menu's int 21h 4Bh: the tables, the intro (DDPCINTR, run
-// like them when the build has it) and the clips (DDFLIPLY, played by
-// internal/fli).
+// exec receives DOS command names as dispatch keys. The intro and clips
+// are native players and never launch a DOS child.
 func (e *Engine) exec(menu *dos.Machine, path, tail string) error {
 	var prog dos.Program
 	base := 0
@@ -64,22 +63,16 @@ func (e *Engine) exec(menu *dos.Machine, path, tail string) error {
 		e.playClips(menu, filepath.Dir(path), strings.TrimSpace(tail))
 		return nil
 	case "DDPCINTR.EXE":
-		if e.progs.Intro.New == nil {
-			return nil
-		}
-		m, err := dos.LoadArgs(path, e.progs.Intro, tail)
-		if err != nil {
-			return err
-		}
-		m.Sound = menu.Sound
-		m.CD = e.cd
-		e.runChild(menu, m)
-		if e.cd != nil {
-			e.cd.Stop()
+		if e.progs.Intro {
+			e.playIntro(menu, filepath.Dir(path), strings.TrimSpace(tail))
 		}
 		return nil
 	default:
 		return nil
+	}
+	path, err := assets.Find(filepath.Dir(path), filepath.Base(path))
+	if err != nil {
+		return err
 	}
 	m, err := e.loadTable(path, prog, tail)
 	if err != nil {
@@ -154,7 +147,7 @@ func (e *Engine) playClips(menu *dos.Machine, dir, arg string) {
 }
 
 // InMenu tells whether the menu runs now (not a table).
-func (e *Engine) InMenu() bool { return !e.ended && e.menu != nil && e.m == e.menu }
+func (e *Engine) InMenu() bool { return !e.ended && !e.intro && e.menu != nil && e.m == e.menu }
 
 // MouseMove moves the menu's pointer on both axes; the menu
 // scrolls when the pointer reaches the top or bottom edge.
@@ -175,7 +168,7 @@ func (e *Engine) Click() {
 		e.skipClip = true
 		return
 	}
-	if _, ok := e.m.Prog.Names["show_intro"]; ok && !e.ended {
+	if e.intro {
 		e.Key(0x39) // the intro ends on any key
 		return
 	}

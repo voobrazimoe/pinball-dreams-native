@@ -7,11 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"pinballdreams/build/gen/intro"
 	"pinballdreams/build/gen/menu"
 	"pinballdreams/build/gen/pd"
-	"pinballdreams/internal/dos"
-	"pinballdreams/internal/x86"
 )
 
 // The menu starts a table on F2, and comes back when the table quits.
@@ -180,7 +177,7 @@ func TestHistoryScreens(t *testing.T) {
 func TestIntro(t *testing.T) {
 	dir := gameDir(t)
 	progs := menuPrograms(t)
-	progs.Intro = dos.Program{New: func(c *x86.CPU) { intro.New(c) }, Names: intro.Names, Vars: intro.Vars, DataSeg: intro.DataSegment}
+	progs.Intro = true
 	e := startMenu(t, progs, dir)
 	loud := 0
 	clock := testClock{now: epoch, step: func(now int64) {
@@ -194,10 +191,10 @@ func TestIntro(t *testing.T) {
 	}}
 	run := clock.run
 	run(3 * sec)
-	if e.m == e.menu {
+	if !e.intro {
 		t.Fatal("the intro is over after 3 s")
 	}
-	if f := e.m.Frame; f < 150 {
+	if f := e.ticks; f < 150 {
 		t.Fatalf("intro at frame %d after 3 s", f)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "MUSIC")); err == nil && loud < 10000 {
@@ -205,7 +202,7 @@ func TestIntro(t *testing.T) {
 	}
 	e.Click()
 	run(sec / 2)
-	if e.m != e.menu || !e.clip {
+	if e.intro || !e.clip {
 		t.Fatal("a click does not end the intro")
 	}
 }

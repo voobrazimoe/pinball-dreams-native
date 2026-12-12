@@ -97,9 +97,46 @@ the shared Fantasies one (`trilogy/modplayer`, Amiga panning, 48 kHz). The engin
 renders the sound frame by frame; `pdrecomp -wav out.wav` writes it to a
 file. A machine without `Sound` answers every call with 0, like the oracle.
 
+## Runtime data and private builds
+
+The player can use the output of `cmd/pdimport` without the source CD,
+`game.gog` or any DOS EXE. The macOS picker calls the same importer for
+an original folder and stores the result under Application Support/Pinball
+Dreams/Data. A selected imported folder works in place. `PD_GAME_DIR`
+still permits a direct path for development. The CLI refuses to replace
+an existing folder. Keep imports outside the source tree.
+
+`internal/assets` checks the source SHA-256, applies the data relocations
+and packs the initialized records from the supported Deluxe revision.
+PD.PDA, PD2.PDA and DDPCMAIN.PDA contain concatenated data spans, with
+no MZ header or translated routines. On load their digests are checked
+and the spans are restored at the offsets still used by the port. The
+slide show reads four VGA palettes from INTRO.PAL. Neither these records
+nor the other local assets belong in version control.
+
+The macOS build asks `tools/listports.go` for the names installed by
+`port.Install`. For both table programs `tools/x86go.py --ports` emits
+an oracle for ordinary recomp tests and a smaller variant selected by
+`-tags recomp,pdnative`. It omits 160 translated routine bodies per
+program. The latter still contains 96 translated entry points in each
+program, including helpers and routines with overlapping code. Some
+named operations have already been folded into higher-level ports.
+The Deluxe menu is still translated. The build still requires the three
+original programs. Keep the app private.
+
+    tools/build_macos.sh "$PD_GAME_DIR" universal
+    go test -count=1 -tags recomp -timeout 30m ./internal/port
+    PD_GAME_DIR=/path/to/imported-game go test -count=1 -tags recomp,pdnative ./internal/engine
+
+The port tests use the original CD folder as their comparison source.
+`TestImportedDisplay` plays all eight tables from both sources, comparing
+the collision row index, DAC and CRTC at every tick and all four VGA
+planes at checkpoints. The private app omits the fallback for ported
+functions, so `PD_PORT=translated` applies only to oracle builds.
+
 ## Replacing routines by hand
 
-Every named routine of the translation is a wrapper: if `x86.CPU.Ports`
+In the oracle each named routine of the translation is a wrapper: if `x86.CPU.Ports`
 holds a function for its address, that runs instead (it pops its own
 return address); `x86.CPU.Orig` keeps the translated body.
 `internal/port` holds the hand-written routines, the ball physics first. It works on the
@@ -120,8 +157,7 @@ stop branches), `hit_dispatch`, `bounce_and_restep`, `ball_bounce` (with
 `special_cell` with `table_layer_event` (one-way gates, event cells,
 layer and gravity switches), `collision_lookup`, `flipper_sweep`,
 `ball_step_deltas`, `flippers_and_gravity`, `flipper_update`, `udiv16` and
-`sdiv16`. Still translated and called from the ports:
-`build_collision_index` and `flipper_sprites`. The test logs how often
+`sdiv16`. The collision index, flipper pose index and flipper sprites also run in Go. The test logs how often
 each branch of the walk, the gates and the events ran. `hit_dispatch` is
 checked as part of `ball_substep`, because the translated one returns
 into its handler.
@@ -156,8 +192,10 @@ Ported too: the panel and the lamps. `show_text`, `show_player_score`,
 `tally_step` and the panel routines it calls are, and the forced test
 runs it on every table.
 
-Still translated and called from the ports: `draw_char` (VGA planes),
-`flipper_sprites`, `build_collision_index`, and the frame waits.
+`internal/port/video.go` handles panel glyphs, VGA planes, the split line,
+screen start and frame waits. The palette port assembles the three banks
+for PD and loads all 256 entries together for PD2. The remaining setup,
+file, sound, sprite blit and mode-specific routines still need review.
 
 Ported too, from the game states: `check_tilt` (nudges and the tilt),
 `plunger_update`, `scroll_follow_ball`, `scroll_update`,
@@ -220,7 +258,7 @@ The table setups are ported as data: `table_setup_0..3` and the start of
 the palette and layer routines. `tools/setuphints.py` lists these steps
 in order as `setup` lines in the hints files (table 4 is the common
 start), the generator passes them on as `Setup`, and `runSetup` runs
-them. The palette and layer routines they call stay translated.
+them. The lamp palette conversion is now native. Layer sprite setup still uses the translation.
 
 ## The Deluxe menu
 
@@ -232,13 +270,11 @@ the menu goes on. The clips are played by the engine itself: an
 exec of DDFLIPLY.EXE with 1-8 shows that table's FLI (internal/fli decodes
 it into the menu's mode 13h screen at the clip's own speed), and with 0 the
 intro (SPIN21ST, INTRO_P1..P3). A key or a click skips the rest.
-DDPCINTR.EXE (the intro: three pictures with fades over the CD's
-audio track 2 or 3) runs translated; its retrace wait is the frame hook
-(`wait_retrace+22`) and its key bits are `key_state`. Its MSCDEX requests
-(int 2Fh 1510h: disk and track info, volume size, play, stop) are answered
-from GOG's `MUSIC/TrackNN.ogg` (`trilogy/cdaudio`, mixed with the driver's
-sound); without them the intro plays silent. It waits while the track plays;
-a key or a click ends it.
+
+`internal/engine/intro.go` replaces DDPCINTR entirely. It displays the
+four VGA pictures with 32-step fades, holds the first three for 216,
+216 and 144 ticks and waits on the last for CD track 2 or 3. A key or
+click ends the show with a fade. Without OGG tracks it runs silently.
 
 A frame in the menu is the wait in `wait_frame` (the retrace, or the music
 tick while music plays). The menu also waits for keys in two loops that

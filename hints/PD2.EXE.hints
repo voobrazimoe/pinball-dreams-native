@@ -124,6 +124,7 @@ var 8451 saved_checksum ; last environment checksum
 var 82BB old_int9_offset ; saved int 9 handler offset
 var 82BD old_int9_segment ; saved int 9 handler segment
 var 96CD key_state ; key state bits updated by keyboard_interrupt_handler
+var 9AA9 palette_mode ; 1 selects a monochrome palette
 var 89D2 palette_color_count ; number of colors in the current palette
 var 89D8 palette_buffer ; temporary palette entries used by palette effects
 var 96ED text_cursor_column ; text cursor column for set_text_cursor
@@ -226,6 +227,7 @@ var 9AA5 table2m_segment ; segment of the allocated TABLE2M buffer
 var 83C1 hiscore_table ; 4 tables x 4 records x 9 bytes
 var 9AA7 options ; 13-byte DDPCOPTN.BIN options block
 var 8CFB table_palette_offset ; offset of the table palette in segment 0570
+var 8CFB full_palette_offset ; PD2 stores a complete 256-color palette here
 var 8AD0 ball_lost ; set when the ball leaves the table; state_play then goes to state 6
 var 9748 tilt_window ; frames left in the current nudge counting window (46h each)
 var 9749 nudge_count ; nudges counted in the current window
@@ -412,6 +414,7 @@ seg 1279 collision_index ; row index of the current collision layer: per row a w
 var 9785 probe_y ; y of the pixel ball_probe tests (its x is in rot_cos, which the probe borrows)
 var 9706 flipper_shapes ; per frame pointer to its collision spans
 var 974F left_flipper_frame ; target frame 0..16
+var 8251 flipper_descriptor ; pointer to the 17 flipper collision shapes
 var 8255 layer_lo ; collision layer descriptor of TBLDETLO for build_collision_index
 var 8259 layer_hi ; collision layer descriptor of TBLDETHI
 var 7D74 sprite_flags ; bit 1: the ball sprite moved this frame

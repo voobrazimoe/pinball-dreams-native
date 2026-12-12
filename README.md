@@ -8,6 +8,19 @@ copy, in the same way as
 No game files go into this repository, and no bytes of them. The assembly
 source is made from the player's own copy each time, into `build/`.
 
+## Play from a local import
+
+The Deluxe data importer accepts the supported GOG installation (with
+`game.gog`) or an unpacked CD. Pick it once on macOS, or create a new
+folder from the command line.
+
+    go run ./cmd/pdimport "/path/to/Deluxe" "/path/to/imported-game"
+
+The new folder has the menu, eight tables, original intro and any available
+OGG tracks. It does not need the DOS executables. Keep the originals for
+development. Building the private app still translates parts of PD, PD2
+and DDPCMAIN. See [the port status and verification steps](docs/recomp.md).
+
 ## Stage 1: source from the programs
 
 `tools/dis16.py` turns a 16-bit DOS program into NASM source that

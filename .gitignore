@@ -5,3 +5,8 @@ build/
 *.exe
 *.gog
 __pycache__/
+*.PDA
+*.pda
+INTRO.PAL
+*.adf
+*.ipf
