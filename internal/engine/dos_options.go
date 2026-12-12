@@ -77,9 +77,9 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 			v.Planes[i&3][i>>2] = b
 		}
 	}
-	// React to the start of a key press. The engine holds each host
-	// scancode for several frames so its tables never miss a tap.
-	codes := [...]uint8{0x48, 0xc8, 0x50, 0xd0, 0x0f, 0x39, 0x1c, 0x01}
+	// Use the host's raw navigation keys. Down also drives the spring,
+	// which sets a second key bit for the Deluxe mouse menu.
+	codes := [...]uint8{0x48, 0x50, 0x0f, 0x39, 0x1c, 0x01}
 	var held [len(codes)]bool
 	draw()
 	for {
@@ -92,9 +92,9 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 				continue
 			}
 			switch code {
-			case 0x48, 0xc8:
+			case 0x48:
 				row = (row + len(choices) - 1) % len(choices)
-			case 0x50, 0xd0, 0x0f:
+			case 0x50, 0x0f:
 				row = (row + 1) % len(choices)
 			case 0x39:
 				choices[row] = (choices[row] + 1) % len(dosOptionRows[row].choices)
@@ -130,11 +130,14 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 
 func drawOptionText(m *dos.Machine, pic []byte, x, y int, color byte, text string) {
 	s := m.Selector
+	// The second half of the font sheet is the transparent caption font
+	// for both DOS editions.
+	font := s.Font[320*10:]
 	for _, c := range []byte(text) {
 		i := bytes.IndexByte(s.Alphabet, c)
 		if i >= 0 {
 			for dy := range 10 {
-				for dx, p := range s.Font[dy*320+8*i:][:8] {
+				for dx, p := range font[dy*320+8*i:][:8] {
 					if p != 0 {
 						pic[(y+dy)*320+x+dx] = color
 					}

@@ -281,15 +281,52 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 	if bytes.Equal(core.Frame().Pix, menu) {
 		t.Fatal("F10 did not open settings")
 	}
+	saveShot(t, core.e, fmt.Sprintf("dos-options-%d", id))
+	// The title starts with an S. It should contain ink and transparent
+	// pixels in both editions, including the first glyph's padding.
+	frame := core.Frame()
+	ink := 0
+	for y := 12; y < 22; y++ {
+		for x := 16; x < 24; x++ {
+			if frame.RGBAAt(x, y) != frame.RGBAAt(0, 0) {
+				ink++
+			}
+		}
+	}
+	if ink == 0 || ink == 80 {
+		t.Fatalf("settings glyph is blank or opaque (%d ink pixels)", ink)
+	}
+
+	// The Windows host delivers both Down and the held spring action.
+	// Keep the spring held longer than the raw key pulse.
+	down := func(want int) {
+		core.Key(0x50)
+		if err := core.SetAction(uint32(Spring), true); err != nil {
+			t.Fatal(err)
+		}
+		clock.run(sec / 3)
+		frame := core.Frame()
+		bg := frame.RGBAAt(0, 0)
+		for row := range dosOptionRows {
+			selected := frame.RGBAAt(0, 36+20*row) != bg
+			if selected != (row == want) {
+				t.Fatalf("Down selected wrong row: row %d selected %v, want %d", row, selected, want)
+			}
+		}
+		if err := core.SetAction(uint32(Spring), false); err != nil {
+			t.Fatal(err)
+		}
+	}
 	tap(0x39) // 320x350
-	tap(0x50)
+	down(1)
 	tap(0x39) // five balls
-	tap(0x50)
+	down(2)
 	tap(0x39) // high angle
-	tap(0x50)
+	down(3)
 	tap(0x39) // monochrome
-	tap(0x50)
+	down(4)
 	tap(0x39) // jingles only
+	down(0)   // wrap to the first row
 	tap(0x1c) // save
 	record, err := os.ReadFile(filepath.Join(editionState, options.Name))
 	if err != nil {
