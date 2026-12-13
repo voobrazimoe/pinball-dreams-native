@@ -4,6 +4,33 @@ The importer recognizes the two verified ADFs and the two verified
 SPS/CAPS IPFs of Pinball Dreams (1992). Supply disk 1 and disk 2 in either
 order. A mixed ADF and IPF pair is also supported.
 
+## Music and table resources in one import
+
+On Windows, run from PowerShell in the folder containing the importer.
+
+    .\pdimport.exe -amiga-media "PinballDreams_Disk1.ipf" "PinballDreams_Disk2.ipf" "AmigaMedia"
+
+On other systems, use `go run ./cmd/pdimport` in place of `.\pdimport.exe`.
+The importer creates a new directory and refuses an existing destination.
+It writes six playable MODs to `music/` and a folder for each of the four
+tables. Each table folder contains the following original resources.
+
+| File | Format |
+| --- | --- |
+| `playfield.png` | 320×512 indexed image with the original EHB palette |
+| `floor-collision.bin` | 532 scanlines with three 40-byte bitplanes per row |
+| `ramp-collision.bin` | 512 scanlines in the same format. Ignition has no ramp layer |
+| `ball-occlusion.bin` | 516 scanlines with one 40-byte bitplane per row |
+| `ball-sprite.bin` | 15 rows with four big-endian 16-bit sprite words per row |
+| `flipper-frames.bin` | Nine groups of 43 rows. Each row has two 32-byte planes, each split into 8-byte slots for left even, left odd, right even, right odd |
+| `table.json` | Original flipper coordinates, lamp chains and ramp-switch rectangles |
+
+The collision planes encode kinds in least-significant-bit order. Lamp
+masks in the JSON are base64-encoded, with the most-significant bit first
+within each byte. The ramp rectangles use inclusive coordinates.
+The bundle is for media inspection. Loading a playable Amiga table still
+requires an adapter for the Amiga collision model, animations and rules.
+
 ## Playable tracker modules
 
     go run ./cmd/pdimport -amiga-music "/path/to/disk1.ipf" "/path/to/disk2.ipf" "/path/to/new-music"
@@ -42,6 +69,3 @@ On Windows, from PowerShell:
 This writes `Ignition.png`, `SteelWheel.png`, `BeatBox.png` and
 `Nightmare.png`. Each is a 320×512 indexed image with the original
 EHB palette. Disk 2 supplies the playfield data and the palette.
-
-A playable Amiga installation also requires the animated graphics
-and table data.

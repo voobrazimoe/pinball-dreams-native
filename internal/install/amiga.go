@@ -2,13 +2,14 @@ package install
 
 import (
 	"fmt"
-	"image/png"
 	"io"
 	"os"
 	"path/filepath"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/media"
 )
+
+var amigaTableNames = [...]string{"Ignition", "SteelWheel", "BeatBox", "Nightmare"}
 
 // ImportAmigaPlayfields exports the original static playfields as indexed
 // PNGs from a local Disk 2. The input image is read only.
@@ -22,20 +23,9 @@ func ImportAmigaPlayfields(disk2, dst string) error {
 		return err
 	}
 	return importToNew(dst, func(stage string) error {
-		names := [...]string{"Ignition", "SteelWheel", "BeatBox", "Nightmare"}
 		for i, playfield := range playfields {
-			path := filepath.Join(stage, names[i]+".png")
-			out, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-			if err != nil {
+			if err := writeAmigaPNG(filepath.Join(stage, amigaTableNames[i]+".png"), playfield); err != nil {
 				return err
-			}
-			err = png.Encode(out, playfield)
-			closeErr := out.Close()
-			if err != nil {
-				return fmt.Errorf("%s: %w", names[i], err)
-			}
-			if closeErr != nil {
-				return closeErr
 			}
 		}
 		return nil
@@ -55,11 +45,7 @@ func ImportAmigaMusic(first, second, dst string) error {
 }
 
 func importAmigaSound(first, second, dst string, modules bool) error {
-	a, err := readDreamsDisk(first)
-	if err != nil {
-		return err
-	}
-	b, err := readDreamsDisk(second)
+	a, b, err := readDreamsDisks(first, second)
 	if err != nil {
 		return err
 	}
@@ -82,6 +68,18 @@ func importAmigaSound(first, second, dst string, modules bool) error {
 		}
 		return nil
 	})
+}
+
+func readDreamsDisks(first, second string) ([]byte, []byte, error) {
+	a, err := readDreamsDisk(first)
+	if err != nil {
+		return nil, nil, err
+	}
+	b, err := readDreamsDisk(second)
+	if err != nil {
+		return nil, nil, err
+	}
+	return a, b, nil
 }
 
 func readDreamsDisk(path string) ([]byte, error) {
