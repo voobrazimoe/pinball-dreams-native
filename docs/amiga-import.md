@@ -1,8 +1,65 @@
 # Amiga Dreams media import
 
-The audio import recognizes the two verified ADFs and the two verified
+The importer recognizes the two verified ADFs and the two verified
 SPS/CAPS IPFs of Pinball Dreams (1992). Supply disk 1 and disk 2 in either
 order. A mixed ADF and IPF pair is also supported.
+
+## Music and table resources in one import
+
+On Windows, run from PowerShell in the folder containing the importer.
+
+    .\pdimport.exe -amiga-media "PinballDreams_Disk1.ipf" "PinballDreams_Disk2.ipf" "AmigaMedia"
+
+On other systems, use `go run ./cmd/pdimport` in place of `.\pdimport.exe`.
+The importer creates a new directory and refuses an existing destination.
+It writes six playable MODs to `music/` and a folder for each of the four
+tables. Each table folder contains the following original resources.
+
+| File | Format |
+| --- | --- |
+| `playfield.png` | 320×512 indexed image with the original EHB palette |
+| `floor-collision.bin` | 532 scanlines with three 40-byte bitplanes per row |
+| `ramp-collision.bin` | 512 scanlines in the same format. Ignition has no ramp layer |
+| `ball-occlusion.bin` | 516 scanlines with one 40-byte bitplane per row |
+| `ramp-ball-occlusion.bin` | The separate 516-row occlusion region for ramp play |
+| `ball-sprite.bin` | 15 rows with four big-endian 16-bit sprite words per row |
+| `flipper-frames.bin` | Nine groups of 43 rows. Each row has two 32-byte planes, each split into 8-byte slots for left even, left odd, right even, right odd |
+| `table.json` | Flipper coordinates, lamp chains, ramp switches, trigger rectangles and target groups |
+
+The collision planes encode kinds in least-significant-bit order. Lamp
+masks in the JSON are base64-encoded, with the most-significant bit first
+within each byte. The ramp rectangles use inclusive coordinates.
+The `zones` field preserves floor and ramp event areas, target areas and
+original event kinds. Its lamp references are zero-based group and lamp
+indices. Hold and lock events include their recorded ball reset values.
+The bundle is for media inspection. Loading a playable Amiga table still
+requires an adapter for the Amiga collision model, animations and rules.
+
+## Inspect an imported table
+
+`pdview` reads an existing `AmigaMedia` directory directly. On Windows,
+run it beside that directory and use a new PNG output name.
+
+    .\pdview.exe -amiga-media "AmigaMedia" -table 1 -overlay ramps -png steel-ramps.png
+    .\pdview.exe -amiga-media "AmigaMedia" -table 1 -overlay flippers -pose 16 -png steel-flippers.png
+    .\pdview.exe -amiga-media "AmigaMedia" -table 1 -overlay zones -png steel-zones.png
+
+Table numbers 0–3 select Ignition, Steel Wheel, Beat Box and Nightmare.
+Omit the overlay for the indexed playfield or choose `floor`, `ramps`,
+`occlusion`, `ramp-occlusion`, `switches`, `lamps`, `flippers`,
+`zones` or `ramp-zones`.
+The floor view includes all 532 stored rows. In the switches view,
+blue outlines select the ramp layer and yellow outlines select the floor.
+`-pose` selects flipper positions 0–16 and defaults to 0.
+The zone overlays show ball, sprite and contact trigger rectangles in
+blue, yellow, orange and pink. Target groups and targets are green.
+An export without `zones` in `table.json` needs a fresh import for these
+two overlays.
+
+If your earlier export lacks `ramp-ball-occlusion.bin`, export to a
+new directory before inspecting the ramp occlusion and flippers on
+Steel Wheel, Beat Box and Nightmare. The geometry views can use either
+export for their floor and ramp collision layers.
 
 ## Playable tracker modules
 
@@ -31,5 +88,14 @@ unpacks the required PowerPacker blocks. The ADF and IPF inputs yield
 identical modules and sample banks. Existing DOS and Deluxe imports
 still use `pdimport SOURCE NEW_DIRECTORY`.
 
-Starting a table from the Amiga disks also requires the graphics and
-table data. The music export works on its own.
+## Static playfields
+
+    go run ./cmd/pdimport -amiga-playfields "/path/to/disk2.ipf" "/path/to/new-playfields"
+
+On Windows, from PowerShell:
+
+    .\pdimport.exe -amiga-playfields "PinballDreams_Disk2.ipf" "AmigaPlayfields"
+
+This writes `Ignition.png`, `SteelWheel.png`, `BeatBox.png` and
+`Nightmare.png`. Each is a 320×512 indexed image with the original
+EHB palette. Disk 2 supplies the playfield data and the palette.

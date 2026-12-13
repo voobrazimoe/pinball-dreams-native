@@ -7,7 +7,30 @@ import (
 	"path/filepath"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/media"
+
+	"pinballdreams/internal/gamedata"
 )
+
+// ImportAmigaPlayfields exports the original static playfields as indexed
+// PNGs from a local Disk 2. The input image is read only.
+func ImportAmigaPlayfields(disk2, dst string) error {
+	disk, err := readDreamsDisk(disk2)
+	if err != nil {
+		return err
+	}
+	playfields, err := media.ReadDreamsPlayfields(disk)
+	if err != nil {
+		return err
+	}
+	return importToNew(dst, func(stage string) error {
+		for i, playfield := range playfields {
+			if err := writeAmigaPNG(filepath.Join(stage, gamedata.AmigaTableNames[i]+".png"), playfield); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
 
 // ImportAmigaAudio writes the individual signed 8-bit sample banks into a
 // new directory. This export is separate from a playable game import.
@@ -22,11 +45,7 @@ func ImportAmigaMusic(first, second, dst string) error {
 }
 
 func importAmigaSound(first, second, dst string, modules bool) error {
-	a, err := readDreamsDisk(first)
-	if err != nil {
-		return err
-	}
-	b, err := readDreamsDisk(second)
+	a, b, err := readDreamsDisks(first, second)
 	if err != nil {
 		return err
 	}
@@ -49,6 +68,18 @@ func importAmigaSound(first, second, dst string, modules bool) error {
 		}
 		return nil
 	})
+}
+
+func readDreamsDisks(first, second string) ([]byte, []byte, error) {
+	a, err := readDreamsDisk(first)
+	if err != nil {
+		return nil, nil, err
+	}
+	b, err := readDreamsDisk(second)
+	if err != nil {
+		return nil, nil, err
+	}
+	return a, b, nil
 }
 
 func readDreamsDisk(path string) ([]byte, error) {
