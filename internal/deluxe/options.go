@@ -9,14 +9,17 @@ import (
 	"pinballdreams/internal/options"
 )
 
-const crtOption = 2
+const (
+	crtOption    = 2
+	saveOption   = 5
+	cancelOption = 6
+)
 
 type panel struct {
 	*menu
 	layout, icons, background, record []byte
 	pixels                            [320 * 200]byte
 	order                             [48 * 24]int
-	crtProfile                        uint32
 }
 
 func (m *menu) options() error {
@@ -26,8 +29,14 @@ func (m *menu) options() error {
 		background: file(m.Dir, "DDPCBKGD.VGA"),
 		record:     m.record(options.Name, options.Defaults),
 	}
+	saved := false
 	if p.CRT != nil {
-		p.crtProfile = p.CRT.Profile
+		original := p.CRT.Profile
+		defer func() {
+			if !saved {
+				p.CRT.Profile = original
+			}
+		}()
 	}
 	if len(p.background) != 64000 || len(p.icons) < 16474 {
 		return fmt.Errorf("invalid options artwork")
@@ -43,15 +52,40 @@ func (m *menu) options() error {
 	clear(m.VGA.DAC[:])
 	p.shuffle()
 	m.centerPointer(184)
+	if p.CRT != nil {
+		p.focusOption(0)
+	}
 	m.NextFrame()
 	p.draw()
 	pal := p.layout[0x301:]
 	m.fade(pal, true, 256, m.NextFrame)
 	hover, phase := -1, 0
 	held := false
+	var keys options.MenuInput
 	for {
 		m.NextFrame()
-		clicked, escape := m.input(2)
+		var clicked, escape, activate bool
+		if p.CRT == nil {
+			// The reference runner keeps the original mouse controls.
+			clicked, escape = m.input(2)
+		} else {
+			clicked = m.Mouse.Buttons != 0
+			switch keys.Read(func(code uint8) bool { return m.down(int(code)) }) {
+			case options.MenuPrevious:
+				p.moveOption(-1)
+			case options.MenuNext:
+				p.moveOption(1)
+			case options.MenuActivate:
+				activate = true
+			case options.MenuSave:
+				m.SetKey(0x01, false)
+				if err := p.save(); err != nil {
+					return err
+				}
+				saved = true
+				escape = true
+			}
+		}
 		if escape {
 			break
 		}
@@ -73,16 +107,16 @@ func (m *menu) options() error {
 		p.show()
 		if !clicked {
 			held = false
+		}
+		if i < 0 || !(activate || clicked && !held) {
 			continue
 		}
-		if held || i < 0 {
-			continue
-		}
-		held = true
+		held = clicked
 		if i == crtOption && p.CRT != nil {
 			if p.CRT.Supported {
-				p.crtProfile = (p.crtProfile + 1) % uint32(len(options.CRTNames))
+				p.CRT.Profile = (p.CRT.Profile + 1) % uint32(len(options.CRTNames))
 				p.drawCRT()
+				p.show()
 			}
 			continue
 		}
@@ -91,11 +125,12 @@ func (m *menu) options() error {
 			p.defineKeys()
 			hover = -1
 			p.draw()
-		case 5, 6:
-			if i == 5 {
+		case saveOption, cancelOption:
+			if i == saveOption {
 				if err := p.save(); err != nil {
 					return err
 				}
+				saved = true
 			}
 			m.fade(pal, false, 256, m.NextFrame)
 			return nil
@@ -127,7 +162,7 @@ func (p *panel) save() error {
 		return err
 	}
 	if p.CRT != nil && p.CRT.Supported {
-		if err := p.CRT.Save(p.crtProfile); err != nil {
+		if err := p.CRT.Save(p.CRT.Profile); err != nil {
 			return err
 		}
 	}
@@ -140,12 +175,47 @@ func (p *panel) save() error {
 func (p *panel) rect(i int) []byte { return p.layout[10+i*10:] }
 
 func (p *panel) button() int {
+	x, y := p.Mouse.X/2, p.Mouse.Y
+	if p.CRT != nil {
+		r := p.rect(saveOption)
+		if x >= 4 && x < word(r, 0) && y >= word(r, 2) && y <= word(r, 6) {
+			return saveOption
+		}
+	}
 	for i := range 8 {
-		if contains(p.rect(i), p.Mouse.X/2, p.Mouse.Y) {
+		if contains(p.rect(i), x, y) {
 			return i
 		}
 	}
 	return -1
+}
+
+// The keyboard follows the visual order and wraps through Save and Exit.
+func (p *panel) moveOption(step int) {
+	order := [...]int{0, 1, crtOption, 3, 4, 7, saveOption}
+	index := -1
+	current := p.button()
+	for i, button := range order {
+		if current == button {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		if step < 0 {
+			p.focusOption(saveOption)
+		} else {
+			p.focusOption(0)
+		}
+		return
+	}
+	p.focusOption(order[(index+step+len(order))%len(order)])
+}
+
+func (p *panel) focusOption(button int) {
+	r := p.rect(button)
+	// Two mouse units per pixel. Move clamps to the current screen range.
+	p.Mouse.Move(word(r, 0)+word(r, 4)-p.Mouse.X, (word(r, 2)+word(r, 6))/2-p.Mouse.Y)
 }
 
 func (p *panel) border(i int, color byte) {
@@ -187,6 +257,9 @@ func (p *panel) draw() {
 		r := p.layout[0x2dd+i*6:]
 		p.text(word(r, 0), word(r, 2), terminated(p.layout[word(r, 4):]))
 	}
+	if p.CRT != nil {
+		p.text(4, 182, []byte("Save and exit"))
+	}
 	p.show()
 }
 
@@ -203,8 +276,8 @@ func (p *panel) drawCRT() {
 	}
 	name, icon := "unavailable", "N/A"
 	if p.CRT.Supported {
-		name, icon = options.CRTNames[p.crtProfile], "ON"
-		if p.crtProfile == 0 {
+		name, icon = options.CRTNames[p.CRT.Profile], "ON"
+		if p.CRT.Profile == 0 {
 			icon = "OFF"
 		}
 	}

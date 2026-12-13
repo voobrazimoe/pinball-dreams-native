@@ -308,7 +308,7 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 		clock.run(sec / 3)
 		frame := core.Frame()
 		bg := frame.RGBAAt(0, 0)
-		for row := range dosOptionRows {
+		for row := 0; row <= len(dosOptionRows); row++ {
 			selected := frame.RGBAAt(0, 36+20*row) != bg
 			if selected != (row == want) {
 				t.Fatalf("Down selected wrong row: row %d selected %v, want %d", row, selected, want)
@@ -318,17 +318,22 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 			t.Fatal(err)
 		}
 	}
-	tap(0x39) // 320x350
+	tap(0x1c) // Enter changes the resolution and stays in the panel.
 	down(1)
-	tap(0x39) // five balls
+	tap(0x39) // Space still changes the ball count.
 	down(2)
-	tap(0x39) // high angle
+	tap(0x1c)
 	down(3)
-	tap(0x39) // Lottes CRT
+	tap(0x1c) // Lottes
+	if core.State().CRT != 1 || options.LoadCRT(editionState) != 0 {
+		t.Fatal("CRT did not preview before saving")
+	}
 	down(4)
-	tap(0x39) // jingles only
-	down(0)   // wrap to the first row
-	tap(0x1c) // save
+	tap(0x1c) // jingles only
+	down(len(dosOptionRows))
+	down(0)
+	tap(0x48) // Up wraps to Save and Exit.
+	tap(0x1c)
 	record, err := os.ReadFile(filepath.Join(editionState, options.Name))
 	if err != nil {
 		t.Fatal(err)
@@ -343,17 +348,19 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 		t.Fatal("CRT profile wasn't applied and saved")
 	}
 	tap(0x44)
-	tap(0x39) // change the resolution back
 	for range dosCRTRow {
 		tap(0x0f)
 	}
-	tap(0x39) // Hyllian, discarded when cancelling
-	tap(1)    // cancel
-	if after, err := os.ReadFile(filepath.Join(editionState, options.Name)); err != nil || !bytes.Equal(after, record) {
-		t.Fatalf("cancel changed settings: %v", err)
+	tap(0x1c) // Hyllian
+	if core.State().CRT != 2 || options.LoadCRT(editionState) != 1 {
+		t.Fatal("second CRT change did not preview")
 	}
-	if core.State().CRT != 1 || options.LoadCRT(editionState) != 1 {
-		t.Fatal("cancel changed CRT profile")
+	tap(1) // Save and exit from the CRT row.
+	if after, err := os.ReadFile(filepath.Join(editionState, options.Name)); err != nil || !bytes.Equal(after, record) {
+		t.Fatalf("CRT change altered the DOS options record: %v", err)
+	}
+	if core.State().CRT != 2 || options.LoadCRT(editionState) != 2 {
+		t.Fatal("Escape did not save CRT")
 	}
 	tap(0x3b)
 	clock.run(3 * sec)

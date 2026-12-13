@@ -104,15 +104,28 @@ func TestOptionsScreen(t *testing.T) {
 	run(5 * sec)
 	e.Key(0x44) // F10
 	run(3 * sec)
-	clickOption(e, clock, 290, 69) // CRT: Lottes
+	tap := func(code uint8) { e.Key(code); run(sec / 2) }
+	tap(0x50)
+	tap(0x50)
+	tap(0x1c) // Enter on CRT: Lottes
+	if c.State().CRT != 1 || options.LoadCRT(progs.Saves) != 0 {
+		t.Fatal("Enter did not preview CRT before saving")
+	}
 	saveShot(t, e, "deluxe-crt-settings")
 	clickOption(e, clock, 188, 185) // Cancel
 	if c.State().CRT != 0 || options.LoadCRT(progs.Saves) != 0 {
-		t.Fatal("Cancel applied CRT")
+		t.Fatal("Cancel did not restore CRT")
 	}
-	e.Key(0x44)
+	tap(0x44)
 	run(3 * sec)
-	clickOption(e, clock, 290, 69)  // CRT: Lottes
+	clickOption(e, clock, 290, 69) // CRT: Lottes
+	tap(1)                         // Save with Escape
+	run(sec)
+	if c.State().CRT != 1 || options.LoadCRT(progs.Saves) != 1 {
+		t.Fatal("Escape did not save CRT")
+	}
+	tap(0x44)
+	run(3 * sec)
 	clickOption(e, clock, 290, 160) // resolution: high
 	clickOption(e, clock, 290, 132) // define the keys
 	for _, k := range []uint8{0x1E, 0x1F, 0x20, 0x21} {
@@ -120,10 +133,12 @@ func TestOptionsScreen(t *testing.T) {
 		run(sec)
 	}
 	run(2 * sec)
-	clickOption(e, clock, 135, 183) // OK
+	tap(0x50) // Define keys -> Resolution
+	tap(0x50) // Resolution -> Save and Exit
+	tap(0x1c)
 	run(3 * sec)
 	if c.State().CRT != 1 || options.LoadCRT(progs.Saves) != 1 {
-		t.Fatal("OK did not save CRT")
+		t.Fatal("Save and Exit lost CRT")
 	}
 	b, err := os.ReadFile(filepath.Join(progs.Saves, "DDPCOPTN.BIN"))
 	if err != nil || len(b) != 13 {

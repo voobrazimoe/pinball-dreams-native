@@ -30,6 +30,15 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 	rows := dosOptionRows
 	rows[dosCRTRow].choices = []optionChoice{{"off", "UNAVAILABLE"}}
 	crtActive := m.CRT != nil && m.CRT.Supported
+	saved := false
+	if crtActive {
+		original := m.CRT.Profile
+		defer func() {
+			if !saved {
+				m.CRT.Profile = original
+			}
+		}()
+	}
 	if crtActive {
 		rows[dosCRTRow].choices = make([]optionChoice, len(options.CRTNames))
 		for i, name := range options.CRTNames {
@@ -71,82 +80,88 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 			pixels[i] = 1
 		}
 		drawOptionText(m, pixels[:], 16, 12, 4, "SETTINGS")
-		for i, r := range rows {
+		for i := 0; i <= len(rows); i++ {
 			y := 36 + 20*i
 			if i == row {
 				for j := 320 * (y - 4); j < 320*(y+14); j++ {
 					pixels[j] = 2
 				}
 			}
+			if i == len(rows) {
+				drawOptionText(m, pixels[:], 16, y, 4, "SAVE AND EXIT")
+				break
+			}
+			r := rows[i]
 			drawOptionText(m, pixels[:], 16, y, 3, r.title)
 			drawOptionText(m, pixels[:], 176, y, 4, r.choices[choices[i]].label)
 		}
 		drawOptionText(m, pixels[:], 16, 151, 3, "UP DOWN OR TAB - SELECT")
-		drawOptionText(m, pixels[:], 16, 165, 3, "SPACE - CHANGE")
-		hint := "ENTER - SAVE    ESC - CANCEL"
+		drawOptionText(m, pixels[:], 16, 165, 3, "ENTER OR SPACE - CHANGE")
+		hint := "ESC - SAVE AND EXIT"
 		ink := byte(3)
 		if failed {
-			hint, ink = "COULD NOT SAVE    ESC - CANCEL", 4
+			hint, ink = "COULD NOT SAVE", 4
 		}
 		drawOptionText(m, pixels[:], 16, 179, ink, hint)
 		for i, b := range pixels {
 			v.Planes[i&3][i>>2] = b
 		}
 	}
-	// Use the host's raw navigation keys. Down also drives the spring,
-	// which sets a second key bit for the Deluxe mouse menu.
-	codes := [...]uint8{0x48, 0x50, 0x0f, 0x39, 0x1c, 0x01}
-	var held [len(codes)]bool
+	save := func() error {
+		for j, r := range rows {
+			values[r.key] = r.choices[choices[j]].value
+		}
+		sound, _ := music.Parse(values[options.MusicKey])
+		if m.Saves != "" {
+			if err := settings.SaveFile(m.Saves, options.Name, options.Apply(record, values)); err != nil {
+				return err
+			}
+			if err := options.SaveMusic(m.Saves, m.Dir, sound); err != nil {
+				return err
+			}
+			if m.OnSave != nil {
+				m.OnSave(options.Name)
+			}
+		}
+		if crtActive {
+			if err := m.CRT.Save(m.CRT.Profile); err != nil {
+				return err
+			}
+		}
+		e.music = sound
+		return nil
+	}
+	var keys options.MenuInput
+	saveRow := len(rows)
 	draw()
 	for {
 		m.NextFrame()
-		for i, code := range codes {
-			down := key(code)
-			pressed := down && !held[i]
-			held[i] = down
-			if !pressed {
-				continue
-			}
-			switch code {
-			case 0x48:
-				row = (row + len(choices) - 1) % len(choices)
-			case 0x50, 0x0f:
-				row = (row + 1) % len(choices)
-			case 0x39:
+		switch keys.Read(key) {
+		case options.MenuPrevious:
+			row = (row + saveRow) % (saveRow + 1)
+		case options.MenuNext:
+			row = (row + 1) % (saveRow + 1)
+		case options.MenuActivate:
+			if row != saveRow {
 				choices[row] = (choices[row] + 1) % len(rows[row].choices)
-			case 0x01:
-				m.SetKey(code, false)
-				return
-			case 0x1c:
-				for j, r := range rows {
-					values[r.key] = r.choices[choices[j]].value
+				if crtActive && row == dosCRTRow {
+					m.CRT.Profile = uint32(choices[row])
 				}
-				if m.Saves == "" {
-					return
-				}
-				if err := settings.SaveFile(m.Saves, options.Name, options.Apply(record, values)); err != nil {
-					failed = true
-					break
-				}
-				sound, _ := music.Parse(values[options.MusicKey])
-				if err := options.SaveMusic(m.Saves, m.Dir, sound); err != nil {
-					failed = true
-					break
-				}
-				if crtActive {
-					if err := m.CRT.Save(uint32(choices[dosCRTRow])); err != nil {
-						failed = true
-						break
-					}
-				}
-				e.music = sound
-				if m.OnSave != nil {
-					m.OnSave(options.Name)
-				}
-				return
+				break
 			}
-			draw()
+			fallthrough
+		case options.MenuSave:
+			if err := save(); err != nil {
+				failed = true
+				break
+			}
+			m.SetKey(0x01, false)
+			saved = true
+			return
+		default:
+			continue
 		}
+		draw()
 	}
 }
 
