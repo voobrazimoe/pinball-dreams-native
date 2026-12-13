@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/media"
+
+	"pinballdreams/internal/gamedata"
 )
 
 // ImportAmigaMedia exports the resources from two local Dreams disks
@@ -33,8 +35,9 @@ func ImportAmigaMedia(first, second, dst string) error {
 			}
 		}
 		for i, table := range tables {
-			if err := writeAmigaTable(filepath.Join(stage, amigaTableNames[i]), table); err != nil {
-				return fmt.Errorf("%s: %w", amigaTableNames[i], err)
+			name := gamedata.AmigaTableNames[i]
+			if err := writeAmigaTable(filepath.Join(stage, name), table); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
 			}
 		}
 		return nil
@@ -55,6 +58,7 @@ func writeAmigaTable(dir string, table media.DreamsTableMedia) error {
 		{"floor-collision.bin", table.Floor},
 		{"ramp-collision.bin", table.Ramps},
 		{"ball-occlusion.bin", table.BallOcclusion},
+		{"ramp-ball-occlusion.bin", table.RampOcclusion},
 		{"ball-sprite.bin", table.BallSprite},
 		{"flipper-frames.bin", table.FlipperFrames},
 	}
@@ -66,11 +70,11 @@ func writeAmigaTable(dir string, table media.DreamsTableMedia) error {
 			return err
 		}
 	}
-	records := struct {
-		Flippers [2]media.DreamsFlipper   `json:"flippers"`
-		Lamps    [][]media.DreamsLamp     `json:"lampGroups"`
-		Switches []media.DreamsRampSwitch `json:"rampSwitches,omitempty"`
-	}{table.Flippers, table.LampGroups, table.RampSwitches}
+	records := gamedata.AmigaTableRecords{
+		Flippers:     table.Flippers,
+		LampGroups:   table.LampGroups,
+		RampSwitches: table.RampSwitches,
+	}
 	data, err := json.MarshalIndent(records, "", "  ")
 	if err != nil {
 		return err

@@ -21,6 +21,7 @@ tables. Each table folder contains the following original resources.
 | `floor-collision.bin` | 532 scanlines with three 40-byte bitplanes per row |
 | `ramp-collision.bin` | 512 scanlines in the same format. Ignition has no ramp layer |
 | `ball-occlusion.bin` | 516 scanlines with one 40-byte bitplane per row |
+| `ramp-ball-occlusion.bin` | The separate 516-row occlusion region for ramp play |
 | `ball-sprite.bin` | 15 rows with four big-endian 16-bit sprite words per row |
 | `flipper-frames.bin` | Nine groups of 43 rows. Each row has two 32-byte planes, each split into 8-byte slots for left even, left odd, right even, right odd |
 | `table.json` | Original flipper coordinates, lamp chains and ramp-switch rectangles |
@@ -30,6 +31,26 @@ masks in the JSON are base64-encoded, with the most-significant bit first
 within each byte. The ramp rectangles use inclusive coordinates.
 The bundle is for media inspection. Loading a playable Amiga table still
 requires an adapter for the Amiga collision model, animations and rules.
+
+## Inspect an imported table
+
+`pdview` reads an existing `AmigaMedia` directory directly. On Windows,
+run it beside that directory and use a new PNG output name.
+
+    .\pdview.exe -amiga-media "AmigaMedia" -table 1 -overlay ramps -png steel-ramps.png
+    .\pdview.exe -amiga-media "AmigaMedia" -table 1 -overlay flippers -pose 16 -png steel-flippers.png
+
+Table numbers 0–3 select Ignition, Steel Wheel, Beat Box and Nightmare.
+Omit the overlay for the indexed playfield or choose `floor`, `ramps`,
+`occlusion`, `ramp-occlusion`, `switches`, `lamps` or `flippers`.
+The floor view includes all 532 stored rows. In the switches view,
+blue outlines select the ramp layer and yellow outlines select the floor.
+`-pose` selects flipper positions 0–16 and defaults to 0.
+
+If your earlier export lacks `ramp-ball-occlusion.bin`, export to a
+new directory before inspecting the ramp occlusion and flippers on
+Steel Wheel, Beat Box and Nightmare. The geometry views can use either
+export for their floor and ramp collision layers.
 
 ## Playable tracker modules
 

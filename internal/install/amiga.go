@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/media"
-)
 
-var amigaTableNames = [...]string{"Ignition", "SteelWheel", "BeatBox", "Nightmare"}
+	"pinballdreams/internal/gamedata"
+)
 
 // ImportAmigaPlayfields exports the original static playfields as indexed
 // PNGs from a local Disk 2. The input image is read only.
@@ -24,7 +24,7 @@ func ImportAmigaPlayfields(disk2, dst string) error {
 	}
 	return importToNew(dst, func(stage string) error {
 		for i, playfield := range playfields {
-			if err := writeAmigaPNG(filepath.Join(stage, amigaTableNames[i]+".png"), playfield); err != nil {
+			if err := writeAmigaPNG(filepath.Join(stage, gamedata.AmigaTableNames[i]+".png"), playfield); err != nil {
 				return err
 			}
 		}
