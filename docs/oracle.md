@@ -35,13 +35,19 @@ About 300 frames take 0.2 seconds.
 
 ## Amiga reference run
 
-`tools/amiga_smoke.py` boots the verified original Dreams ADF pair in a
+`tools/amiga_smoke.py` boots a verified original Dreams disk pair in a
 local [PUAE Libretro core](https://docs.libretro.com/library/puae/) with
 its built-in AROS ROM. It requires Python 3, a C compiler, a PUAE dynamic
 library for the host architecture, and the Libretro API header.
 
     python3 tools/amiga_smoke.py --core /path/puae_libretro.dylib \
         --include /path/to/directory/with/libretro.h /path/Disk1.adf /path/Disk2.adf
+
+For the IPF pair, add `--capsimg /path/to/capsimg.so` with a local
+[CAPSImg library](https://fs-uae.net/plugins/capsimg/) for the same
+architecture as the core. The verified ADF and IPF releases have
+different startup timings and table addresses. The script selects
+the matching input schedule from the two image fingerprints.
 
 The harness uses private read-only disk copies. It checks the identity
 of each selected table in emulated Amiga RAM, then confirms a serve,
