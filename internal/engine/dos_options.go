@@ -11,7 +11,14 @@ import (
 	"pinballdreams/internal/options"
 )
 
-const dosCRTRow = 3
+const (
+	dosCRTRow        = 3
+	dosOptionTop     = 33
+	dosOptionSpacing = 17
+	dosSaveY         = 124
+	dosHelpY         = 153
+	dosHelpSpacing   = 13
+)
 
 type optionChoice struct{ value, label string }
 
@@ -24,6 +31,13 @@ var dosOptionRows = [...]struct {
 	{"angle", "TABLE ANGLE", []optionChoice{{"low", "LOW"}, {"high", "HIGH"}}},
 	{options.CRTKey, "CRT FILTER", nil},
 	{options.MusicKey, "MUSIC", []optionChoice{{"on", "ON"}, {"jingles", "JINGLES"}, {"off", "EFFECTS ONLY"}}},
+}
+
+func dosOptionY(row int) int {
+	if row == len(dosOptionRows) {
+		return dosSaveY
+	}
+	return dosOptionTop + row*dosOptionSpacing
 }
 
 func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
@@ -81,7 +95,7 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 		}
 		drawOptionText(m, pixels[:], 16, 12, 4, "SETTINGS")
 		for i := 0; i <= len(rows); i++ {
-			y := 36 + 20*i
+			y := dosOptionY(i)
 			if i == row {
 				for j := 320 * (y - 4); j < 320*(y+14); j++ {
 					pixels[j] = 2
@@ -95,14 +109,14 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 			drawOptionText(m, pixels[:], 16, y, 3, r.title)
 			drawOptionText(m, pixels[:], 176, y, 4, r.choices[choices[i]].label)
 		}
-		drawOptionText(m, pixels[:], 16, 151, 3, "UP DOWN OR TAB - SELECT")
-		drawOptionText(m, pixels[:], 16, 165, 3, "ENTER OR SPACE - CHANGE")
+		drawOptionText(m, pixels[:], 16, dosHelpY, 3, "UP DOWN OR TAB - SELECT")
+		drawOptionText(m, pixels[:], 16, dosHelpY+dosHelpSpacing, 3, "ENTER OR SPACE - CHANGE")
 		hint := "ESC - SAVE AND EXIT"
 		ink := byte(3)
 		if failed {
 			hint, ink = "COULD NOT SAVE", 4
 		}
-		drawOptionText(m, pixels[:], 16, 179, ink, hint)
+		drawOptionText(m, pixels[:], 16, dosHelpY+2*dosHelpSpacing, ink, hint)
 		for i, b := range pixels {
 			v.Planes[i&3][i>>2] = b
 		}

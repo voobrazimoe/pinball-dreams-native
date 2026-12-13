@@ -309,7 +309,7 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 		frame := core.Frame()
 		bg := frame.RGBAAt(0, 0)
 		for row := 0; row <= len(dosOptionRows); row++ {
-			selected := frame.RGBAAt(0, 36+20*row) != bg
+			selected := frame.RGBAAt(0, dosOptionY(row)) != bg
 			if selected != (row == want) {
 				t.Fatalf("Down selected wrong row: row %d selected %v, want %d", row, selected, want)
 			}
@@ -331,6 +331,7 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 	down(4)
 	tap(0x1c) // jingles only
 	down(len(dosOptionRows))
+	saveShot(t, core.e, fmt.Sprintf("dos-options-save-%d", id))
 	down(0)
 	tap(0x48) // Up wraps to Save and Exit.
 	tap(0x1c)
