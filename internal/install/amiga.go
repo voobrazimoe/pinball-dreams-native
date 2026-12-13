@@ -2,12 +2,45 @@ package install
 
 import (
 	"fmt"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/media"
 )
+
+// ImportAmigaPlayfields exports the original static playfields as indexed
+// PNGs from a local Disk 2. The input image is read only.
+func ImportAmigaPlayfields(disk2, dst string) error {
+	disk, err := readDreamsDisk(disk2)
+	if err != nil {
+		return err
+	}
+	playfields, err := media.ReadDreamsPlayfields(disk)
+	if err != nil {
+		return err
+	}
+	return importToNew(dst, func(stage string) error {
+		names := [...]string{"Ignition", "SteelWheel", "BeatBox", "Nightmare"}
+		for i, playfield := range playfields {
+			path := filepath.Join(stage, names[i]+".png")
+			out, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+			if err != nil {
+				return err
+			}
+			err = png.Encode(out, playfield)
+			closeErr := out.Close()
+			if err != nil {
+				return fmt.Errorf("%s: %w", names[i], err)
+			}
+			if closeErr != nil {
+				return closeErr
+			}
+		}
+		return nil
+	})
+}
 
 // ImportAmigaAudio writes the individual signed 8-bit sample banks into a
 // new directory. This export is separate from a playable game import.

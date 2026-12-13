@@ -1,6 +1,6 @@
 # Amiga Dreams media import
 
-The audio import recognizes the two verified ADFs and the two verified
+The importer recognizes the two verified ADFs and the two verified
 SPS/CAPS IPFs of Pinball Dreams (1992). Supply disk 1 and disk 2 in either
 order. A mixed ADF and IPF pair is also supported.
 
@@ -31,5 +31,17 @@ unpacks the required PowerPacker blocks. The ADF and IPF inputs yield
 identical modules and sample banks. Existing DOS and Deluxe imports
 still use `pdimport SOURCE NEW_DIRECTORY`.
 
-Starting a table from the Amiga disks also requires the graphics and
-table data. The music export works on its own.
+## Static playfields
+
+    go run ./cmd/pdimport -amiga-playfields "/path/to/disk2.ipf" "/path/to/new-playfields"
+
+On Windows, from PowerShell:
+
+    .\pdimport.exe -amiga-playfields "PinballDreams_Disk2.ipf" "AmigaPlayfields"
+
+This writes `Ignition.png`, `SteelWheel.png`, `BeatBox.png` and
+`Nightmare.png`. Each is a 320×512 indexed image with the original
+EHB palette. Disk 2 supplies the playfield data and the palette.
+
+A playable Amiga installation also requires the animated graphics
+and table data.
