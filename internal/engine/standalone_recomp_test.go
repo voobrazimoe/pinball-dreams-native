@@ -270,6 +270,7 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 		t.Fatal(err)
 	}
 	defer core.Close()
+	core.SetCRTSupport(true)
 	clock := menuClock(core.e)
 	tap := func(code uint8) {
 		core.Key(code)
@@ -323,7 +324,7 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 	down(2)
 	tap(0x39) // high angle
 	down(3)
-	tap(0x39) // monochrome
+	tap(0x39) // Lottes CRT
 	down(4)
 	tap(0x39) // jingles only
 	down(0)   // wrap to the first row
@@ -332,17 +333,27 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(record) != 13 || record[0] != 2 || record[2] != 1 || record[3] != 2 || record[12] != 2 {
+	if len(record) != 13 || record[0] != 2 || record[2] != 2 || record[3] != 2 || record[12] != 2 {
 		t.Fatalf("unexpected settings record %x", record)
 	}
 	if got := options.LoadMusic(editionState).String(); got != "jingles" {
 		t.Fatalf("music mode %s", got)
 	}
+	if core.State().CRT != 1 || options.LoadCRT(editionState) != 1 {
+		t.Fatal("CRT profile wasn't applied and saved")
+	}
 	tap(0x44)
 	tap(0x39) // change the resolution back
+	for range dosCRTRow {
+		tap(0x0f)
+	}
+	tap(0x39) // Hyllian, discarded when cancelling
 	tap(1)    // cancel
 	if after, err := os.ReadFile(filepath.Join(editionState, options.Name)); err != nil || !bytes.Equal(after, record) {
 		t.Fatalf("cancel changed settings: %v", err)
+	}
+	if core.State().CRT != 1 || options.LoadCRT(editionState) != 1 {
+		t.Fatal("cancel changed CRT profile")
 	}
 	tap(0x3b)
 	clock.run(3 * sec)

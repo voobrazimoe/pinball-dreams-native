@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"pinballdreams/internal/assets"
+	"pinballdreams/internal/options"
 	"pinballdreams/internal/vga"
 	"pinballdreams/internal/x86"
 )
@@ -71,6 +72,9 @@ type Machine struct {
 	DataSeg uint16
 	Frame   int
 	VGA     *vga.VGA
+
+	// CRT is the native presenter setting exposed in a selector.
+	CRT *options.CRTControl
 
 	// OnFrame runs after every game frame; returning false stops Run.
 	OnFrame func(m *Machine) bool

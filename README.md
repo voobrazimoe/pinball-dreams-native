@@ -47,7 +47,8 @@ returns to attract mode, where Esc and Y return to the selector.
 F10 opens the native settings panel from the standalone selector. Use
 Up, Down or Tab to select a setting, Space to change it, Enter to save
 and Esc to cancel. Choose 320×200 or 320×350, three or five balls,
-table angle, colour or monochrome, and the music mode. The 350-line
+table angle, CRT filter, and the music mode. Deluxe also offers CRT
+in its F10 settings. The 350-line
 view uses the Deluxe display mode with the standalone table data.
 Alt+Enter toggles fullscreen on Windows and Linux.
 

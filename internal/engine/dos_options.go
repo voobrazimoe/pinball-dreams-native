@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"strings"
 
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
@@ -10,28 +11,43 @@ import (
 	"pinballdreams/internal/options"
 )
 
+const dosCRTRow = 3
+
 type optionChoice struct{ value, label string }
 
-var dosOptionRows = []struct {
+var dosOptionRows = [...]struct {
 	key, title string
 	choices    []optionChoice
 }{
 	{"resolution", "RESOLUTION", []optionChoice{{"low", "320X200"}, {"high", "320X350"}}},
 	{"balls", "BALLS", []optionChoice{{"3", "3"}, {"5", "5"}}},
 	{"angle", "TABLE ANGLE", []optionChoice{{"low", "LOW"}, {"high", "HIGH"}}},
-	{"screen", "DISPLAY", []optionChoice{{"colour", "COLOUR"}, {"mono", "MONO"}}},
+	{options.CRTKey, "CRT FILTER", nil},
 	{options.MusicKey, "MUSIC", []optionChoice{{"on", "ON"}, {"jingles", "JINGLES"}, {"off", "EFFECTS ONLY"}}},
 }
 
 func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
+	rows := dosOptionRows
+	rows[dosCRTRow].choices = []optionChoice{{"off", "UNAVAILABLE"}}
+	crtActive := m.CRT != nil && m.CRT.Supported
+	if crtActive {
+		rows[dosCRTRow].choices = make([]optionChoice, len(options.CRTNames))
+		for i, name := range options.CRTNames {
+			rows[dosCRTRow].choices[i] = optionChoice{name, strings.ToUpper(name)}
+		}
+	}
 	record := options.Load(m.Saves, m.Dir)
 	values := make(map[string]string)
 	for _, pair := range options.Text(record, nil) {
 		values[pair[0]] = pair[1]
 	}
 	values[options.MusicKey] = e.music.String()
-	choices := make([]int, len(dosOptionRows))
-	for i, r := range dosOptionRows {
+	values["screen"] = "colour"
+	if crtActive {
+		values[options.CRTKey] = options.CRTNames[m.CRT.Profile]
+	}
+	choices := make([]int, len(rows))
+	for i, r := range rows {
 		for j, choice := range r.choices {
 			if values[r.key] == choice.value {
 				choices[i] = j
@@ -55,7 +71,7 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 			pixels[i] = 1
 		}
 		drawOptionText(m, pixels[:], 16, 12, 4, "SETTINGS")
-		for i, r := range dosOptionRows {
+		for i, r := range rows {
 			y := 36 + 20*i
 			if i == row {
 				for j := 320 * (y - 4); j < 320*(y+14); j++ {
@@ -97,12 +113,12 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 			case 0x50, 0x0f:
 				row = (row + 1) % len(choices)
 			case 0x39:
-				choices[row] = (choices[row] + 1) % len(dosOptionRows[row].choices)
+				choices[row] = (choices[row] + 1) % len(rows[row].choices)
 			case 0x01:
 				m.SetKey(code, false)
 				return
 			case 0x1c:
-				for j, r := range dosOptionRows {
+				for j, r := range rows {
 					values[r.key] = r.choices[choices[j]].value
 				}
 				if m.Saves == "" {
@@ -116,6 +132,12 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 				if err := options.SaveMusic(m.Saves, m.Dir, sound); err != nil {
 					failed = true
 					break
+				}
+				if crtActive {
+					if err := m.CRT.Save(uint32(choices[dosCRTRow])); err != nil {
+						failed = true
+						break
+					}
 				}
 				e.music = sound
 				if m.OnSave != nil {

@@ -9,11 +9,14 @@ import (
 	"pinballdreams/internal/options"
 )
 
+const crtOption = 2
+
 type panel struct {
 	*menu
 	layout, icons, background, record []byte
 	pixels                            [320 * 200]byte
 	order                             [48 * 24]int
+	crtProfile                        uint32
 }
 
 func (m *menu) options() error {
@@ -22,6 +25,9 @@ func (m *menu) options() error {
 		icons:      file(m.Dir, "DDPCICON.SPR"),
 		background: file(m.Dir, "DDPCBKGD.VGA"),
 		record:     m.record(options.Name, options.Defaults),
+	}
+	if p.CRT != nil {
+		p.crtProfile = p.CRT.Profile
 	}
 	if len(p.background) != 64000 || len(p.icons) < 16474 {
 		return fmt.Errorf("invalid options artwork")
@@ -73,6 +79,13 @@ func (m *menu) options() error {
 			continue
 		}
 		held = true
+		if i == crtOption && p.CRT != nil {
+			if p.CRT.Supported {
+				p.crtProfile = (p.crtProfile + 1) % uint32(len(options.CRTNames))
+				p.drawCRT()
+			}
+			continue
+		}
 		switch i {
 		case 4:
 			p.defineKeys()
@@ -106,9 +119,17 @@ func (p *panel) save() error {
 	if err := os.MkdirAll(p.Saves, 0700); err != nil {
 		return err
 	}
+	if p.CRT != nil {
+		p.record = options.Apply(p.record, map[string]string{"screen": "colour"})
+	}
 	path := filepath.Join(p.Saves, options.Name)
 	if err := os.WriteFile(path, p.record, 0600); err != nil {
 		return err
+	}
+	if p.CRT != nil && p.CRT.Supported {
+		if err := p.CRT.Save(p.crtProfile); err != nil {
+			return err
+		}
 	}
 	if p.OnSave != nil {
 		p.OnSave(path)
@@ -154,13 +175,51 @@ func (p *panel) show() {
 func (p *panel) draw() {
 	copy(p.pixels[:], p.background)
 	for i := range 8 {
-		p.icon(i, false)
+		if i != crtOption || p.CRT == nil {
+			p.icon(i, false)
+		}
 	}
 	for i := range int(p.layout[0x2dc]) {
+		if i == crtOption && p.CRT != nil {
+			p.drawCRT()
+			continue
+		}
 		r := p.layout[0x2dd+i*6:]
 		p.text(word(r, 0), word(r, 2), terminated(p.layout[word(r, 4):]))
 	}
 	p.show()
+}
+
+// drawCRT replaces the display icon and caption at runtime. The original
+// background, palette, typeface and mouse hitbox remain in use.
+func (p *panel) drawCRT() {
+	r := p.rect(crtOption)
+	x, y := word(r, 0), word(r, 2)
+	caption := p.layout[0x2dd+crtOption*6:]
+	captionX, captionY := word(caption, 0), word(caption, 2)
+	for j := 0; j < 8; j++ {
+		start := 320 * (captionY + j)
+		copy(p.pixels[start+captionX:start+x-4], p.background[start+captionX:start+x-4])
+	}
+	name, icon := "unavailable", "N/A"
+	if p.CRT.Supported {
+		name, icon = options.CRTNames[p.crtProfile], "ON"
+		if p.crtProfile == 0 {
+			icon = "OFF"
+		}
+	}
+	for j := 0; j < 24; j++ {
+		for k := 0; k < 48; k++ {
+			color := byte(64)
+			if j == 0 || j == 23 || k == 0 || k == 47 {
+				color = 252
+			}
+			p.pixels[320*(y+j)+x+k] = color
+		}
+	}
+	p.text(x+12, y+2, []byte("CRT"))
+	p.text(x+(48-8*len(icon))/2, y+13, []byte(icon))
+	p.text(captionX, captionY, []byte("CRT filter - "+name))
 }
 
 // The selector reveals each changed icon in 24 batches of 48 pixels.
