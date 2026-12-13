@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -19,6 +20,10 @@ TABLE_ADDRESSES = {
         (0x77E8, 0x9CC0, 0x9DEE), (0x78A4, 0x9D7C, 0x9EAC),
         (0x79DA, 0x9EB2, 0x9FE2), (0x796C, 0x9E04, 0x9F34),
     ),
+}
+FLOOR_ADDRESSES = {
+    "adf": (0x559DE, 0x496F8, 0x4B24E, 0x49468),
+    "ipf": (0x5584C, 0x49718, 0x4B27C, 0x4945C),
 }
 DISK_DIGESTS = {
     "adf": (
@@ -62,6 +67,25 @@ def check_table(output, entry, start):
     require(drain is not None, "first ball did not drain")
     require(any(r[-1] == 5 and r[1] >= 450 for r in interval(drain + 1, start + 1650)), "second ball was not served")
     require(any(r[-1] == 9 for r in interval(start + 1650, start + 1801)), "pause was not reached")
+    return frames
+
+
+def snapshot_args(folder, address, start, ramps):
+    # Every row of floor or ramp collision data has three 40-byte planes.
+    # The original stores a 4-byte pointer before its ball occlusion masks.
+    floor_size = 532 * 120
+    rest_size = floor_size + 4 + 516 * 40
+    if ramps:
+        rest_size += 512 * 120 + 516 * 40
+    requests = (
+        ("rest", start - 1, rest_size, (0, 0)),
+        ("left", start + 485, floor_size, (16, 0)),
+        ("right", start + 554, floor_size, (0, 16)),
+    )
+    args = []
+    for name, frame, size, _ in requests:
+        args.extend(("--snapshot", f"{frame}:{address:x}:{size}", str(folder / f"{name}.bin")))
+    return args, requests
 
 
 def main():
@@ -69,6 +93,7 @@ def main():
     parser.add_argument("--core", type=Path, required=True, help="local PUAE .dylib or .so")
     parser.add_argument("--include", type=Path, required=True, help="directory with libretro.h")
     parser.add_argument("--capsimg", type=Path, help="local CAPSImg library for an IPF pair")
+    parser.add_argument("--collision-snapshots", type=Path, help="new directory for local collision regression fixtures")
     parser.add_argument("disk1", type=Path, help="verified Dreams disk 1 (ADF or IPF)")
     parser.add_argument("disk2", type=Path, help="verified Dreams disk 2 (same format as disk 1)")
     args = parser.parse_args()
@@ -79,6 +104,8 @@ def main():
         parser.error("expected the verified ADF or IPF pair in disk order")
     if disk_format == "ipf" and (args.capsimg is None or not args.capsimg.is_file()):
         parser.error("an IPF pair requires --capsimg pointing to a local CAPSImg library")
+    if args.collision_snapshots and args.collision_snapshots.exists():
+        parser.error("--collision-snapshots must be a new directory")
 
     core, include = args.core.resolve(), args.include.resolve()
     source = Path(__file__).with_name("amiga_oracle.c").resolve()
@@ -120,19 +147,29 @@ def main():
             )
             keys = [f"{f}:{key}:{down}" for start, end, key in pulses
                     for f, down in ((start, 1), (end, 0))]
+            snapshots, requests = [], ()
+            if args.collision_snapshots:
+                folder = work / "collision" / table.replace(" ", "")
+                folder.mkdir(parents=True)
+                snapshots, requests = snapshot_args(folder, FLOOR_ADDRESSES[disk_format][number], start, number != 0)
             result = subprocess.run(
                 [str(binary), str(work / "Dreams.m3u"), str(system), str(saves),
-                 str(start + 1801), f"{ball:x}", f"{state:x}", *keys],
+                 str(start + 1801), f"{ball:x}", f"{state:x}", *keys, *snapshots],
                 cwd=work, capture_output=True, text=True, timeout=90,
             )
             if result.returncode:
                 raise RuntimeError(f"{table}: PUAE failed\n" + result.stderr[-3000:])
             try:
-                check_table(result.stdout, entry, start)
+                trace = check_table(result.stdout, entry, start)
+                for name, frame, _, poses in requests:
+                    if frame not in trace or trace[frame][4:6] != poses:
+                        raise RuntimeError(f"{name} snapshot did not reach flipper poses {poses}")
             except RuntimeError as error:
                 raise RuntimeError(f"{table}: {error}") from error
             print(f"{disk_format.upper()} {table}: first serve, launch, both flippers, drain, second serve, pause",
                   flush=True)
+        if args.collision_snapshots:
+            shutil.copytree(work / "collision", args.collision_snapshots)
 
 
 if __name__ == "__main__":

@@ -144,19 +144,53 @@ struct key_event {
     unsigned frame, key, down;
 };
 
+struct snapshot {
+    unsigned frame, address, size;
+    const char *path;
+};
+
+static bool record_snapshot(const struct snapshot *snap) {
+    const unsigned char *ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    size_t capacity = retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    if (!ram || snap->address > capacity || snap->size > capacity - snap->address) {
+        fprintf(stderr, "Snapshot range is outside Amiga chip RAM\n");
+        return false;
+    }
+    FILE *file = fopen(snap->path, "wbx");
+    if (!file) {
+        perror(snap->path);
+        return false;
+    }
+    bool written = fwrite(ram + snap->address, 1, snap->size, file) == snap->size;
+    bool closed = fclose(file) == 0;
+    if (!written || !closed) fprintf(stderr, "Could not write %s\n", snap->path);
+    return written && closed;
+}
+
 int main(int argc, char **argv) {
-    if (argc < 7 || argc - 7 > 32) {
-        fprintf(stderr, "amiga_oracle PLAYLIST SYSTEM SAVE FRAMES BALL_ADDR STATE_ADDR [FRAME:KEY:DOWN ...]\n");
+    if (argc < 7) {
+        fprintf(stderr, "amiga_oracle PLAYLIST SYSTEM SAVE FRAMES BALL_ADDR STATE_ADDR"
+            " [FRAME:KEY:DOWN ...] [--snapshot FRAME:ADDR:SIZE PATH ...]\n");
         return 2;
     }
     unsigned frames = (unsigned)strtoul(argv[4], NULL, 10);
     unsigned ball = (unsigned)strtoul(argv[5], NULL, 16);
     unsigned state = (unsigned)strtoul(argv[6], NULL, 16);
     struct key_event events[32];
-    int event_count = argc - 7;
-    for (int i = 0; i < event_count; i++) {
-        struct key_event *e = &events[i];
-        if (sscanf(argv[i + 7], "%u:%u:%u", &e->frame, &e->key, &e->down) != 3 ||
+    struct snapshot snaps[3];
+    size_t event_count = 0, snap_count = 0;
+    for (int i = 7; i < argc; i++) {
+        if (strcmp(argv[i], "--snapshot") == 0) {
+            if (i + 2 >= argc || snap_count == sizeof snaps / sizeof snaps[0]) return 2;
+            struct snapshot *snap = &snaps[snap_count++];
+            if (sscanf(argv[++i], "%u:%x:%u", &snap->frame, &snap->address, &snap->size) != 3 ||
+                snap->frame >= frames || snap->size == 0) return 2;
+            snap->path = argv[++i];
+            continue;
+        }
+        if (event_count == sizeof events / sizeof events[0]) return 2;
+        struct key_event *e = &events[event_count++];
+        if (sscanf(argv[i], "%u:%u:%u", &e->frame, &e->key, &e->down) != 3 ||
             e->frame >= frames || e->key >= RETROK_LAST || e->down > 1) return 2;
     }
 
@@ -177,8 +211,9 @@ int main(int argc, char **argv) {
     }
     retro_set_controller_port_device(0, RETRO_DEVICE_MOUSE);
     retro_set_controller_port_device(1, RETRO_DEVICE_JOYPAD);
-    for (frame = 0; frame < frames; frame++) {
-        for (int i = 0; i < event_count; i++) {
+    int status = 0;
+    for (frame = 0; frame < frames && status == 0; frame++) {
+        for (size_t i = 0; i < event_count; i++) {
             const struct key_event *e = &events[i];
             if (frame != e->frame) continue;
             keys[e->key] = e->down;
@@ -187,9 +222,15 @@ int main(int argc, char **argv) {
         if (frame_time.callback) frame_time.callback(frame_time.reference);
         retro_run();
         trace(ball, state);
+        for (size_t i = 0; i < snap_count; i++) {
+            if (frame == snaps[i].frame && !record_snapshot(&snaps[i])) {
+                status = 1;
+                break;
+            }
+        }
     }
     printf("video %u audio %u\n", video_frames, audible);
     retro_unload_game();
     retro_deinit();
-    return 0;
+    return status;
 }

@@ -70,3 +70,20 @@ score and settings tests. It stages the DOS installation in a temporary
 directory before adding the original Amiga modules. The native gameplay
 in this regression still uses the DOS rules and collision data. The test
 also checks all 17 poses on both imported Amiga flippers for each table.
+
+### Collision comparison
+
+Run the reference harness with `--collision-snapshots /path/to/new-snapshots`
+and export the same disks through `pdimport -amiga-media`. Point the Go
+test at both local directories.
+
+    PD_AMIGA_MEDIA=/path/to/AmigaMedia \
+      PD_AMIGA_COLLISION_SNAPSHOTS=/path/to/new-snapshots \
+      go test ./internal/gamedata -run TestAmigaCollisionOracle -count=1
+
+The comparison checks the complete initialized floor and ramp layers
+and their ball occlusion planes. It also compares both flipper regions
+while either blade is up. The Go collision view preserves the static
+floor and adds each pose to the matching bitplane. Events during play
+can alter cells elsewhere, so the raised-pose checks cover the flipper
+regions only. Keep the sampled chip RAM and the imported media local.

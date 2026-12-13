@@ -21,6 +21,12 @@ func amigaView(root string, number int, overlay string, pose int) (image.Image, 
 		return table.Playfield, nil
 	case "floor":
 		return overlayPlanes(table.Playfield, table.Floor), nil
+	case "floor-with-flippers":
+		floor, err := table.FloorWithFlippers(pose, pose)
+		if err != nil {
+			return nil, err
+		}
+		return overlayPlanes(table.Playfield, floor), nil
 	case "ramps":
 		if table.Ramps == nil {
 			return nil, fmt.Errorf("this table has no ramp collision layer")

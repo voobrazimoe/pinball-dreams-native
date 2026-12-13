@@ -45,12 +45,15 @@ run it beside that directory and use a new PNG output name.
     .\pdview.exe -amiga-media "AmigaMedia" -table 1 -overlay zones -png steel-zones.png
 
 Table numbers 0–3 select Ignition, Steel Wheel, Beat Box and Nightmare.
-Omit the overlay for the indexed playfield or choose `floor`, `ramps`,
+Omit the overlay for the indexed playfield or choose `floor`,
+`floor-with-flippers`, `ramps`,
 `occlusion`, `ramp-occlusion`, `switches`, `lamps`, `flippers`,
 `zones` or `ramp-zones`.
 The floor view includes all 532 stored rows. In the switches view,
 blue outlines select the ramp layer and yellow outlines select the floor.
-`-pose` selects flipper positions 0–16 and defaults to 0.
+`-pose` selects flipper positions 0–16 and defaults to 0. The
+`floor-with-flippers` view shows the collision kinds after adding
+both footprints to the floor at that pose.
 The zone overlays show ball, sprite and contact trigger rectangles in
 blue, yellow, orange and pink. Target groups and targets are green.
 An export without `zones` in `table.json` needs a fresh import for these

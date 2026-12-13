@@ -50,3 +50,26 @@ func TestAmigaFlipperMask(t *testing.T) {
 		t.Fatal("neighboring pose reads the same frame slot")
 	}
 }
+
+func TestAmigaFloorWithFlippers(t *testing.T) {
+	table := AmigaTable{
+		Floor:         &AmigaBitplanes{data: make([]byte, 532*120), rows: 532, planes: 3},
+		FlipperFrames: bytes.Repeat([]byte{0xff}, 9*43*64),
+		Records: AmigaTableRecords{
+			Flippers: [2]media.DreamsFlipper{{DrawX: 80, Y: 460}, {DrawX: 144, Y: 460}},
+		},
+	}
+	table.FlipperFrames[0] = 0x7f
+	table.FlipperFrames[16] = 0x7f
+	table.Floor.data[(439*3+2)*40+10] = 0xc0
+	floor, err := table.FloorWithFlippers(0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if floor.At(80, 439) != 5 || floor.At(81, 439) != 4 || floor.At(144, 439) != 2 {
+		t.Fatal("flipper bits were not combined with the underlying floor")
+	}
+	if table.Floor.At(80, 439) != 4 || table.Floor.At(144, 439) != 0 {
+		t.Fatal("the source floor changed")
+	}
+}
