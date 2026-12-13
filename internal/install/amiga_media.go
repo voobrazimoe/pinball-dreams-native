@@ -74,6 +74,7 @@ func writeAmigaTable(dir string, table media.DreamsTableMedia) error {
 		Flippers:     table.Flippers,
 		LampGroups:   table.LampGroups,
 		RampSwitches: table.RampSwitches,
+		Zones:        &table.Zones,
 	}
 	data, err := json.MarshalIndent(records, "", "  ")
 	if err != nil {

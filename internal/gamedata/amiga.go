@@ -21,6 +21,7 @@ type AmigaTableRecords struct {
 	Flippers     [2]media.DreamsFlipper   `json:"flippers"`
 	LampGroups   [][]media.DreamsLamp     `json:"lampGroups"`
 	RampSwitches []media.DreamsRampSwitch `json:"rampSwitches,omitempty"`
+	Zones        *media.DreamsZones       `json:"zones,omitempty"`
 }
 
 // AmigaTable holds the resources from one imported Amiga table directory.
@@ -146,6 +147,9 @@ func validateAmigaRecords(records AmigaTableRecords, hasRamps bool) error {
 			s.Top < 0 || s.Top > s.Bottom || s.Bottom >= PlayfieldHeight {
 			return fmt.Errorf("invalid ramp switch at (%d,%d)", s.Left, s.Top)
 		}
+	}
+	if records.Zones != nil {
+		return validateAmigaZones(records, hasRamps)
 	}
 	return nil
 }

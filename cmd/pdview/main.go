@@ -15,7 +15,7 @@ func main() {
 	root := flag.String("game", "game", "folder that holds DREAMS1 and DREAMS2")
 	program := flag.Int("program", 0, "0 = PD.EXE, 1 = PD2.EXE")
 	amiga := flag.String("amiga-media", "", "folder written by pdimport -amiga-media")
-	overlay := flag.String("overlay", "", "Amiga overlay: floor, ramps, occlusion, ramp-occlusion, switches, lamps, flippers")
+	overlay := flag.String("overlay", "", "Amiga overlay: floor, ramps, occlusion, ramp-occlusion, switches, lamps, flippers, zones, ramp-zones")
 	pose := flag.Int("pose", 0, "flipper pose 0–16 with -overlay flippers")
 	table := flag.Int("table", 0, "table number 0-3")
 	out := flag.String("png", "build/playfield.png", "output PNG")

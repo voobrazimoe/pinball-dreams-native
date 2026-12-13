@@ -24,11 +24,14 @@ tables. Each table folder contains the following original resources.
 | `ramp-ball-occlusion.bin` | The separate 516-row occlusion region for ramp play |
 | `ball-sprite.bin` | 15 rows with four big-endian 16-bit sprite words per row |
 | `flipper-frames.bin` | Nine groups of 43 rows. Each row has two 32-byte planes, each split into 8-byte slots for left even, left odd, right even, right odd |
-| `table.json` | Original flipper coordinates, lamp chains and ramp-switch rectangles |
+| `table.json` | Flipper coordinates, lamp chains, ramp switches, trigger rectangles and target groups |
 
 The collision planes encode kinds in least-significant-bit order. Lamp
 masks in the JSON are base64-encoded, with the most-significant bit first
 within each byte. The ramp rectangles use inclusive coordinates.
+The `zones` field preserves floor and ramp event areas, target areas and
+original event kinds. Its lamp references are zero-based group and lamp
+indices. Hold and lock events include their recorded ball reset values.
 The bundle is for media inspection. Loading a playable Amiga table still
 requires an adapter for the Amiga collision model, animations and rules.
 
@@ -39,13 +42,19 @@ run it beside that directory and use a new PNG output name.
 
     .\pdview.exe -amiga-media "AmigaMedia" -table 1 -overlay ramps -png steel-ramps.png
     .\pdview.exe -amiga-media "AmigaMedia" -table 1 -overlay flippers -pose 16 -png steel-flippers.png
+    .\pdview.exe -amiga-media "AmigaMedia" -table 1 -overlay zones -png steel-zones.png
 
 Table numbers 0–3 select Ignition, Steel Wheel, Beat Box and Nightmare.
 Omit the overlay for the indexed playfield or choose `floor`, `ramps`,
-`occlusion`, `ramp-occlusion`, `switches`, `lamps` or `flippers`.
+`occlusion`, `ramp-occlusion`, `switches`, `lamps`, `flippers`,
+`zones` or `ramp-zones`.
 The floor view includes all 532 stored rows. In the switches view,
 blue outlines select the ramp layer and yellow outlines select the floor.
 `-pose` selects flipper positions 0–16 and defaults to 0.
+The zone overlays show ball, sprite and contact trigger rectangles in
+blue, yellow, orange and pink. Target groups and targets are green.
+An export without `zones` in `table.json` needs a fresh import for these
+two overlays.
 
 If your earlier export lacks `ramp-ball-occlusion.bin`, export to a
 new directory before inspecting the ramp occlusion and flippers on

@@ -6,6 +6,8 @@ import (
 	"image/color"
 	"image/draw"
 
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/media"
+
 	"pinballdreams/internal/gamedata"
 )
 
@@ -46,6 +48,8 @@ func amigaView(root string, number int, overlay string, pose int) (image.Image, 
 		return view, nil
 	case "lamps":
 		return overlayLamps(table), nil
+	case "zones", "ramp-zones":
+		return overlayZones(table, overlay == "ramp-zones")
 	case "flippers":
 		view := previewCanvas(table.Playfield, table.Playfield.Bounds())
 		ink := image.NewUniform(color.NRGBA{R: 255, G: 189, B: 38, A: 160})
@@ -60,6 +64,48 @@ func amigaView(root string, number int, overlay string, pose int) (image.Image, 
 	default:
 		return nil, fmt.Errorf("unknown Amiga overlay %q", overlay)
 	}
+}
+
+func overlayZones(table *gamedata.AmigaTable, ramps bool) (*image.RGBA, error) {
+	if table.Records.Zones == nil {
+		return nil, fmt.Errorf("trigger zones require a new export with pdimport -amiga-media")
+	}
+	layer := &table.Records.Zones.Floor
+	if ramps {
+		layer = table.Records.Zones.Ramps
+		if layer == nil {
+			return nil, fmt.Errorf("this table has no ramp trigger zones")
+		}
+	}
+	view := previewCanvas(table.Playfield, table.Playfield.Bounds())
+	outline := func(b media.DreamsZoneBounds, end int, tint color.RGBA) {
+		rect := image.Rect(b.Left, b.Top, b.Right+end, b.Bottom+end).Intersect(view.Bounds())
+		if !rect.Empty() {
+			paintOutline(view, rect, tint)
+		}
+	}
+	for _, event := range layer.Events {
+		end := 1
+		tint := color.RGBA{R: 38, G: 213, B: 255, A: 255}
+		switch event.Probe {
+		case "sprite":
+			tint = color.RGBA{R: 255, G: 222, B: 90, A: 255}
+		case "contact-3":
+			end = 0
+			tint = color.RGBA{R: 255, G: 139, B: 55, A: 255}
+		case "contact-7":
+			end = 0
+			tint = color.RGBA{R: 240, G: 129, B: 224, A: 255}
+		}
+		outline(event.DreamsZoneBounds, end, tint)
+	}
+	for _, group := range layer.Targets {
+		outline(group.DreamsZoneBounds, 1, color.RGBA{R: 72, G: 204, B: 147, A: 255})
+		for _, target := range group.Targets {
+			outline(target.DreamsZoneBounds, 1, color.RGBA{R: 170, G: 251, B: 167, A: 255})
+		}
+	}
+	return view, nil
 }
 
 func previewCanvas(bg image.Image, bounds image.Rectangle) *image.RGBA {
