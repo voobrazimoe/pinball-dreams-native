@@ -126,6 +126,24 @@ func ToLauncher(state string) error {
 	return settings.SetText(state, Text(b, now)...)
 }
 
+// CRTControl shares the selected host-side profile between the menus
+// and the in-game shortcut. The host reports whether it can render it.
+type CRTControl struct {
+	State     string
+	Profile   uint32
+	Supported bool
+}
+
+func (c *CRTControl) Save(profile uint32) error {
+	if c.State != "" {
+		if err := SaveCRT(c.State, profile); err != nil {
+			return err
+		}
+	}
+	c.Profile = profile
+	return nil
+}
+
 // LoadCRT is the CRT profile from settings.ini (0, off, when unset).
 func LoadCRT(state string) uint32 {
 	text, err := settings.ReadText(state)

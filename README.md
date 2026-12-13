@@ -44,6 +44,15 @@ for each DOS edition. F1–F4 select a table, Space switches between the
 selector and high scores, and Esc leaves the selector. During play Esc
 returns to attract mode, where Esc and Y return to the selector.
 
+F10 opens the native settings panel from the standalone selector. Use
+Up, Down or Tab to select a setting. Enter or Space changes the value.
+Choose Save and Exit or press Esc to save and leave. CRT previews
+each profile as you cycle through them. Choose 320×200 or 320×350, three or five balls,
+table angle, CRT filter, and the music mode. Deluxe also offers CRT
+in its F10 settings. The 350-line
+view uses the Deluxe display mode with the standalone table data.
+Alt+Enter toggles fullscreen on Windows and Linux.
+
 With the original startup files present, the standalone editions play
 the opening slides, MOD music and scrolling credits. Press a key to skip.
 For an older import, hold Option on macOS and choose the original folder

@@ -134,12 +134,8 @@ func TestStandaloneDOS(t *testing.T) {
 			if !e.ended {
 				t.Fatal("Esc did not quit")
 			}
+			checkDOSOptions(t, p, data, state, c.state, id)
 			t.Setenv("PD_MENU", "off")
-			opt := bytes.Clone(options.Defaults)
-			opt[12] = 2
-			if err := os.WriteFile(filepath.Join(c.state, options.Name), opt, 0600); err != nil {
-				t.Fatal(err)
-			}
 			saveTable(c.state, 4*(2-id)+3)
 			direct, err := LoadCore(p, data, state, epoch)
 			if err != nil {
@@ -148,7 +144,7 @@ func TestStandaloneDOS(t *testing.T) {
 			defer direct.Close()
 			clock = menuClock(direct.e)
 			clock.run(2 * sec)
-			if direct.e.Table() != 4*(id-1)+3 || direct.Frame().Rect.Dy() != 200 {
+			if direct.e.Table() != 4*(id-1)+3 || direct.Frame().Rect.Dy() != 350 {
 				t.Fatal("wrong direct table or resolution")
 			}
 			direct.Key(0x0f)
@@ -264,5 +260,121 @@ func checkFlipperContacts(t *testing.T, e *Engine, table int) {
 			}
 		}
 		c.WB(ds, side.frameAddr, original)
+	}
+}
+
+func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string, id int) {
+	t.Helper()
+	core, err := LoadCore(p, data, state, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer core.Close()
+	core.SetCRTSupport(true)
+	clock := menuClock(core.e)
+	tap := func(code uint8) {
+		core.Key(code)
+		clock.run(sec / 4)
+	}
+	clock.run(sec / 2)
+	menu := bytes.Clone(core.Frame().Pix)
+	tap(0x44) // F10
+	if bytes.Equal(core.Frame().Pix, menu) {
+		t.Fatal("F10 did not open settings")
+	}
+	saveShot(t, core.e, fmt.Sprintf("dos-options-%d", id))
+	// The title starts with an S. It should contain ink and transparent
+	// pixels in both editions, including the first glyph's padding.
+	frame := core.Frame()
+	ink := 0
+	for y := 12; y < 22; y++ {
+		for x := 16; x < 24; x++ {
+			if frame.RGBAAt(x, y) != frame.RGBAAt(0, 0) {
+				ink++
+			}
+		}
+	}
+	if ink == 0 || ink == 80 {
+		t.Fatalf("settings glyph is blank or opaque (%d ink pixels)", ink)
+	}
+
+	// The Windows host delivers both Down and the held spring action.
+	// Keep the spring held longer than the raw key pulse.
+	down := func(want int) {
+		core.Key(0x50)
+		if err := core.SetAction(uint32(Spring), true); err != nil {
+			t.Fatal(err)
+		}
+		clock.run(sec / 3)
+		frame := core.Frame()
+		bg := frame.RGBAAt(0, 0)
+		for row := 0; row <= len(dosOptionRows); row++ {
+			selected := frame.RGBAAt(0, dosOptionY(row)) != bg
+			if selected != (row == want) {
+				t.Fatalf("Down selected wrong row: row %d selected %v, want %d", row, selected, want)
+			}
+		}
+		if err := core.SetAction(uint32(Spring), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tap(0x1c) // Enter changes the resolution and stays in the panel.
+	down(1)
+	tap(0x39) // Space still changes the ball count.
+	down(2)
+	tap(0x1c)
+	down(3)
+	tap(0x1c) // Lottes
+	if core.State().CRT != 1 || options.LoadCRT(editionState) != 0 {
+		t.Fatal("CRT did not preview before saving")
+	}
+	down(4)
+	tap(0x1c) // jingles only
+	down(len(dosOptionRows))
+	saveShot(t, core.e, fmt.Sprintf("dos-options-save-%d", id))
+	down(0)
+	tap(0x48) // Up wraps to Save and Exit.
+	tap(0x1c)
+	record, err := os.ReadFile(filepath.Join(editionState, options.Name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(record) != 13 || record[0] != 2 || record[2] != 2 || record[3] != 2 || record[12] != 2 {
+		t.Fatalf("unexpected settings record %x", record)
+	}
+	if got := options.LoadMusic(editionState).String(); got != "jingles" {
+		t.Fatalf("music mode %s", got)
+	}
+	if core.State().CRT != 1 || options.LoadCRT(editionState) != 1 {
+		t.Fatal("CRT profile wasn't applied and saved")
+	}
+	tap(0x44)
+	for range dosCRTRow {
+		tap(0x0f)
+	}
+	tap(0x1c) // Hyllian
+	if core.State().CRT != 2 || options.LoadCRT(editionState) != 1 {
+		t.Fatal("second CRT change did not preview")
+	}
+	tap(1) // Save and exit from the CRT row.
+	if after, err := os.ReadFile(filepath.Join(editionState, options.Name)); err != nil || !bytes.Equal(after, record) {
+		t.Fatalf("CRT change altered the DOS options record: %v", err)
+	}
+	if core.State().CRT != 2 || options.LoadCRT(editionState) != 2 {
+		t.Fatal("Escape did not save CRT")
+	}
+	tap(0x3b)
+	clock.run(3 * sec)
+	m := core.e.m
+	if core.e.Table() != (id-1)*4 || core.e.InMenu() || core.Frame().Rect.Dy() != 350 {
+		t.Fatalf("high resolution table did not open: %v", core.Frame().Rect)
+	}
+	if m.DataByte("options") != 5 || m.DataByte("difficulty") != 2 {
+		t.Fatal("table did not load balls or angle")
+	}
+	tap(0x3b) // game for one player
+	clock.run(2 * sec)
+	if m.DataByte("gravity_y") != 11 {
+		t.Fatalf("high angle gravity: %d", m.DataByte("gravity_y"))
 	}
 }

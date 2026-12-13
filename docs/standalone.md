@@ -33,6 +33,9 @@ any extracted records out of the repository.
   the saved table and Tab stay within the installed episode.
 
 The selector is keyboard driven and uses the original 200-line mode.
+Its F10 settings panel saves the per-edition options record. A table
+can render either 200 or 350 lines. The latter uses the native VGA
+configuration shared with Deluxe.
 The opening sequences use each episode's original VGA files, `INTRO.MOD`,
 `FONT.SPR` and locally imported palette and credit records. The engine
 reads the original glyph bitmaps for the monochrome 640×200 scroll.

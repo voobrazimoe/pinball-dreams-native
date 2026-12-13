@@ -43,8 +43,7 @@ type Core struct {
 	// CRT: the profile from settings.ini, drawn where the host has its GPU
 	// shader; S cycles it during play, as in Fantasies, and its name shows
 	// for a moment
-	crt         uint32
-	crtOK       bool
+	crt         options.CRTControl
 	notice      overlay.Notice
 	noticeFrame *image.RGBA
 	now         int64
@@ -96,7 +95,11 @@ func LoadCore(progs Programs, data, state string, ns int64) (*Core, error) {
 
 func newCore(e *Engine, data, state string, ns int64) *Core {
 	e.SetMusic(options.LoadMusic(state))
-	return &Core{e: e, state: state, crt: options.LoadCRT(state), now: ns, seed: filepath.Join(data, "DELUXE")}
+	core := &Core{e: e, state: state, crt: options.CRTControl{State: state, Profile: options.LoadCRT(state)}, now: ns, seed: filepath.Join(data, "DELUXE")}
+	if e.menu != nil {
+		e.menu.CRT = &core.crt
+	}
+	return core
 }
 
 // Next is the host clock of the next frame, for hosts that sleep until it.
@@ -111,13 +114,13 @@ func (c *Core) Resume(ns int64) error {
 }
 func (c *Core) SetAction(a uint32, down bool) error { return c.e.SetAction(Action(a), down) }
 func (c *Core) Key(code uint8) {
-	if code == 0x1F && c.crtOK && c.e.Playing() {
-		// S during play cycles the CRT profiles, as in Fantasies
-		c.crt = (c.crt + 1) % uint32(len(options.CRTNames))
-		if c.state != "" {
-			options.SaveCRT(c.state, c.crt)
+	if code == 0x1F && c.crt.Supported && c.e.Playing() {
+		next := (c.crt.Profile + 1) % uint32(len(options.CRTNames))
+		if err := c.crt.Save(next); err != nil {
+			c.notice.Show("COULD NOT SAVE CRT", c.now)
+		} else {
+			c.notice.Show("CRT "+options.CRTNames[next], c.now)
 		}
-		c.notice.Show("CRT "+options.CRTNames[c.crt], c.now)
 		return
 	}
 	if code == 0x32 && c.e.Playing() {
@@ -145,7 +148,7 @@ func (c *Core) PlungerDelta(d int32) { c.e.MouseMove(0, int(d)) }
 func (c *Core) MouseDelta(dx, dy int32) { c.e.MouseMove(int(dx), int(dy)) }
 func (c *Core) PlungerTarget(int32)     {}
 func (c *Core) PlungerFire()            { c.e.Click() }
-func (c *Core) SetCRTSupport(ok bool)   { c.crtOK = ok }
+func (c *Core) SetCRTSupport(ok bool)   { c.crt.Supported = ok }
 func (c *Core) SetPresentation(bool)    {}
 func (c *Core) Frame() *image.RGBA {
 	return c.notice.Over(&c.noticeFrame, c.e.Frame(), c.now)
@@ -197,8 +200,8 @@ func (c *Core) Gamepad(kind, a, b int) error {
 
 // displayCRT is the saved profile where the host draws CRT, else off.
 func (c *Core) displayCRT() uint32 {
-	if !c.crtOK {
+	if !c.crt.Supported {
 		return 0
 	}
-	return c.crt
+	return c.crt.Profile
 }

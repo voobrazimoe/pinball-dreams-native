@@ -57,14 +57,15 @@ func (b *Ball) tallVideoMode() {
 	c.Out(0x3c2, 0xa7)
 	b.register(seq, 0, 3)
 	b.changeRegister(crtc, 0x11, 0xf8, 0)
-	// The imported data preserves the 16 index/value pairs for this mode.
-	settings := uint16(0x4f19)
-	if b.dreams2 {
-		settings = 0x4ec8
-	}
-	for i := range uint16(16) {
-		pair := c.RW(c.CS, settings+2*i)
-		b.register(crtc, byte(pair), byte(pair>>8))
+	// The two table programs use the same unchained 320x350 mode.
+	// Set the timing and addressing directly so DOS imports can use it
+	// even when the source has only the standard 200-line mode.
+	for _, reg := range [...]struct{ index, value byte }{
+		{0x00, 0x6b}, {0x01, 0x4f}, {0x02, 0x5a}, {0x03, 0x8e}, {0x04, 0x5b}, {0x05, 0x87},
+		{0x06, 0xbf}, {0x07, 0x1f}, {0x09, 0x40}, {0x10, 0x83}, {0x11, 0xa5}, {0x12, 0x5d},
+		{0x14, 0x0f}, {0x15, 0x63}, {0x16, 0xba}, {0x17, 0xe3},
+	} {
+		b.register(crtc, reg.index, reg.value)
 	}
 	c.Out(0x3c0, 0x30)
 	c.Out(0x3c0, c.In(0x3c1)|0x20)
