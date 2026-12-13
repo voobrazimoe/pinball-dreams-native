@@ -59,7 +59,8 @@ For an older import, hold Option on macOS and choose the original folder
 again, or pass that folder with `-data-dir` on Windows and Linux. This adds
 the opening files to your existing import and keeps the scores.
 
-Other executable revisions and Amiga disks require separate importers.
+The separate [Amiga media importer](docs/amiga-import.md) can extract
+playable tracker modules or sample banks from a Dreams ADF or IPF pair.
 See [DOS layouts and tests](docs/standalone.md).
 
 ## Stage 1: source from the programs

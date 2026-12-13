@@ -15,6 +15,10 @@ func ImportNew(src, dst string) error {
 	if err := CheckSource(src); err != nil {
 		return err
 	}
+	return importToNew(dst, func(stage string) error { return Copy(src, stage) })
+}
+
+func importToNew(dst string, fill func(string) error) error {
 	if _, err := os.Lstat(dst); err == nil {
 		return fmt.Errorf("%s already exists", dst)
 	} else if !os.IsNotExist(err) {
@@ -25,7 +29,7 @@ func ImportNew(src, dst string) error {
 		return err
 	}
 	defer os.RemoveAll(stage)
-	if err := Copy(src, stage); err != nil {
+	if err := fill(stage); err != nil {
 		return err
 	}
 	return os.Rename(stage, dst)
