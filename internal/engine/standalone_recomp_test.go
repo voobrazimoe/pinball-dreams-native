@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/modplayer"
+
 	"pinballdreams/internal/assets"
 	"pinballdreams/internal/install"
 	"pinballdreams/internal/options"
@@ -74,89 +76,100 @@ func TestStandaloneDOS(t *testing.T) {
 				t.Fatal(err)
 			}
 			data = copyDir
-			p := tablePrograms()
-			testDOSOpening(t, p, data, state, id)
-			c, err := LoadCore(p, data, state, epoch)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer c.Close()
-			e := c.e
-			clock := menuClock(e)
-			clock.run(sec)
-			if !e.InMenu() || e.m.Sound.Player == nil {
-				t.Fatal("missing selector or song")
-			}
-			title := bytes.Clone(e.Frame().Pix)
-			saveShot(t, e, fmt.Sprintf("selector%d", id))
-			e.Key(0x39)
-			clock.run(2 * sec)
-			if bytes.Equal(title, e.Frame().Pix) {
-				t.Fatal("missing score page")
-			}
-			saveShot(t, e, fmt.Sprintf("scores%d", id))
-			for i := range 4 {
-				e.Key(0x3b + byte(i))
-				clock.run(3 * sec)
-				_, mode, tb, q := e.State()
-				if q || int(tb) != 4*(id-1)+i || mode != ModeAttract || e.m.Sound.Player == nil {
-					t.Fatalf("F%d table %d mode %d quit %v player %v", i+1, tb, mode, q, e.m.Sound.Player != nil)
-				}
-				checkFlipperContacts(t, e, int(tb))
-				e.Key(0x3b)
-				clock.run(2 * sec)
-				e.SetAction(Spring, true)
-				clock.run(sec)
-				e.SetAction(Spring, false)
-				// Catch the first launch even on a short ball.
-				for j := 0; j < 100 && e.m.DataByte("game_state") != 5; j++ {
-					clock.run(sec / 20)
-				}
-				if e.m.DataByte("game_state") != 5 || e.Frame().Rect.Dy() != 200 {
-					t.Fatalf("table %d failed launch, state %d", tb, e.m.DataByte("game_state"))
-				}
-				// Esc during play returns to attract. Esc there asks to quit.
-				e.Key(1)
-				clock.run(sec)
-				e.Key(1)
-				clock.run(sec)
-				e.Key(0x15)
-				clock.run(3 * sec)
-				if !e.InMenu() {
-					t.Fatalf("no return from table %d", tb)
-				}
-				if b, err := os.ReadFile(filepath.Join(state, fmt.Sprintf("DOS%d", id), install.Seeds[id-1])); err != nil || len(b) != 144 {
-					t.Fatalf("scores: %v, %d bytes", err, len(b))
-				}
-			}
-			e.Key(1)
-			clock.run(sec)
-			if !e.ended {
-				t.Fatal("Esc did not quit")
-			}
-			checkDOSOptions(t, p, data, state, c.state, id)
-			t.Setenv("PD_MENU", "off")
-			saveTable(c.state, 4*(2-id)+3)
-			direct, err := LoadCore(p, data, state, epoch)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer direct.Close()
-			clock = menuClock(direct.e)
-			clock.run(2 * sec)
-			if direct.e.Table() != 4*(id-1)+3 || direct.Frame().Rect.Dy() != 350 {
-				t.Fatal("wrong direct table or resolution")
-			}
-			direct.Key(0x0f)
-			clock.run(2 * sec)
-			if direct.e.Table() != 4*(id-1) || direct.e.ended {
-				t.Fatal("Tab crossed editions")
-			}
+			testDOSSession(t, data, state, id, nil)
 		})
 	}
 }
 
-func testDOSOpening(t *testing.T, p Programs, data, state string, id int) {
+func testDOSSession(t *testing.T, data, state string, id int, checkSong func(string, *modplayer.Module)) {
+	t.Helper()
+	p := tablePrograms()
+	testDOSOpening(t, p, data, state, id, checkSong)
+	c, err := LoadCore(p, data, state, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	e := c.e
+	clock := menuClock(e)
+	clock.run(sec)
+	if !e.InMenu() || e.m.Sound.Player == nil {
+		t.Fatal("missing selector or song")
+	}
+	if checkSong != nil {
+		checkSong("SELECT", e.m.Sound.Player.Module)
+	}
+	title := bytes.Clone(e.Frame().Pix)
+	saveShot(t, e, fmt.Sprintf("selector%d", id))
+	e.Key(0x39)
+	clock.run(2 * sec)
+	if bytes.Equal(title, e.Frame().Pix) {
+		t.Fatal("missing score page")
+	}
+	saveShot(t, e, fmt.Sprintf("scores%d", id))
+	for i := range 4 {
+		e.Key(0x3b + byte(i))
+		clock.run(3 * sec)
+		_, mode, tb, q := e.State()
+		if q || int(tb) != 4*(id-1)+i || mode != ModeAttract || e.m.Sound.Player == nil {
+			t.Fatalf("F%d table %d mode %d quit %v player %v", i+1, tb, mode, q, e.m.Sound.Player != nil)
+		}
+		if checkSong != nil {
+			checkSong(fmt.Sprintf("LEVEL%d", i+1), e.m.Sound.Player.Module)
+		}
+		checkFlipperContacts(t, e, int(tb))
+		e.Key(0x3b)
+		clock.run(2 * sec)
+		e.SetAction(Spring, true)
+		clock.run(sec)
+		e.SetAction(Spring, false)
+		// Catch the first launch even on a short ball.
+		for j := 0; j < 100 && e.m.DataByte("game_state") != 5; j++ {
+			clock.run(sec / 20)
+		}
+		if e.m.DataByte("game_state") != 5 || e.Frame().Rect.Dy() != 200 {
+			t.Fatalf("table %d failed launch, state %d", tb, e.m.DataByte("game_state"))
+		}
+		// Esc during play returns to attract. Esc there asks to quit.
+		e.Key(1)
+		clock.run(sec)
+		e.Key(1)
+		clock.run(sec)
+		e.Key(0x15)
+		clock.run(3 * sec)
+		if !e.InMenu() {
+			t.Fatalf("no return from table %d", tb)
+		}
+		if b, err := os.ReadFile(filepath.Join(state, fmt.Sprintf("DOS%d", id), install.Seeds[id-1])); err != nil || len(b) != 144 {
+			t.Fatalf("scores: %v, %d bytes", err, len(b))
+		}
+	}
+	e.Key(1)
+	clock.run(sec)
+	if !e.ended {
+		t.Fatal("Esc did not quit")
+	}
+	checkDOSOptions(t, p, data, state, c.state, id)
+	t.Setenv("PD_MENU", "off")
+	saveTable(c.state, 4*(2-id)+3)
+	direct, err := LoadCore(p, data, state, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer direct.Close()
+	clock = menuClock(direct.e)
+	clock.run(2 * sec)
+	if direct.e.Table() != 4*(id-1)+3 || direct.Frame().Rect.Dy() != 350 {
+		t.Fatal("wrong direct table or resolution")
+	}
+	direct.Key(0x0f)
+	clock.run(2 * sec)
+	if direct.e.Table() != 4*(id-1) || direct.e.ended {
+		t.Fatal("Tab crossed editions")
+	}
+}
+
+func testDOSOpening(t *testing.T, p Programs, data, state string, id int, checkSong func(string, *modplayer.Module)) {
 	t.Helper()
 	p.Intro = true
 	c, err := LoadCore(p, data, state, epoch)
@@ -167,6 +180,9 @@ func testDOSOpening(t *testing.T, p Programs, data, state string, id int) {
 	e := c.e
 	if !e.intro || e.m.Sound.Player == nil {
 		t.Fatal("missing startup slides or music")
+	}
+	if checkSong != nil {
+		checkSong("INTRO", e.m.Sound.Player.Module)
 	}
 	path, _, err := e.exe(e.table)
 	if err != nil {

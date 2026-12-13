@@ -32,3 +32,35 @@ The run is deterministic: the same keys give the same dump. Example: F1 at
 frame 100 and the plunger held from frame 1100 to 1150 on table 0 serves
 the ball, launches it, plays it until it drains and serves the next ball.
 About 300 frames take 0.2 seconds.
+
+## Amiga reference run
+
+`tools/amiga_smoke.py` boots the verified original Dreams ADF pair in a
+local [PUAE Libretro core](https://docs.libretro.com/library/puae/) with
+its built-in AROS ROM. It requires Python 3, a C compiler, a PUAE dynamic
+library for the host architecture, and the Libretro API header.
+
+    python3 tools/amiga_smoke.py --core /path/puae_libretro.dylib \
+        --include /path/to/directory/with/libretro.h /path/Disk1.adf /path/Disk2.adf
+
+The harness uses private read-only disk copies. It checks the identity
+of each selected table in emulated Amiga RAM, then confirms a serve,
+plunger launch, both flipper strokes, drain, next serve and pause. It
+also checks video and nonzero audio output. It does not check saving
+scores or exiting to the selector. No core, ROM, game assets or traces
+are included in the repository.
+
+The native suite has a separate `TestStandaloneWithAmigaMusic` regression.
+Build the native bindings as described in [recomp.md](recomp.md). Set
+`PD_DOS1_DIR` to the original DOS Dreams I folder and either
+`PD_ADF1` and `PD_ADF2` or `PD_IPF1` and `PD_IPF2` to the verified
+Amiga pair. Run the same standalone session with:
+
+    go test -tags recomp,pdnative ./internal/engine -run 'TestStandalone' -count=1
+
+It verifies all six Amiga modules load in the native engine, renders its
+intro audio, and reuses the standalone menu, flipper-contact, launch,
+score and settings tests. It stages the DOS installation in a temporary
+directory before adding the original Amiga modules. The native gameplay
+in this regression still uses the DOS rules and collision data. The test
+also checks all 17 poses on both imported Amiga flippers for each table.
