@@ -60,7 +60,7 @@ again, or pass that folder with `-data-dir` on Windows and Linux. This adds
 the opening files to your existing import and keeps the scores.
 
 The separate [Amiga media importer](docs/amiga-import.md) can extract
-the sample banks from the original Dreams ADF or IPF pair.
+playable tracker modules or sample banks from a Dreams ADF or IPF pair.
 See [DOS layouts and tests](docs/standalone.md).
 
 ## Stage 1: source from the programs

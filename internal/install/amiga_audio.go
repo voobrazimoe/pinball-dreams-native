@@ -12,6 +12,16 @@ import (
 // ImportAmigaAudio writes the individual signed 8-bit sample banks into a
 // new directory. This export is separate from a playable game import.
 func ImportAmigaAudio(first, second, dst string) error {
+	return importAmigaSound(first, second, dst, false)
+}
+
+// ImportAmigaMusic exports the complete Amiga soundtrack as standard
+// four-channel MOD files. Each module is assembled from the local images.
+func ImportAmigaMusic(first, second, dst string) error {
+	return importAmigaSound(first, second, dst, true)
+}
+
+func importAmigaSound(first, second, dst string, modules bool) error {
 	a, err := readDreamsDisk(first)
 	if err != nil {
 		return err
@@ -20,13 +30,20 @@ func ImportAmigaAudio(first, second, dst string) error {
 	if err != nil {
 		return err
 	}
-	banks, err := media.ReadDreamsBanks(a, b)
+	var files map[string][]byte
+	ext := ".pcm"
+	if modules {
+		files, err = media.ReadDreamsModules(a, b)
+		ext = ".MOD"
+	} else {
+		files, err = media.ReadDreamsBanks(a, b)
+	}
 	if err != nil {
 		return err
 	}
 	return importToNew(dst, func(stage string) error {
-		for role, pcm := range banks {
-			if err := os.WriteFile(filepath.Join(stage, role+".pcm"), pcm, 0600); err != nil {
+		for role, data := range files {
+			if err := os.WriteFile(filepath.Join(stage, role+ext), data, 0600); err != nil {
 				return err
 			}
 		}
