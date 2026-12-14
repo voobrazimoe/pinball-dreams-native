@@ -169,3 +169,37 @@ rows 266–279 during launch. Both disk pairs produced the same byte changes
 on each table. Steel Wheel reached several of the changes on different
 frames. The standard scripts leave the ramp layers unchanged. The native
 gameplay regression above still uses DOS physics and rules.
+
+### Native Ignition serve and launch
+
+`pdshot` runs the headless launch model in the Go engine at 50 Hz. It
+starts at the sprite origin extracted from the Amiga disks, settles the
+ball against the imported floor, and launches it when the spring is
+released. Imported ball-zone writes update the floor used by the next
+frame. Use a fresh export with `serve` in `table.json`.
+Add `--table 0` to the PUAE collision trace command to capture just Ignition.
+
+    go run ./cmd/pdshot -amiga-media /path/to/AmigaMedia -table 0 \
+      -oracle /path/to/new-trace/Ignition.jsonl > ignition-launch.csv
+
+The CSV uses the same frame zero as the PUAE input script and releases
+the spring at frame 270. It includes the native motion, the original
+motion and the signed pixel differences from rounding native sprite
+origins down. PUAE velocity fields are converted to pixels per frame.
+Use `-hold 24` with `Ignition-short.jsonl` or `-hold 32` with
+`Ignition-medium.jsonl` for the other pull lengths.
+
+The launch model serves immediately and uses constant gravity, a capped
+linear spring, and one coefficient of restitution for contacts on the
+floor. It uses no DOS table files or original executable at runtime. The
+comparison measures differences in serve timing, the resting point, and
+the launch and deflection trajectories.
+
+On the reference disk pairs, the first visible original ball is on
+frame 86 for ADF and frame 112 for IPF. The native ball settles at
+(302, 471) and the original settles at (299, 471). With a full pull both
+write zone 4 on frame 294 and hit the first launch-channel wall on
+frame 296. On that frame the native origin is (295, 115) and the
+original is at (299, 108). The medium pull reaches zone 4 on frame 331
+in the native model and on frame 314 in PUAE. These frame numbers use
+the default release on frame 270.

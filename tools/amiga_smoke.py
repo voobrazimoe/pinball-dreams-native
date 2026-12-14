@@ -125,6 +125,7 @@ def main():
     parser.add_argument("--core", type=Path, required=True, help="local PUAE .dylib or .so")
     parser.add_argument("--include", type=Path, required=True, help="directory with libretro.h")
     parser.add_argument("--capsimg", type=Path, help="local CAPSImg library for an IPF pair")
+    parser.add_argument("--table", type=int, choices=range(len(TABLES)), help="run only this table and its extra scenarios")
     parser.add_argument("--collision-snapshots", type=Path, help="new directory for local collision regression fixtures")
     parser.add_argument("--collision-trace", type=Path, help="new directory for per-frame collision changes and extra gameplay scenarios")
     parser.add_argument("disk1", type=Path, help="verified Dreams disk 1 (ADF or IPF)")
@@ -168,10 +169,14 @@ def main():
             check=True,
         )
         select, start = SELECT_FRAME[disk_format], START_FRAME[disk_format]
-        scenarios = [(number, 50, "") for number in range(len(TABLES))]
+        tables = range(len(TABLES)) if args.table is None else (args.table,)
+        scenarios = [(number, 50, "") for number in tables]
         if args.collision_trace:
             (work / "trace").mkdir()
-            scenarios.extend(((0, 24, "-short"), (0, 32, "-medium"), (2, 50, "-ramp")))
+            if 0 in tables:
+                scenarios.extend(((0, 24, "-short"), (0, 32, "-medium")))
+            if 2 in tables:
+                scenarios.append((2, 50, "-ramp"))
         for number, hold, suffix in scenarios:
             table = TABLES[number]
             entry, ball, state = TABLE_ADDRESSES[disk_format][number]

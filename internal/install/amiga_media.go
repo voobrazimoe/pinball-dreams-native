@@ -71,6 +71,7 @@ func writeAmigaTable(dir string, table media.DreamsTableMedia) error {
 		}
 	}
 	records := gamedata.AmigaTableRecords{
+		Serve:        &table.Serve,
 		Flippers:     table.Flippers,
 		LampGroups:   table.LampGroups,
 		RampSwitches: table.RampSwitches,

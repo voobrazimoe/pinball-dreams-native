@@ -24,7 +24,7 @@ tables. Each table folder contains the following original resources.
 | `ramp-ball-occlusion.bin` | The separate 516-row occlusion region for ramp play |
 | `ball-sprite.bin` | 15 rows with four big-endian 16-bit sprite words per row |
 | `flipper-frames.bin` | Nine groups of 43 rows. Each row has two 32-byte planes, each split into 8-byte slots for left even, left odd, right even, right odd |
-| `table.json` | Flipper coordinates, lamp chains, ramp switches, trigger rectangles, event collision writes and target groups |
+| `table.json` | Ball serve point, flipper coordinates, lamp chains, ramp switches, trigger rectangles, event collision writes and target groups |
 
 The collision planes encode kinds in least-significant-bit order. Lamp
 masks in the JSON are base64-encoded, with the most-significant bit first

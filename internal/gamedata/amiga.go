@@ -24,6 +24,7 @@ const (
 
 // AmigaTableRecords is the metadata stored in an imported table.json.
 type AmigaTableRecords struct {
+	Serve        *media.DreamsServePoint  `json:"serve,omitempty"`
 	Flippers     [2]media.DreamsFlipper   `json:"flippers"`
 	LampGroups   [][]media.DreamsLamp     `json:"lampGroups"`
 	RampSwitches []media.DreamsRampSwitch `json:"rampSwitches,omitempty"`
@@ -127,6 +128,10 @@ func LoadAmigaTable(root string, number int) (*AmigaTable, error) {
 }
 
 func validateAmigaRecords(records AmigaTableRecords, hasRamps bool) error {
+	if serve := records.Serve; serve != nil &&
+		(serve.X < 0 || serve.X >= PlayfieldWidth || serve.Y < 0 || serve.Y >= PlayfieldHeight) {
+		return fmt.Errorf("invalid ball serve point")
+	}
 	for i, side := range []string{"left", "right"} {
 		f := records.Flippers[i]
 		if f.Side != side || f.X < 0 || f.X >= PlayfieldWidth || f.Y < 0 || f.Y >= PlayfieldHeight ||
