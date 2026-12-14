@@ -118,7 +118,7 @@ def main():
     parser.add_argument("--include", type=Path, required=True, help="directory with libretro.h")
     parser.add_argument("--capsimg", type=Path, help="local CAPSImg library for an IPF pair")
     parser.add_argument("--collision-snapshots", type=Path, help="new directory for local collision regression fixtures")
-    parser.add_argument("--collision-trace", type=Path, help="new directory for per-frame collision changes and Ignition launch controls")
+    parser.add_argument("--collision-trace", type=Path, help="new directory for per-frame collision changes and extra gameplay scenarios")
     parser.add_argument("disk1", type=Path, help="verified Dreams disk 1 (ADF or IPF)")
     parser.add_argument("disk2", type=Path, help="verified Dreams disk 2 (same format as disk 1)")
     args = parser.parse_args()
@@ -163,7 +163,7 @@ def main():
         scenarios = [(number, 50, "") for number in range(len(TABLES))]
         if args.collision_trace:
             (work / "trace").mkdir()
-            scenarios.extend(((0, 24, "-short"), (0, 32, "-medium")))
+            scenarios.extend(((0, 24, "-short"), (0, 32, "-medium"), (2, 50, "-ramp")))
         for number, hold, suffix in scenarios:
             table = TABLES[number]
             entry, ball, state = TABLE_ADDRESSES[disk_format][number]
@@ -180,7 +180,13 @@ def main():
                 (select, select + 15, F1 + number), (start, start + 10, F1),
                 (start + 270 - hold, start + 270, DOWN),
             ]
-            if not suffix:
+            if suffix == "-ramp":
+                # The same right-flipper shot on two successive balls
+                # runs through the left ramp with both initial gate states.
+                pulses.extend(((start + 534, start + 572, RIGHT_SHIFT),
+                               (start + 1250, start + 1300, DOWN),
+                               (start + 1564, start + 1602, RIGHT_SHIFT)))
+            elif not suffix:
                 pulses.extend(((start + 440, start + 490, LEFT_SHIFT),
                                (start + 550, start + 600, RIGHT_SHIFT),
                                (start + 1650, start + 1665, ord("p"))))
@@ -210,7 +216,9 @@ def main():
                     write_collision_trace(work / "trace" / f"{name}.jsonl", result.stdout, trace, start, size)
             except RuntimeError as error:
                 raise RuntimeError(f"{name}: {error}") from error
-            if suffix:
+            if suffix == "-ramp":
+                print(f"{disk_format.upper()} {name}: captured two ramp shots", flush=True)
+            elif suffix:
                 print(f"{disk_format.upper()} {name}: plunger held for {hold} frames", flush=True)
             else:
                 print(f"{disk_format.upper()} {table}: first serve, launch, both flippers, drain, second serve, pause",

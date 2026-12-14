@@ -25,6 +25,7 @@ func validateAmigaZones(records AmigaTableRecords, hasRamps bool) error {
 		if layer == nil {
 			continue
 		}
+		size := rows[i] * amigaCollisionPlanes * (PlayfieldWidth / 8)
 		for _, event := range layer.Events {
 			if !inside(event.DreamsZoneBounds) || !validLamp(event.Lamp) || event.Event < 0 {
 				return fmt.Errorf("invalid event zone at (%d,%d)", event.Left, event.Top)
@@ -38,7 +39,6 @@ func validateAmigaZones(records AmigaTableRecords, hasRamps bool) error {
 				if event.Probe != "ball" || event.Kind != 20 {
 					return fmt.Errorf("invalid collision write on event %d", event.Event)
 				}
-				size := rows[i] * amigaCollisionPlanes * (PlayfieldWidth / 8)
 				if err := write.Validate(size); err != nil {
 					return fmt.Errorf("event %d: %w", event.Event, err)
 				}
@@ -51,6 +51,15 @@ func validateAmigaZones(records AmigaTableRecords, hasRamps bool) error {
 			for _, target := range group.Targets {
 				if !inside(target.DreamsZoneBounds) || !validLamp(target.Lamp) {
 					return fmt.Errorf("invalid target at (%d,%d)", target.Left, target.Top)
+				}
+				if write := target.CollisionReset; write != nil {
+					kind := target.Kind & 0x7f
+					if kind != 1 && kind != 8 {
+						return fmt.Errorf("invalid collision reset on target at (%d,%d)", target.Left, target.Top)
+					}
+					if err := write.Validate(size); err != nil {
+						return fmt.Errorf("target at (%d,%d): %w", target.Left, target.Top, err)
+					}
 				}
 			}
 		}

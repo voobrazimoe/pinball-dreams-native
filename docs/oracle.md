@@ -92,9 +92,10 @@ regions only. Keep the sampled chip RAM and the imported media local.
 
 Add `--collision-trace /path/to/new-trace` to the Amiga reference command
 to record the floor and ramp collision changes after each PUAE frame.
-It produces one JSONL file per table and two extra Ignition launches with
-the plunger held for 24 and 32 frames. Each file starts on the last attract
-frame, numbered -1. Frame 0 sends F1 and frame 270 releases the plunger.
+It produces one JSONL file per table, two extra Ignition launches with the
+plunger held for 24 and 32 frames, and a Beat Box run with two ramp shots.
+Each file starts on the last attract frame, numbered -1. Frame 0 sends F1
+and frame 270 releases the first ball from the plunger.
 The ball sample contains its sprite origin and signed velocities. Each
 change is an offset, previous byte and new byte. Offsets start at the floor
 layer and continue into the ramp layer on tables that have one. Keep these
@@ -102,7 +103,7 @@ traces local.
 
     PD_AMIGA_MEDIA=/path/to/AmigaMedia \
       PD_AMIGA_COLLISION_TRACE=/path/to/new-trace \
-      go test ./internal/gamedata -run '^TestAmiga(IgnitionLaunch|Imported)CollisionOracle$' -count=1
+      go test ./internal/gamedata -run '^TestAmiga(IgnitionLaunch|Imported|BeatBoxRamp)CollisionOracle$' -count=1
 
 The Ignition launch test replays the reference changes from the imported rest
 position, excluding the two flipper regions in their respective planes.
@@ -114,11 +115,21 @@ imported zone on the same frame.
 `pdimport` and compares their offsets and before/after bytes against PUAE
 on all four tables. Use an export with collision writes in `table.json`.
 The verified sequences are Ignition 4 → 1 → 0, Steel Wheel 13 → 1 → 0 → 2,
-Beat Box 0 → 1 → 11 and Nightmare 7. The test checks the two earlier Steel
-Wheel writes as observed groups of 3 and 9 bytes. Their source is still
-open. The standard scripts leave the ramp layers unchanged, so Beat Box's
-imported ramp writes have disk-format parity coverage and still need a
-gameplay comparison.
+Beat Box 0 → 1 → 11 and Nightmare 7. Steel Wheel also resets its target
+groups on the first serve. The only visible changes from these resets are
+3 and 9 bytes from the first and third targets in the second floor group.
+The intervening reset leaves the layer identical. The test compares each
+changed byte to the imported target reset in order and uses the resulting
+floor as the baseline for the launch events. The second serve in this
+script makes no additional target reset changes.
+
+`TestAmigaBeatBoxRampCollisionOracle` uses `BeatBox-ramp.jsonl`. A strong
+launch and a timed right-flipper shot send the ball up the left ramp.
+Entering ramp zone 17 changes 104 bytes. The shot on the second ball
+crosses zone 23, which restores those 104 bytes, then crosses zone 17
+again. The test compares each offset and before/after byte to the
+corresponding imported ramp write. Both disk pairs produce the same data
+at frames 583, 1589 and 1613.
 
 The standard 50-frame pull on Ignition reaches three kind-20 ball zones.
 The ADF and IPF runs recorded the same writes. The original's active event
@@ -141,6 +152,5 @@ Steel Wheel changed rows 240 and 267–271 around the first serve and rows
 with another write to rows 13–27 at the second serve. Nightmare changed
 rows 266–279 during launch. Both disk pairs produced the same byte changes
 on each table. Steel Wheel reached several of the changes on different
-frames. The three ramp layers had no byte changes in these scripts. These
-are observations from the original in PUAE. The native regression above
-still uses DOS physics and rules.
+frames. The standard scripts leave the ramp layers unchanged. The native
+gameplay regression above still uses DOS physics and rules.

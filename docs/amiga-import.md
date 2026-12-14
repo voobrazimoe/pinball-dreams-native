@@ -33,8 +33,10 @@ The `zones` field preserves floor and ramp event areas, target areas and
 original event kinds. Its lamp references are zero-based group and lamp
 indices. Hold and lock events include their recorded ball reset values.
 Ball zones with a linked collision write carry its byte offset, width and
-replacement rows. The bundle supports media inspection and collision
-comparisons. Playing the Amiga tables still requires Amiga physics and rules.
+replacement rows. Target records of kinds 1 and 8 include a
+`collisionReset` with the same format. The bundle supports media inspection
+and collision comparisons. Playing the Amiga tables still requires Amiga
+physics and rules.
 
 ## Inspect an imported table
 

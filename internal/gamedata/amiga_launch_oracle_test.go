@@ -17,7 +17,14 @@ import (
 type amigaCollisionFrame struct {
 	Frame   int
 	Ball    [4]int // sprite origin X, Y, followed by the two velocities
+	Mode    int
 	Changes [][3]int
+}
+
+func (frame amigaCollisionFrame) ballIn(zone media.DreamsEventZone) bool {
+	// The original zone routine probes the sprite origin plus (8, 8).
+	x, y := frame.Ball[0]+8, frame.Ball[1]+8
+	return zone.Left <= x && x <= zone.Right && zone.Top <= y && y <= zone.Bottom
 }
 
 func TestAmigaIgnitionLaunchCollisionOracle(t *testing.T) {
@@ -104,12 +111,7 @@ func TestAmigaIgnitionLaunchCollisionOracle(t *testing.T) {
 				want := scenario.transitions[nextEvent]
 				nextEvent++
 				zone, ok := zones[want.event]
-				inside := func(ball [4]int) bool {
-					// The original zone routine probes the sprite origin plus (8, 8).
-					x, y := ball[0]+8, ball[1]+8
-					return zone.Left <= x && x <= zone.Right && zone.Top <= y && y <= zone.Bottom
-				}
-				if !ok || inside(before.Ball) || !inside(frame.Ball) {
+				if !ok || before.ballIn(zone) || !frame.ballIn(zone) {
 					t.Errorf("frame %d: change did not coincide with entry into ball zone %d", number, want.event)
 				}
 				if byteCount != want.byteCount || bounds != want.bounds || !maps.Equal(kinds, want.kinds) {

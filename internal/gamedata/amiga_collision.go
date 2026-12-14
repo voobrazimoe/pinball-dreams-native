@@ -17,16 +17,14 @@ func (t *AmigaTable) WithCollisionEvents(ramps bool, events []int) (*AmigaTable,
 	if t.Records.Zones == nil {
 		return nil, fmt.Errorf("collision events require a new export with pdimport -amiga-media")
 	}
-	zones, layer := &t.Records.Zones.Floor, t.Floor
+	zones := &t.Records.Zones.Floor
 	if ramps {
-		zones, layer = t.Records.Zones.Ramps, t.Ramps
+		zones = t.Records.Zones.Ramps
 	}
-	if zones == nil || layer == nil || layer.planes != amigaCollisionPlanes {
+	if zones == nil {
 		return nil, fmt.Errorf("missing Amiga collision layer")
 	}
-	result := *t
-	collision := *layer
-	collision.data = bytes.Clone(layer.data)
+	writes := make([]*media.DreamsCollisionWrite, 0, len(events))
 	for _, id := range events {
 		var write *media.DreamsCollisionWrite
 		for _, zone := range zones.Events {
@@ -38,8 +36,52 @@ func (t *AmigaTable) WithCollisionEvents(ramps bool, events []int) (*AmigaTable,
 		if write == nil {
 			return nil, fmt.Errorf("event %d has no collision write on this layer", id)
 		}
+		writes = append(writes, write)
+	}
+	return t.withCollisionWrites(ramps, writes)
+}
+
+// WithCollisionTargetsReset applies target reset writes in the selected
+// layer's group and target order. It returns a view of the resulting table.
+func (t *AmigaTable) WithCollisionTargetsReset(ramps bool) (*AmigaTable, error) {
+	if t.Records.Zones == nil {
+		return nil, fmt.Errorf("collision target resets require a new export with pdimport -amiga-media")
+	}
+	zones := &t.Records.Zones.Floor
+	if ramps {
+		zones = t.Records.Zones.Ramps
+	}
+	if zones == nil {
+		return nil, fmt.Errorf("missing Amiga collision layer")
+	}
+	var writes []*media.DreamsCollisionWrite
+	for _, group := range zones.Targets {
+		for _, target := range group.Targets {
+			if target.CollisionReset != nil {
+				writes = append(writes, target.CollisionReset)
+			}
+		}
+	}
+	return t.withCollisionWrites(ramps, writes)
+}
+
+func (t *AmigaTable) withCollisionWrites(ramps bool, writes []*media.DreamsCollisionWrite) (*AmigaTable, error) {
+	layer := t.Floor
+	if ramps {
+		layer = t.Ramps
+	}
+	if layer == nil || layer.planes != amigaCollisionPlanes {
+		return nil, fmt.Errorf("missing Amiga collision layer")
+	}
+	if len(writes) == 0 {
+		return t, nil
+	}
+	result := *t
+	collision := *layer
+	collision.data = bytes.Clone(layer.data)
+	for _, write := range writes {
 		if err := write.Apply(collision.data); err != nil {
-			return nil, fmt.Errorf("event %d: %w", id, err)
+			return nil, err
 		}
 	}
 	if ramps {

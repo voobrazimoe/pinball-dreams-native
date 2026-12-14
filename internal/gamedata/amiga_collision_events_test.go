@@ -24,8 +24,14 @@ func TestAmigaCollisionViews(t *testing.T) {
 	}
 	floorZones := []media.DreamsEventZone{zone(1, 0x80), zone(2, 0x40)}
 	rampZones := []media.DreamsEventZone{zone(3, 0x20)}
+	floorTargets := []media.DreamsTargetGroup{{Targets: []media.DreamsTargetZone{
+		{Kind: 1, CollisionReset: zone(0, 0x20).Collision},
+	}}}
 	table := &AmigaTable{Floor: layer(), Ramps: layer(), Records: AmigaTableRecords{
-		Zones: &media.DreamsZones{Floor: media.DreamsZoneLayer{Events: floorZones}, Ramps: &media.DreamsZoneLayer{Events: rampZones}},
+		Zones: &media.DreamsZones{
+			Floor: media.DreamsZoneLayer{Events: floorZones, Targets: floorTargets},
+			Ramps: &media.DreamsZoneLayer{Events: rampZones},
+		},
 	}}
 	floor, err := table.WithCollisionEvents(false, []int{1, 2})
 	if err != nil {
@@ -44,6 +50,13 @@ func TestAmigaCollisionViews(t *testing.T) {
 	if _, err := floor.WithCollisionEvents(false, []int{1, 3}); err == nil ||
 		floor.Floor.At(16, 0) != 0 || floor.Floor.At(17, 0) != 1 {
 		t.Fatal("invalid event did not fail atomically")
+	}
+	reset, err := floor.WithCollisionTargetsReset(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reset.Floor.At(17, 0) != 0 || reset.Floor.At(18, 0) != 1 || floor.Floor.At(17, 0) != 1 {
+		t.Fatal("resetting the target did not replace the previously applied collision write")
 	}
 }
 
@@ -80,7 +93,11 @@ func TestAmigaImportedCollisionOracle(t *testing.T) {
 			}
 			layer := table
 			nextEvent := 0
-			var steelServeWrites []int
+			nextReset := 0
+			var resets [][][3]int
+			if number == 1 {
+				layer, resets = steelWheelTargetReset(t, table)
+			}
 			for {
 				var frame amigaCollisionFrame
 				err := trace.Decode(&frame)
@@ -100,10 +117,11 @@ func TestAmigaImportedCollisionOracle(t *testing.T) {
 				if len(actual) == 0 {
 					continue
 				}
-				// Steel Wheel has two first-serve writes outside the
-				// regions covered by these zone descriptors.
 				if number == 1 && frame.Frame < 270 {
-					steelServeWrites = append(steelServeWrites, len(actual))
+					if nextReset == len(resets) || frame.Mode != 5 || !slices.Equal(actual, resets[nextReset]) {
+						t.Fatalf("frame %d: unexpected Steel Wheel target reset %v", frame.Frame, actual)
+					}
+					nextReset++
 					continue
 				}
 				if nextEvent == len(events[number]) {
@@ -115,13 +133,7 @@ func TestAmigaImportedCollisionOracle(t *testing.T) {
 				if err != nil {
 					t.Fatalf("frame %d: %v", frame.Frame, err)
 				}
-				var expected [][3]int
-				for off, before := range layer.Floor.data {
-					after := next.Floor.data[off]
-					if before != after {
-						expected = append(expected, [3]int{off, int(before), int(after)})
-					}
-				}
+				expected := amigaCollisionDeltas(layer.Floor.data, next.Floor.data, 0)
 				if !slices.Equal(actual, expected) {
 					at := 0
 					for at < len(actual) && at < len(expected) && actual[at] == expected[at] {
@@ -135,11 +147,144 @@ func TestAmigaImportedCollisionOracle(t *testing.T) {
 			if nextEvent != len(events[number]) {
 				t.Errorf("matched %d of %d expected collision writes", nextEvent, len(events[number]))
 			}
-			if number == 1 && !slices.Equal(steelServeWrites, []int{3, 9}) {
-				t.Errorf("Steel Wheel first-serve writes changed: %v", steelServeWrites)
+			if nextReset != len(resets) {
+				t.Errorf("matched %d of %d expected target resets", nextReset, len(resets))
 			}
 		})
 	}
+}
+
+func steelWheelTargetReset(t *testing.T, table *AmigaTable) (*AmigaTable, [][][3]int) {
+	t.Helper()
+	if table.Records.Zones == nil {
+		t.Fatal("Steel Wheel is missing the imported target groups")
+	}
+	layer := table
+	var changes [][][3]int
+	for _, group := range table.Records.Zones.Floor.Targets {
+		for _, target := range group.Targets {
+			if target.CollisionReset == nil {
+				continue
+			}
+			next, err := layer.withCollisionWrites(false, []*media.DreamsCollisionWrite{target.CollisionReset})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if delta := amigaCollisionDeltas(layer.Floor.data, next.Floor.data, 0); len(delta) != 0 {
+				changes = append(changes, delta)
+			}
+			layer = next
+		}
+	}
+	if len(changes) != 2 || len(changes[0]) != 3 || len(changes[1]) != 9 {
+		t.Fatalf("expected Steel Wheel's 3-byte and 9-byte target resets, got %v", changes)
+	}
+	reset, err := table.WithCollisionTargetsReset(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(layer.Floor.data, reset.Floor.data) {
+		t.Fatal("resetting all targets produced a different floor than resetting them in sequence")
+	}
+	return reset, changes
+}
+
+func TestAmigaBeatBoxRampCollisionOracle(t *testing.T) {
+	dir := os.Getenv("PD_AMIGA_COLLISION_TRACE")
+	if dir == "" {
+		t.Skip("no Amiga collision trace")
+	}
+	root := os.Getenv("PD_AMIGA_MEDIA")
+	if root == "" {
+		t.Fatal("set PD_AMIGA_MEDIA to the imported tables")
+	}
+	layer, err := LoadAmigaTable(root, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zones := make(map[int]media.DreamsEventZone)
+	if layer.Records.Zones != nil && layer.Records.Zones.Ramps != nil {
+		for _, zone := range layer.Records.Zones.Ramps.Events {
+			if zone.Collision != nil {
+				zones[zone.Event] = zone
+			}
+		}
+	}
+	f, err := os.Open(filepath.Join(dir, "BeatBox-ramp.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	trace := json.NewDecoder(f)
+	expected := [...]struct{ frame, event int }{{583, 17}, {1589, 23}, {1613, 17}}
+	rest := layer.Ramps.data
+	var firstShot []byte
+	nextEvent := 0
+	var previous amigaCollisionFrame
+	for ordinal := -1; ordinal <= 1800; ordinal++ {
+		var frame amigaCollisionFrame
+		if err := trace.Decode(&frame); err != nil {
+			t.Fatalf("read ramp trace frame %d: %v", ordinal, err)
+		}
+		if frame.Frame != ordinal {
+			t.Fatalf("expected ramp trace frame %d, got %d", ordinal, frame.Frame)
+		}
+		before := previous
+		previous = frame
+		var actual [][3]int
+		for _, change := range frame.Changes {
+			if change[0] >= len(layer.Floor.data) {
+				actual = append(actual, change)
+			}
+		}
+		if len(actual) == 0 {
+			continue
+		}
+		if nextEvent == len(expected) || expected[nextEvent].frame != frame.Frame {
+			t.Fatalf("frame %d: unexpected ramp write of %d bytes", frame.Frame, len(actual))
+		}
+		id := expected[nextEvent].event
+		nextEvent++
+		zone, ok := zones[id]
+		if !ok || before.ballIn(zone) || !frame.ballIn(zone) {
+			t.Fatalf("frame %d: ramp write did not coincide with entry into ball zone %d", frame.Frame, id)
+		}
+		next, err := layer.WithCollisionEvents(true, []int{id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		delta := amigaCollisionDeltas(layer.Ramps.data, next.Ramps.data, len(layer.Floor.data))
+		if len(actual) != 104 || !slices.Equal(delta, actual) {
+			t.Fatalf("frame %d, ramp event %d: PUAE %d bytes, import %d bytes, expected 104 matching bytes",
+				frame.Frame, id, len(actual), len(delta))
+		}
+		switch nextEvent {
+		case 1:
+			firstShot = next.Ramps.data
+		case 2:
+			if !slices.Equal(rest, next.Ramps.data) {
+				t.Fatal("zone 23 did not restore the initialized ramp")
+			}
+		case 3:
+			if !slices.Equal(firstShot, next.Ramps.data) {
+				t.Fatal("second visit to zone 17 did not restore the first-shot ramp")
+			}
+		}
+		layer = next
+	}
+	if nextEvent != len(expected) {
+		t.Errorf("matched %d of %d expected ramp writes", nextEvent, len(expected))
+	}
+}
+
+func amigaCollisionDeltas(before, after []byte, base int) [][3]int {
+	var delta [][3]int
+	for off, value := range before {
+		if next := after[off]; value != next {
+			delta = append(delta, [3]int{off + base, int(value), int(next)})
+		}
+	}
+	return delta
 }
 
 func amigaOracleFlipperByte(offset int, flippers [2]image.Rectangle) bool {
