@@ -141,10 +141,10 @@ func applyAmigaOracleFloorChanges(t *testing.T, frame amigaCollisionFrame, floor
 			t.Fatalf("frame %d: invalid floor change %v", frame.Frame, delta)
 		}
 		lastOffset = offset
-		y, plane, x := offset/stride, (offset%stride)/rowBytes, (offset%rowBytes)*8
-		if plane < len(flippers) && image.Pt(x, y).In(flippers[plane]) {
+		if amigaOracleFlipperByte(offset, flippers) {
 			continue
 		}
+		y, x := offset/stride, (offset%rowBytes)*8
 		if floor.data[offset] != byte(before) {
 			t.Fatalf("frame %d: prior floor byte differs at offset %d", frame.Frame, offset)
 		}

@@ -102,13 +102,23 @@ traces local.
 
     PD_AMIGA_MEDIA=/path/to/AmigaMedia \
       PD_AMIGA_COLLISION_TRACE=/path/to/new-trace \
-      go test ./internal/gamedata -run '^TestAmigaIgnitionLaunchCollisionOracle$' -count=1
+      go test ./internal/gamedata -run '^TestAmiga(IgnitionLaunch|Imported)CollisionOracle$' -count=1
 
-The test replays the Ignition floor changes from the imported rest
+The Ignition launch test replays the reference changes from the imported rest
 position, excluding the two flipper regions in their respective planes.
 It checks the number and bounds of changed cells, the collision kinds
 before and after each write, and entry of the ball center into the matching
 imported zone on the same frame.
+
+`TestAmigaImportedCollisionOracle` applies the actual writes decoded by
+`pdimport` and compares their offsets and before/after bytes against PUAE
+on all four tables. Use an export with collision writes in `table.json`.
+The verified sequences are Ignition 4 → 1 → 0, Steel Wheel 13 → 1 → 0 → 2,
+Beat Box 0 → 1 → 11 and Nightmare 7. The test checks the two earlier Steel
+Wheel writes as observed groups of 3 and 9 bytes. Their source is still
+open. The standard scripts leave the ramp layers unchanged, so Beat Box's
+imported ramp writes have disk-format parity coverage and still need a
+gameplay comparison.
 
 The standard 50-frame pull on Ignition reaches three kind-20 ball zones.
 The ADF and IPF runs recorded the same writes. The original's active event

@@ -19,7 +19,9 @@ func validateAmigaZones(records AmigaTableRecords, hasRamps bool) error {
 		return l == nil || l.Group >= 0 && l.Group < len(records.LampGroups) &&
 			l.Lamp >= 0 && l.Lamp < len(records.LampGroups[l.Group])
 	}
-	for _, layer := range []*media.DreamsZoneLayer{&zones.Floor, zones.Ramps} {
+	layers := []*media.DreamsZoneLayer{&zones.Floor, zones.Ramps}
+	rows := [2]int{amigaFloorRows, amigaRampRows}
+	for i, layer := range layers {
 		if layer == nil {
 			continue
 		}
@@ -31,6 +33,15 @@ func validateAmigaZones(records AmigaTableRecords, hasRamps bool) error {
 			case "ball", "sprite", "contact-3", "contact-7":
 			default:
 				return fmt.Errorf("unknown event zone probe %q", event.Probe)
+			}
+			if write := event.Collision; write != nil {
+				if event.Probe != "ball" || event.Kind != 20 {
+					return fmt.Errorf("invalid collision write on event %d", event.Event)
+				}
+				size := rows[i] * amigaCollisionPlanes * (PlayfieldWidth / 8)
+				if err := write.Validate(size); err != nil {
+					return fmt.Errorf("event %d: %w", event.Event, err)
+				}
 			}
 		}
 		for _, group := range layer.Targets {

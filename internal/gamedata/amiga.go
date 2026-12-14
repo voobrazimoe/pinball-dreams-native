@@ -16,6 +16,12 @@ import (
 // AmigaTableNames lists the directory names in the imported bundle.
 var AmigaTableNames = [4]string{"Ignition", "SteelWheel", "BeatBox", "Nightmare"}
 
+const (
+	amigaFloorRows       = 532
+	amigaRampRows        = 512
+	amigaCollisionPlanes = 3
+)
+
 // AmigaTableRecords is the metadata stored in an imported table.json.
 type AmigaTableRecords struct {
 	Flippers     [2]media.DreamsFlipper   `json:"flippers"`
@@ -74,12 +80,12 @@ func LoadAmigaTable(root string, number int) (*AmigaTable, error) {
 		return nil, err
 	}
 	t := &AmigaTable{Playfield: playfield}
-	t.Floor, err = readAmigaPlanes(dir, "floor-collision.bin", 532, 3)
+	t.Floor, err = readAmigaPlanes(dir, "floor-collision.bin", amigaFloorRows, amigaCollisionPlanes)
 	if err != nil {
 		return nil, err
 	}
 	if number != 0 {
-		t.Ramps, err = readAmigaPlanes(dir, "ramp-collision.bin", 512, 3)
+		t.Ramps, err = readAmigaPlanes(dir, "ramp-collision.bin", amigaRampRows, amigaCollisionPlanes)
 		if err != nil {
 			return nil, err
 		}

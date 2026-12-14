@@ -11,10 +11,19 @@ import (
 	"pinballdreams/internal/gamedata"
 )
 
-func amigaView(root string, number int, overlay string, pose int) (image.Image, error) {
+func amigaView(root string, number int, overlay string, pose int, events []int) (image.Image, error) {
 	table, err := gamedata.LoadAmigaTable(root, number)
 	if err != nil {
 		return nil, err
+	}
+	if len(events) != 0 {
+		if overlay != "floor" && overlay != "floor-with-flippers" && overlay != "ramps" {
+			return nil, fmt.Errorf("-collision-events requires a floor or ramps overlay")
+		}
+		table, err = table.WithCollisionEvents(overlay == "ramps", events)
+		if err != nil {
+			return nil, err
+		}
 	}
 	switch overlay {
 	case "":

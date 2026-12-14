@@ -24,7 +24,7 @@ tables. Each table folder contains the following original resources.
 | `ramp-ball-occlusion.bin` | The separate 516-row occlusion region for ramp play |
 | `ball-sprite.bin` | 15 rows with four big-endian 16-bit sprite words per row |
 | `flipper-frames.bin` | Nine groups of 43 rows. Each row has two 32-byte planes, each split into 8-byte slots for left even, left odd, right even, right odd |
-| `table.json` | Flipper coordinates, lamp chains, ramp switches, trigger rectangles and target groups |
+| `table.json` | Flipper coordinates, lamp chains, ramp switches, trigger rectangles, event collision writes and target groups |
 
 The collision planes encode kinds in least-significant-bit order. Lamp
 masks in the JSON are base64-encoded, with the most-significant bit first
@@ -32,8 +32,9 @@ within each byte. The ramp rectangles use inclusive coordinates.
 The `zones` field preserves floor and ramp event areas, target areas and
 original event kinds. Its lamp references are zero-based group and lamp
 indices. Hold and lock events include their recorded ball reset values.
-The bundle is for media inspection. Loading a playable Amiga table still
-requires an adapter for the Amiga collision model, animations and rules.
+Ball zones with a linked collision write carry its byte offset, width and
+replacement rows. The bundle supports media inspection and collision
+comparisons. Playing the Amiga tables still requires Amiga physics and rules.
 
 ## Inspect an imported table
 
@@ -58,6 +59,13 @@ The zone overlays show ball, sprite and contact trigger rectangles in
 blue, yellow, orange and pink. Target groups and targets are green.
 An export without `zones` in `table.json` needs a fresh import for these
 two overlays.
+
+Use `-collision-events` with `floor`, `floor-with-flippers` or `ramps`
+to preview the writes from selected ball zones in the order given. The
+event IDs come from that layer's `zones` records in `table.json`. Use a
+fresh export to preview event writes from an older bundle.
+
+    .\pdview.exe -amiga-media "AmigaMedia" -table 0 -overlay floor-with-flippers -pose 16 -collision-events 4,1,0 -png ignition-after-launch.png
 
 If your earlier export lacks `ramp-ball-occlusion.bin`, export to a
 new directory before inspecting the ramp occlusion and flippers on

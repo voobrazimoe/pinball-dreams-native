@@ -7,6 +7,8 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"strconv"
+	"strings"
 
 	"pinballdreams/internal/gamedata"
 )
@@ -17,6 +19,7 @@ func main() {
 	amiga := flag.String("amiga-media", "", "folder written by pdimport -amiga-media")
 	overlay := flag.String("overlay", "", "Amiga overlay: floor, floor-with-flippers, ramps, occlusion, ramp-occlusion, switches, lamps, flippers, zones, ramp-zones")
 	pose := flag.Int("pose", 0, "flipper pose 0–16 with flippers or floor-with-flippers")
+	collisionEvents := flag.String("collision-events", "", "comma-separated Amiga event IDs, applied in order to a collision overlay")
 	table := flag.Int("table", 0, "table number 0-3")
 	out := flag.String("png", "build/playfield.png", "output PNG")
 	flag.Parse()
@@ -26,8 +29,21 @@ func main() {
 		if *program != 0 {
 			fail(fmt.Errorf("Amiga media contains Dreams I tables only"))
 		}
-		img, err = amigaView(*amiga, *table, *overlay, *pose)
+		var events []int
+		if *collisionEvents != "" {
+			for _, value := range strings.Split(*collisionEvents, ",") {
+				id, err := strconv.Atoi(strings.TrimSpace(value))
+				if err != nil || id < 0 {
+					fail(fmt.Errorf("invalid collision event ID %q", value))
+				}
+				events = append(events, id)
+			}
+		}
+		img, err = amigaView(*amiga, *table, *overlay, *pose, events)
 	} else {
+		if *collisionEvents != "" {
+			fail(fmt.Errorf("-collision-events requires -amiga-media"))
+		}
 		if *overlay != "" {
 			fail(fmt.Errorf("-overlay requires -amiga-media"))
 		}

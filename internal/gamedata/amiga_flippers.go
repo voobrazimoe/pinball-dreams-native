@@ -14,7 +14,7 @@ const AmigaFlipperPoses = 17
 // The static cells remain present. The left and right footprints set the
 // low and next-lowest plane respectively.
 func (t *AmigaTable) FloorWithFlippers(leftPose, rightPose int) (*AmigaBitplanes, error) {
-	if t.Floor == nil || t.Floor.planes != 3 {
+	if t.Floor == nil || t.Floor.planes != amigaCollisionPlanes {
 		return nil, fmt.Errorf("missing Amiga floor collision data")
 	}
 	floor := *t.Floor
