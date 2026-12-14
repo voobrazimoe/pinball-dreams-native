@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -38,9 +39,11 @@ DISK_DIGESTS = {
 SELECT_FRAME = {"adf": 4000, "ipf": 6600}
 START_FRAME = {"adf": 6600, "ipf": 7600}
 F1, DOWN, LEFT_SHIFT, RIGHT_SHIFT = 282, 274, 304, 303
+FLOOR_SIZE = 532 * 120
+RAMP_SIZE = 512 * 120
 
 
-def check_table(output, entry, start):
+def check_table(output, entry, start, full_game):
     frames = {}
     video = audio = 0
     for line in output.splitlines():
@@ -61,6 +64,8 @@ def check_table(output, entry, start):
     require(any(r[-1] == 6 for r in interval(start - 600, start)), "selected table did not reach attract")
     require(any(r[-1] == 5 and r[1] >= 450 for r in interval(start, start + 220)), "first ball was not served")
     require(any(r[1] < 350 and r[3] < 0 for r in interval(start + 270, start + 450)), "plunger did not launch the ball")
+    if not full_game:
+        return frames
     require(any(r[4] == 16 and r[5] == 0 for r in interval(start + 440, start + 490)), "left flipper did not rise")
     require(any(r[5] == 16 and r[4] == 0 for r in interval(start + 550, start + 600)), "right flipper did not rise")
     drain = next((f for f, r in frames.items() if f >= start + 270 and r[1] >= 512 and r[-1] == 2), None)
@@ -73,19 +78,38 @@ def check_table(output, entry, start):
 def snapshot_args(folder, address, start, ramps):
     # Every row of floor or ramp collision data has three 40-byte planes.
     # The original stores a 4-byte pointer before its ball occlusion masks.
-    floor_size = 532 * 120
-    rest_size = floor_size + 4 + 516 * 40
+    rest_size = FLOOR_SIZE + 4 + 516 * 40
     if ramps:
-        rest_size += 512 * 120 + 516 * 40
+        rest_size += RAMP_SIZE + 516 * 40
     requests = (
         ("rest", start - 1, rest_size, (0, 0)),
-        ("left", start + 485, floor_size, (16, 0)),
-        ("right", start + 554, floor_size, (0, 16)),
+        ("left", start + 485, FLOOR_SIZE, (16, 0)),
+        ("right", start + 554, FLOOR_SIZE, (0, 16)),
     )
     args = []
     for name, frame, size, _ in requests:
         args.extend(("--snapshot", f"{frame}:{address:x}:{size}", str(folder / f"{name}.bin")))
     return args, requests
+
+
+def write_collision_trace(path, output, frames, start, size):
+    changes = {}
+    for line in output.splitlines():
+        if line.startswith("collision "):
+            frame, offset, before, after = map(int, line.split()[1:])
+            if not start <= frame <= start + 1800 or not 0 <= offset < size:
+                raise RuntimeError(f"invalid collision sample at frame {frame}, offset {offset}")
+            changes.setdefault(frame, []).append((offset, before, after))
+    with path.open("x") as trace:
+        for frame in range(start - 1, start + 1801):
+            if frame not in frames:
+                raise RuntimeError(f"missing table at collision frame {frame}")
+            x, y, vx, vy, left, right, mode = frames[frame]
+            row = {
+                "frame": frame - start, "ball": [x, y, vx, vy],
+                "flippers": [left, right], "mode": mode, "changes": changes.get(frame, []),
+            }
+            trace.write(json.dumps(row, separators=(",", ":")) + "\n")
 
 
 def main():
@@ -94,6 +118,7 @@ def main():
     parser.add_argument("--include", type=Path, required=True, help="directory with libretro.h")
     parser.add_argument("--capsimg", type=Path, help="local CAPSImg library for an IPF pair")
     parser.add_argument("--collision-snapshots", type=Path, help="new directory for local collision regression fixtures")
+    parser.add_argument("--collision-trace", type=Path, help="new directory for per-frame collision changes and Ignition launch controls")
     parser.add_argument("disk1", type=Path, help="verified Dreams disk 1 (ADF or IPF)")
     parser.add_argument("disk2", type=Path, help="verified Dreams disk 2 (same format as disk 1)")
     args = parser.parse_args()
@@ -104,8 +129,12 @@ def main():
         parser.error("expected the verified ADF or IPF pair in disk order")
     if disk_format == "ipf" and (args.capsimg is None or not args.capsimg.is_file()):
         parser.error("an IPF pair requires --capsimg pointing to a local CAPSImg library")
-    if args.collision_snapshots and args.collision_snapshots.exists():
-        parser.error("--collision-snapshots must be a new directory")
+    for option, path in (("--collision-snapshots", args.collision_snapshots),
+                         ("--collision-trace", args.collision_trace)):
+        if path and path.exists():
+            parser.error(f"{option} must be a new directory")
+    if args.collision_snapshots and args.collision_trace and args.collision_snapshots.resolve() == args.collision_trace.resolve():
+        parser.error("--collision-snapshots and --collision-trace require separate directories")
 
     core, include = args.core.resolve(), args.include.resolve()
     source = Path(__file__).with_name("amiga_oracle.c").resolve()
@@ -131,45 +160,65 @@ def main():
             check=True,
         )
         select, start = SELECT_FRAME[disk_format], START_FRAME[disk_format]
-        for number, (table, (entry, ball, state)) in enumerate(zip(TABLES, TABLE_ADDRESSES[disk_format])):
-            saves = work / f"save{number}"
+        scenarios = [(number, 50, "") for number in range(len(TABLES))]
+        if args.collision_trace:
+            (work / "trace").mkdir()
+            scenarios.extend(((0, 24, "-short"), (0, 32, "-medium")))
+        for number, hold, suffix in scenarios:
+            table = TABLES[number]
+            entry, ball, state = TABLE_ADDRESSES[disk_format][number]
+            name = table.replace(" ", "") + suffix
+            saves = work / f"save-{name}"
             saves.mkdir()
             # Click past the logo and opening screen, select the table,
             # start one player, launch, exercise both flippers and pause.
             # The IPF release needs an extra key press during its opening.
             opening = ((4000, 4015, F1 + number),) if disk_format == "ipf" else ()
-            pulses = (
+            pulses = [
                 (1030, 1050, 0), (1140, 1160, 1), (3500, 3510, 0), (3600, 3610, 32),
                 *opening,
                 (select, select + 15, F1 + number), (start, start + 10, F1),
-                (start + 220, start + 270, DOWN), (start + 440, start + 490, LEFT_SHIFT),
-                (start + 550, start + 600, RIGHT_SHIFT), (start + 1650, start + 1665, ord("p")),
-            )
-            keys = [f"{f}:{key}:{down}" for start, end, key in pulses
-                    for f, down in ((start, 1), (end, 0))]
+                (start + 270 - hold, start + 270, DOWN),
+            ]
+            if not suffix:
+                pulses.extend(((start + 440, start + 490, LEFT_SHIFT),
+                               (start + 550, start + 600, RIGHT_SHIFT),
+                               (start + 1650, start + 1665, ord("p"))))
+            keys = [f"{f}:{key}:{down}" for begin, end, key in pulses
+                    for f, down in ((begin, 1), (end, 0))]
             snapshots, requests = [], ()
-            if args.collision_snapshots:
-                folder = work / "collision" / table.replace(" ", "")
+            floor = FLOOR_ADDRESSES[disk_format][number]
+            size = FLOOR_SIZE + (RAMP_SIZE if number else 0)
+            watch = ["--collision-watch", f"{start-1}:{floor:x}:{size}"] if args.collision_trace else []
+            if args.collision_snapshots and not suffix:
+                folder = work / "collision" / name
                 folder.mkdir(parents=True)
-                snapshots, requests = snapshot_args(folder, FLOOR_ADDRESSES[disk_format][number], start, number != 0)
+                snapshots, requests = snapshot_args(folder, floor, start, number != 0)
             result = subprocess.run(
                 [str(binary), str(work / "Dreams.m3u"), str(system), str(saves),
-                 str(start + 1801), f"{ball:x}", f"{state:x}", *keys, *snapshots],
+                 str(start + 1801), f"{ball:x}", f"{state:x}", *keys, *snapshots, *watch],
                 cwd=work, capture_output=True, text=True, timeout=90,
             )
             if result.returncode:
-                raise RuntimeError(f"{table}: PUAE failed\n" + result.stderr[-3000:])
+                raise RuntimeError(f"{name}: PUAE failed\n" + result.stderr[-3000:])
             try:
-                trace = check_table(result.stdout, entry, start)
-                for name, frame, _, poses in requests:
+                trace = check_table(result.stdout, entry, start, not suffix)
+                for pose_name, frame, _, poses in requests:
                     if frame not in trace or trace[frame][4:6] != poses:
-                        raise RuntimeError(f"{name} snapshot did not reach flipper poses {poses}")
+                        raise RuntimeError(f"{pose_name} snapshot did not reach flipper poses {poses}")
+                if args.collision_trace:
+                    write_collision_trace(work / "trace" / f"{name}.jsonl", result.stdout, trace, start, size)
             except RuntimeError as error:
-                raise RuntimeError(f"{table}: {error}") from error
-            print(f"{disk_format.upper()} {table}: first serve, launch, both flippers, drain, second serve, pause",
-                  flush=True)
+                raise RuntimeError(f"{name}: {error}") from error
+            if suffix:
+                print(f"{disk_format.upper()} {name}: plunger held for {hold} frames", flush=True)
+            else:
+                print(f"{disk_format.upper()} {table}: first serve, launch, both flippers, drain, second serve, pause",
+                      flush=True)
         if args.collision_snapshots:
             shutil.copytree(work / "collision", args.collision_snapshots)
+        if args.collision_trace:
+            shutil.copytree(work / "trace", args.collision_trace)
 
 
 if __name__ == "__main__":

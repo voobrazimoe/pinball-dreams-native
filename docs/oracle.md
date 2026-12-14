@@ -87,3 +87,50 @@ while either blade is up. The Go collision view preserves the static
 floor and adds each pose to the matching bitplane. Events during play
 can alter cells elsewhere, so the raised-pose checks cover the flipper
 regions only. Keep the sampled chip RAM and the imported media local.
+
+### Collision changes during play
+
+Add `--collision-trace /path/to/new-trace` to the Amiga reference command
+to record the floor and ramp collision changes after each PUAE frame.
+It produces one JSONL file per table and two extra Ignition launches with
+the plunger held for 24 and 32 frames. Each file starts on the last attract
+frame, numbered -1. Frame 0 sends F1 and frame 270 releases the plunger.
+The ball sample contains its sprite origin and signed velocities. Each
+change is an offset, previous byte and new byte. Offsets start at the floor
+layer and continue into the ramp layer on tables that have one. Keep these
+traces local.
+
+    PD_AMIGA_MEDIA=/path/to/AmigaMedia \
+      PD_AMIGA_COLLISION_TRACE=/path/to/new-trace \
+      go test ./internal/gamedata -run '^TestAmigaIgnitionLaunchCollisionOracle$' -count=1
+
+The test replays the Ignition floor changes from the imported rest
+position, excluding the two flipper regions in their respective planes.
+It checks the number and bounds of changed cells, the collision kinds
+before and after each write, and entry of the ball center into the matching
+imported zone on the same frame.
+
+The standard 50-frame pull on Ignition reaches three kind-20 ball zones.
+The ADF and IPF runs recorded the same writes. The original's active event
+descriptor also matched each zone on the frame of the write.
+
+| Zone | Frames after release | Changed bytes | Pixel kind changes |
+|---|---:|---:|---|
+| 4, shooter lane | 24 | 14 | 13 pixels from 6 to 0 |
+| 1, right side of the upper lane | 38 | 36 | 46 pixels from 0 to 5 |
+| 0, left side of the upper lane | 53 | 41 | 46 pixels from 0 to 5, 5 pixels from 6 to 0 |
+
+Across all three writes, 89 distinct bytes change in floor rows 33–45.
+The 24-frame pull reaches none of these zones. The 32-frame pull reaches
+zone 4 only and makes the same 14-byte change as the full launch.
+
+The standard scripts on Steel Wheel, Beat Box and Nightmare changed 124,
+72 and 44 distinct floor bytes outside the flipper regions, respectively.
+Steel Wheel changed rows 240 and 267–271 around the first serve and rows
+13–35 around launch. Beat Box changed rows 13–27 and 46–56 after launch,
+with another write to rows 13–27 at the second serve. Nightmare changed
+rows 266–279 during launch. Both disk pairs produced the same byte changes
+on each table. Steel Wheel reached several of the changes on different
+frames. The three ramp layers had no byte changes in these scripts. These
+are observations from the original in PUAE. The native regression above
+still uses DOS physics and rules.

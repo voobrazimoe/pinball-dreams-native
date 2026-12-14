@@ -149,6 +149,34 @@ struct snapshot {
     const char *path;
 };
 
+struct collision_watch {
+    unsigned first, address, size;
+    unsigned char *previous;
+};
+
+static bool trace_collision(const struct collision_watch *watch) {
+    if (!watch->size || frame < watch->first) return true;
+    const unsigned char *ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    size_t capacity = retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    if (!ram || watch->address > capacity || watch->size > capacity - watch->address) {
+        fprintf(stderr, "Collision trace range is outside Amiga chip RAM\n");
+        return false;
+    }
+    const unsigned char *data = ram + watch->address;
+    if (frame == watch->first) {
+        memcpy(watch->previous, data, watch->size);
+        return true;
+    }
+    if (memcmp(watch->previous, data, watch->size) == 0) return true;
+    for (unsigned i = 0; i < watch->size; i++) {
+        if (watch->previous[i] != data[i]) {
+            printf("collision %u %u %u %u\n", frame, i, watch->previous[i], data[i]);
+        }
+    }
+    memcpy(watch->previous, data, watch->size);
+    return true;
+}
+
 static bool record_snapshot(const struct snapshot *snap) {
     const unsigned char *ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
     size_t capacity = retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
@@ -170,7 +198,8 @@ static bool record_snapshot(const struct snapshot *snap) {
 int main(int argc, char **argv) {
     if (argc < 7) {
         fprintf(stderr, "amiga_oracle PLAYLIST SYSTEM SAVE FRAMES BALL_ADDR STATE_ADDR"
-            " [FRAME:KEY:DOWN ...] [--snapshot FRAME:ADDR:SIZE PATH ...]\n");
+            " [FRAME:KEY:DOWN ...] [--snapshot FRAME:ADDR:SIZE PATH ...]"
+            " [--collision-watch FIRST:ADDR:SIZE]\n");
         return 2;
     }
     unsigned frames = (unsigned)strtoul(argv[4], NULL, 10);
@@ -178,8 +207,15 @@ int main(int argc, char **argv) {
     unsigned state = (unsigned)strtoul(argv[6], NULL, 16);
     struct key_event events[32];
     struct snapshot snaps[3];
+    struct collision_watch watch = {0};
     size_t event_count = 0, snap_count = 0;
     for (int i = 7; i < argc; i++) {
+        if (strcmp(argv[i], "--collision-watch") == 0) {
+            if (i + 1 >= argc || watch.size ||
+                sscanf(argv[++i], "%u:%x:%u", &watch.first, &watch.address, &watch.size) != 3 ||
+                watch.first >= frames || watch.size == 0) return 2;
+            continue;
+        }
         if (strcmp(argv[i], "--snapshot") == 0) {
             if (i + 2 >= argc || snap_count == sizeof snaps / sizeof snaps[0]) return 2;
             struct snapshot *snap = &snaps[snap_count++];
@@ -194,6 +230,13 @@ int main(int argc, char **argv) {
             e->frame >= frames || e->key >= RETROK_LAST || e->down > 1) return 2;
     }
 
+    if (watch.size) {
+        watch.previous = malloc(watch.size);
+        if (!watch.previous) {
+            perror("Collision trace buffer");
+            return 1;
+        }
+    }
     system_dir = argv[2];
     save_dir = argv[3];
     retro_set_environment(env);
@@ -207,6 +250,7 @@ int main(int argc, char **argv) {
     if (!retro_load_game(&info)) {
         fprintf(stderr, "Could not boot the disk list\n");
         retro_deinit();
+        free(watch.previous);
         return 1;
     }
     retro_set_controller_port_device(0, RETRO_DEVICE_MOUSE);
@@ -222,6 +266,10 @@ int main(int argc, char **argv) {
         if (frame_time.callback) frame_time.callback(frame_time.reference);
         retro_run();
         trace(ball, state);
+        if (!trace_collision(&watch)) {
+            status = 1;
+            break;
+        }
         for (size_t i = 0; i < snap_count; i++) {
             if (frame == snaps[i].frame && !record_snapshot(&snaps[i])) {
                 status = 1;
@@ -232,5 +280,6 @@ int main(int argc, char **argv) {
     printf("video %u audio %u\n", video_frames, audible);
     retro_unload_game();
     retro_deinit();
+    free(watch.previous);
     return status;
 }
