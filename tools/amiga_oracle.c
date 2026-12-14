@@ -177,6 +177,28 @@ static bool trace_collision(const struct collision_watch *watch) {
     return true;
 }
 
+static void trace_contact(const struct collision_watch *watch, unsigned ball) {
+    enum { plane_bytes = 40, floor_size = 532 * 3 * plane_bytes, ramp_size = 512 * 3 * plane_bytes };
+    if (frame < watch->first || watch->size < floor_size || watch->address < 4) return;
+    const unsigned char *ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
+    size_t capacity = retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    if (!ram || ball > capacity || capacity - ball < 0x1c) return;
+    // The slot preceding the floor holds the active layer address. The
+    // ball record retains the most recent point probe and its three-bit kind.
+    unsigned map = 65536u * read_word(ram, watch->address - 4) + read_word(ram, watch->address - 2);
+    bool ramp = watch->size == floor_size + ramp_size && map == watch->address + floor_size;
+    if (!ramp && map != watch->address) return;
+    unsigned x = read_word(ram, ball + 0x14), y = read_word(ram, ball + 0x16);
+    unsigned kind = read_word(ram, ball + 0x1a);
+    if (x >= 320 || y >= (ramp ? 512u : 532u) || kind >= 8) return;
+    const unsigned char *pixel = ram + map + y * 3 * plane_bytes + x / 8;
+    unsigned bit = 7 - x % 8;
+    unsigned end_kind = ((pixel[0] >> bit) & 1u) |
+        (((pixel[plane_bytes] >> bit) & 1u) << 1) |
+        (((pixel[2 * plane_bytes] >> bit) & 1u) << 2);
+    printf("probe %u %u %u %u %u %u\n", frame, (unsigned)ramp, x, y, kind, end_kind);
+}
+
 static bool record_snapshot(const struct snapshot *snap) {
     const unsigned char *ram = retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM);
     size_t capacity = retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
@@ -270,6 +292,7 @@ int main(int argc, char **argv) {
             status = 1;
             break;
         }
+        trace_contact(&watch, ball);
         for (size_t i = 0; i < snap_count; i++) {
             if (frame == snaps[i].frame && !record_snapshot(&snaps[i])) {
                 status = 1;

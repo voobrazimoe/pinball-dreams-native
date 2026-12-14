@@ -83,15 +83,9 @@ func TestAmigaImportedCollisionOracle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var flippers [2]image.Rectangle
-			for side := range flippers {
-				mask, err := table.FlipperMask(side, 0)
-				if err != nil {
-					t.Fatal(err)
-				}
-				flippers[side] = mask.Bounds()
-			}
+			flippers := amigaOracleFlipperBounds(t, table)
 			layer := table
+			var contacts amigaContactChecks
 			nextEvent := 0
 			nextReset := 0
 			var resets [][][3]int
@@ -115,6 +109,7 @@ func TestAmigaImportedCollisionOracle(t *testing.T) {
 					}
 				}
 				if len(actual) == 0 {
+					contacts.observe(t, frame, layer, false)
 					continue
 				}
 				if number == 1 && frame.Frame < 270 {
@@ -122,6 +117,7 @@ func TestAmigaImportedCollisionOracle(t *testing.T) {
 						t.Fatalf("frame %d: unexpected Steel Wheel target reset %v", frame.Frame, actual)
 					}
 					nextReset++
+					contacts.observe(t, frame, layer, false)
 					continue
 				}
 				if nextEvent == len(events[number]) {
@@ -143,6 +139,7 @@ func TestAmigaImportedCollisionOracle(t *testing.T) {
 						frame.Frame, id, at, len(actual), len(expected))
 				}
 				layer = next
+				contacts.observe(t, frame, layer, false)
 			}
 			if nextEvent != len(events[number]) {
 				t.Errorf("matched %d of %d expected collision writes", nextEvent, len(events[number]))
@@ -150,6 +147,11 @@ func TestAmigaImportedCollisionOracle(t *testing.T) {
 			if nextReset != len(resets) {
 				t.Errorf("matched %d of %d expected target resets", nextReset, len(resets))
 			}
+			strokes := 0
+			if number == 3 {
+				strokes = 3
+			}
+			contacts.require(t, 50, strokes)
 		})
 	}
 }
@@ -216,9 +218,17 @@ func TestAmigaBeatBoxRampCollisionOracle(t *testing.T) {
 	}
 	defer f.Close()
 	trace := json.NewDecoder(f)
-	expected := [...]struct{ frame, event int }{{583, 17}, {1589, 23}, {1613, 17}}
+	expected := [...]struct {
+		frame, event int
+		ramp         bool
+	}{
+		{308, 0, false}, {311, 1, false}, {583, 17, true}, {1174, 11, false},
+		{1338, 0, false}, {1589, 23, true}, {1613, 17, true},
+	}
+	flippers := amigaOracleFlipperBounds(t, layer)
 	rest := layer.Ramps.data
 	var firstShot []byte
+	var floorContacts, rampContacts amigaContactChecks
 	nextEvent := 0
 	var previous amigaCollisionFrame
 	for ordinal := -1; ordinal <= 1800; ordinal++ {
@@ -233,48 +243,58 @@ func TestAmigaBeatBoxRampCollisionOracle(t *testing.T) {
 		previous = frame
 		var actual [][3]int
 		for _, change := range frame.Changes {
-			if change[0] >= len(layer.Floor.data) {
+			if !amigaOracleFlipperByte(change[0], flippers) {
 				actual = append(actual, change)
 			}
 		}
 		if len(actual) == 0 {
+			floorContacts.observe(t, frame, layer, false)
+			rampContacts.observe(t, frame, layer, true)
 			continue
 		}
 		if nextEvent == len(expected) || expected[nextEvent].frame != frame.Frame {
-			t.Fatalf("frame %d: unexpected ramp write of %d bytes", frame.Frame, len(actual))
+			t.Fatalf("frame %d: unexpected collision write of %d bytes", frame.Frame, len(actual))
 		}
-		id := expected[nextEvent].event
+		event := expected[nextEvent]
 		nextEvent++
-		zone, ok := zones[id]
-		if !ok || before.ballIn(zone) || !frame.ballIn(zone) {
-			t.Fatalf("frame %d: ramp write did not coincide with entry into ball zone %d", frame.Frame, id)
+		if event.ramp {
+			zone, ok := zones[event.event]
+			if !ok || before.ballIn(zone) || !frame.ballIn(zone) {
+				t.Fatalf("frame %d: ramp write did not coincide with entry into ball zone %d", frame.Frame, event.event)
+			}
 		}
-		next, err := layer.WithCollisionEvents(true, []int{id})
+		next, err := layer.WithCollisionEvents(event.ramp, []int{event.event})
 		if err != nil {
 			t.Fatal(err)
 		}
-		delta := amigaCollisionDeltas(layer.Ramps.data, next.Ramps.data, len(layer.Floor.data))
-		if len(actual) != 104 || !slices.Equal(delta, actual) {
-			t.Fatalf("frame %d, ramp event %d: PUAE %d bytes, import %d bytes, expected 104 matching bytes",
-				frame.Frame, id, len(actual), len(delta))
-		}
-		switch nextEvent {
-		case 1:
-			firstShot = next.Ramps.data
-		case 2:
-			if !slices.Equal(rest, next.Ramps.data) {
-				t.Fatal("zone 23 did not restore the initialized ramp")
+		if event.ramp {
+			delta := amigaCollisionDeltas(layer.Ramps.data, next.Ramps.data, len(layer.Floor.data))
+			if len(actual) != 104 || !slices.Equal(delta, actual) {
+				t.Fatalf("frame %d, ramp event %d: PUAE %d bytes, import %d bytes, expected 104 matching bytes",
+					frame.Frame, event.event, len(actual), len(delta))
 			}
-		case 3:
-			if !slices.Equal(firstShot, next.Ramps.data) {
+			if firstShot == nil {
+				firstShot = next.Ramps.data
+			} else if event.event == 23 {
+				if !slices.Equal(rest, next.Ramps.data) {
+					t.Fatal("zone 23 did not restore the initialized ramp")
+				}
+			} else if !slices.Equal(firstShot, next.Ramps.data) {
 				t.Fatal("second visit to zone 17 did not restore the first-shot ramp")
 			}
+		} else if delta := amigaCollisionDeltas(layer.Floor.data, next.Floor.data, 0); !slices.Equal(delta, actual) {
+			t.Fatalf("frame %d, floor event %d: PUAE wrote %d bytes, import wrote %d",
+				frame.Frame, event.event, len(actual), len(delta))
 		}
 		layer = next
+		floorContacts.observe(t, frame, layer, false)
+		rampContacts.observe(t, frame, layer, true)
 	}
 	if nextEvent != len(expected) {
-		t.Errorf("matched %d of %d expected ramp writes", nextEvent, len(expected))
+		t.Errorf("matched %d of %d expected collision writes", nextEvent, len(expected))
 	}
+	floorContacts.require(t, 125, 2)
+	rampContacts.require(t, 150, 0)
 }
 
 func amigaCollisionDeltas(before, after []byte, base int) [][3]int {
@@ -292,4 +312,17 @@ func amigaOracleFlipperByte(offset int, flippers [2]image.Rectangle) bool {
 	const stride = rowBytes * amigaCollisionPlanes
 	y, plane, x := offset/stride, (offset%stride)/rowBytes, (offset%rowBytes)*8
 	return plane < len(flippers) && image.Pt(x, y).In(flippers[plane])
+}
+
+func amigaOracleFlipperBounds(t *testing.T, table *AmigaTable) [2]image.Rectangle {
+	t.Helper()
+	var flippers [2]image.Rectangle
+	for side := range flippers {
+		mask, err := table.FlipperMask(side, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		flippers[side] = mask.Bounds()
+	}
+	return flippers
 }

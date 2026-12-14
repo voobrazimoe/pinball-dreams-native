@@ -101,6 +101,11 @@ change is an offset, previous byte and new byte. Offsets start at the floor
 layer and continue into the ramp layer on tables that have one. Keep these
 traces local.
 
+New traces also include a `probe` when the original's last point probe is
+within the active collision layer. It records the floor or ramp, the
+coordinates, the kind the game recorded, and the kind at the same point
+in the end-of-frame map. Re-record older traces to run these comparisons.
+
     PD_AMIGA_MEDIA=/path/to/AmigaMedia \
       PD_AMIGA_COLLISION_TRACE=/path/to/new-trace \
       go test ./internal/gamedata -run '^TestAmiga(IgnitionLaunch|Imported|BeatBoxRamp)CollisionOracle$' -count=1
@@ -130,6 +135,16 @@ crosses zone 23, which restores those 104 bytes, then crosses zone 17
 again. The test compares each offset and before/after byte to the
 corresponding imported ramp write. Both disk pairs produce the same data
 at frames 583, 1589 and 1613.
+
+The two tests also check newly recorded ball probes during motion. For
+each probe, the test reads the same pixel from the imported layer after
+applying the relevant writes and final flipper poses. A recorded contact
+can also match a pose traversed during that frame. A live watch confirmed
+that Nightmare's left flipper at pose 3 registers contact at (135, 482)
+before reaching pose 6, and that Beat Box's right flipper at pose 11
+registers contact at (161, 462) before reaching pose 14. The fixtures
+capture the last recorded probe per frame. The tests omit repeated
+records and frames where the active layer changes between samples.
 
 The standard 50-frame pull on Ignition reaches three kind-20 ball zones.
 The ADF and IPF runs recorded the same writes. The original's active event

@@ -15,10 +15,12 @@ import (
 )
 
 type amigaCollisionFrame struct {
-	Frame   int
-	Ball    [4]int // sprite origin X, Y, followed by the two velocities
-	Mode    int
-	Changes [][3]int
+	Frame    int
+	Ball     [4]int // sprite origin X, Y, followed by the two velocities
+	Flippers [2]int
+	Mode     int
+	Changes  [][3]int
+	Probe    *amigaContactProbe
 }
 
 func (frame amigaCollisionFrame) ballIn(zone media.DreamsEventZone) bool {
@@ -53,14 +55,7 @@ func TestAmigaIgnitionLaunchCollisionOracle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var flippers [2]image.Rectangle
-	for side := range flippers {
-		mask, err := table.FlipperMask(side, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		flippers[side] = mask.Bounds()
-	}
+	flippers := amigaOracleFlipperBounds(t, table)
 
 	type transition struct {
 		event, byteCount int

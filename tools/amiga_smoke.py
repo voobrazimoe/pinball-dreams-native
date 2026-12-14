@@ -94,12 +94,18 @@ def snapshot_args(folder, address, start, ramps):
 
 def write_collision_trace(path, output, frames, start, size):
     changes = {}
+    probes = {}
     for line in output.splitlines():
         if line.startswith("collision "):
             frame, offset, before, after = map(int, line.split()[1:])
             if not start <= frame <= start + 1800 or not 0 <= offset < size:
                 raise RuntimeError(f"invalid collision sample at frame {frame}, offset {offset}")
             changes.setdefault(frame, []).append((offset, before, after))
+        elif line.startswith("probe "):
+            frame, ramp, x, y, kind, end_kind = map(int, line.split()[1:])
+            if frame in probes:
+                raise RuntimeError(f"duplicate collision probe at frame {frame}")
+            probes[frame] = {"ramp": bool(ramp), "x": x, "y": y, "kind": kind, "endKind": end_kind}
     with path.open("x") as trace:
         for frame in range(start - 1, start + 1801):
             if frame not in frames:
@@ -109,6 +115,8 @@ def write_collision_trace(path, output, frames, start, size):
                 "frame": frame - start, "ball": [x, y, vx, vy],
                 "flippers": [left, right], "mode": mode, "changes": changes.get(frame, []),
             }
+            if frame in probes:
+                row["probe"] = probes[frame]
             trace.write(json.dumps(row, separators=(",", ":")) + "\n")
 
 
