@@ -1,0 +1,56 @@
+name: Build
+on:
+  push:
+    paths-ignore: ['**.md', 'hints/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows-and-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: Table bindings
+        run: |
+          ports=$(go run tools/listports.go)
+          for pkg in pd pd2; do
+            python3 tools/x86go.py --bindings "$pkg" "build/gen/$pkg" "$ports"
+          done
+      # Tests that need the original game skip: it is never in CI.
+      - name: Tests and the Linux build
+        env:
+          CGO_LDFLAGS_ALLOW: '-l:.*'
+        run: |
+          export CGO_CFLAGS="$(pkg-config --cflags sdl2)"
+          go test ./...
+          go test -tags recomp,pdnative ./...
+          go build -tags recomp,pdnative -o /dev/null ./cmd/pinballdreams
+      - name: Windows build
+        run: CGO_ENABLED=0 GOOS=windows go build -tags recomp,pdnative -trimpath -ldflags=-H=windowsgui -o pinballdreams.exe ./cmd/pinballdreams
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PinballDreams-Windows-x64
+          path: pinballdreams.exe
+          if-no-files-found: error
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+      - run: tools/build_macos.sh universal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PinballDreams-macOS-universal
+          path: build/macos-universal/Pinball Dreams.zip
+          if-no-files-found: error
