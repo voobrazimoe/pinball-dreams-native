@@ -13,6 +13,7 @@ First public beta of the native port of the DOS versions of Pinball Dreams.
 No game files are included. You need your own copy of the game.
 
 The Mac app is ad-hoc signed and not notarized, so macOS asks before the first
-start. On Linux unpack the archive and run `./AppRun`.
+start. On Linux make the AppImage executable and run it, or unpack
+the `tar.xz` and run `./AppRun`.
 
 This is a beta. The Windows build has had little testing on physical machines.

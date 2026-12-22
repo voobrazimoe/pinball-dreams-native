@@ -5,6 +5,7 @@
 <key>CFBundleDisplayName</key><string>Pinball Dreams</string>
 <key>CFBundleIdentifier</key><string>io.github.voobrazimoe.pinball-dreams</string>
 <key>CFBundleExecutable</key><string>pinballdreams</string>
+<key>CFBundleIconFile</key><string>pd-icon.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>

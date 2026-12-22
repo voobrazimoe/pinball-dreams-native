@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Build release/PinballDreams-Linux-x64.tar.xz, a folder that runs in place.
+"""Build the Linux packages in release/.
+
+PinballDreams-Linux-x64.tar.xz is a folder that runs in place (AppRun) and
+PinballDreams-x86_64.AppImage the same folder in one file.
 
 Needs Linux x86_64 with dpkg (Debian or Ubuntu), Go, a C compiler, SDL2's
 development files and the table bindings in build/gen (docs/recomp.md).
 AppRun uses the host's libraries when they are complete, so the GPU driver
 loads. Otherwise it uses the bundled ones and draws in software.
 """
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -13,6 +18,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = 'pinballdreams'
@@ -33,6 +39,15 @@ fi
 export ALSA_CONFIG_DIR="$appdir/usr/share/alsa"
 export ALSA_PLUGIN_DIR="$appdir/usr/lib/alsa-lib"
 exec "$appdir/usr/lib/{LOADER}" --inhibit-cache --library-path "$appdir/usr/lib" "$bin" "$@"
+'''
+
+DESKTOP = f'''[Desktop Entry]
+Type=Application
+Name=Pinball Dreams
+Exec={NAME}
+Icon={NAME}
+Categories=Game;ArcadeGame;
+Terminal=false
 '''
 
 
@@ -95,10 +110,38 @@ def licences(target, packages):
     shutil.copy2(ROOT/'LICENSE', target/'LICENSE.txt')
     shutil.copy2(ROOT/'packaging/notices/Go-modules.txt', target)
     shutil.copy2(Path(output('go', 'env', 'GOROOT').strip())/'LICENSE', target/'Go-LICENSE.txt')
+    shutil.copy2(ROOT/'packaging/notices/AppImage-runtime-20251108.txt', target)
     (target/'BUILD-SOURCES.txt').write_text(
         'The libraries in usr/lib come unchanged from these distribution packages.\n'
         'Their source: apt source PACKAGE=VERSION, or https://archive.ubuntu.com/ubuntu/pool/\n\n'
         + '\n'.join(versions) + '\n')
+
+
+def icons(appdir):
+    art = ROOT/'art/app-icon/png'
+    shutil.copy2(art/f'256/{NAME}.png', appdir)
+    (appdir/'.DirIcon').symlink_to(f'{NAME}.png')
+    for size in art.iterdir():
+        target = appdir/f'usr/share/icons/hicolor/{size.name}x{size.name}/apps'
+        target.mkdir(parents=True)
+        shutil.copy2(size/f'{NAME}.png', target)
+    (appdir/f'{NAME}.desktop').write_text(DESKTOP)
+    applications = appdir/'usr/share/applications'
+    applications.mkdir(parents=True)
+    (applications/f'{NAME}.desktop').write_text(DESKTOP)
+
+
+def tool(name):
+    """A packaging tool, downloaded once and checked against its pin."""
+    pin = json.loads((ROOT/'tools/appimage-tools.json').read_text())[name]
+    path = ROOT/'build/appimage-tools'/f'{name}-{pin["version"]}'
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(pin['url'], path)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != pin['sha256']:
+        raise SystemExit(f'{path}: wrong checksum')
+    path.chmod(0o755)
+    return str(path)
 
 
 def main():
@@ -119,6 +162,7 @@ def main():
         licences(appdir/'usr/share/licenses', bundle.packages())
         shutil.copy2(ROOT/'packaging/recomplauncher.json', appdir)
         shutil.copy2(ROOT/'packaging/README.txt', appdir)
+        icons(appdir)
         (appdir/'AppRun').write_text(APPRUN)
         (appdir/'AppRun').chmod(0o755)
 
@@ -131,7 +175,14 @@ def main():
         with tarfile.open(target, 'w:xz') as archive:
             for path in sorted(appdir.iterdir()):
                 archive.add(path, arcname=path.name, filter=plain)
-    print(target, target.stat().st_size, 'bytes')
+        image = release/'PinballDreams-x86_64.AppImage'
+        appdir.chmod(0o755)  # mkdtemp made it private
+        subprocess.run([tool('appimagetool'), '--appimage-extract-and-run', '--no-appstream',
+                        '--runtime-file', tool('type2-runtime'), str(appdir), str(image)],
+                       env=dict(os.environ, ARCH='x86_64'), check=True)
+        image.chmod(0o755)
+    for made in (target, image):
+        print(made, made.stat().st_size, 'bytes')
 
 
 if __name__ == '__main__':

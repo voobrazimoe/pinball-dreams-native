@@ -10,7 +10,7 @@ At the first start choose one of:
 The game is imported once. Your own files are never changed.
 
 Windows: run pinballdreams.exe. No installation is needed.
-Linux: run ./AppRun. A desktop with X11 or Wayland and sound is required.
+Linux: run ./AppRun, or make the AppImage executable and run it. A desktop with X11 or Wayland and sound is required.
 macOS 13 or later: open Pinball Dreams.app. It is ad-hoc signed and not
 notarized, so allow the first start in System Settings, Privacy & Security.
 

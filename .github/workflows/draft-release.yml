@@ -36,7 +36,7 @@ jobs:
           test -n "$run"
           gh run download "$run" --dir dl
           python3 tools/package_release.py dl/PinballDreams-Windows-x64/pinballdreams.exe "dl/PinballDreams-macOS-universal/Pinball Dreams.zip"
-          cp dl/PinballDreams-Linux-x64/PinballDreams-Linux-x64.tar.xz release/
+          cp dl/PinballDreams-Linux-x64/* release/
           cd release && sha256sum * > /tmp/SHA256SUMS.txt && mv /tmp/SHA256SUMS.txt . && cat SHA256SUMS.txt
       - name: Create the draft
         run: |

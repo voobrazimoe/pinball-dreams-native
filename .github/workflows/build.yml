@@ -38,6 +38,7 @@ jobs:
           mkdir /tmp/linux && tar -xf release/PinballDreams-Linux-x64.tar.xz -C /tmp/linux
           /tmp/linux/AppRun -h
           PF_APPIMAGE_BUNDLED=1 /tmp/linux/AppRun -h
+          release/PinballDreams-x86_64.AppImage --appimage-extract-and-run -h
       - name: Windows build
         run: CGO_ENABLED=0 GOOS=windows go build -tags recomp,pdnative -trimpath -ldflags=-H=windowsgui -o pinballdreams.exe ./cmd/pinballdreams
       - uses: actions/upload-artifact@v4
@@ -48,7 +49,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: PinballDreams-Linux-x64
-          path: release/PinballDreams-Linux-x64.tar.xz
+          path: release/PinballDreams-*
           if-no-files-found: error
   macos:
     runs-on: macos-15
