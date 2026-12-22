@@ -9,18 +9,18 @@ Native beta reimplementation of the DOS versions of **Pinball Dreams** for moder
 ## Quick start
 
 1. Download the build for your system from the [releases page](https://github.com/voobrazimoe/pinball-dreams-native/releases).
-2. Start it and choose the folder with your copy of the game.
+2. Start it and choose the folder with your copy of the game, or the GOG installer.
 3. The files are checked and copied into the app's own storage. Your originals are never changed, and the question does not come back.
 
 Three editions are supported:
 
-| Edition | Folder to choose | Tables |
+| Edition | What to choose | Tables |
 |---|---|---|
-| Pinball Dreams (DOS) | the unpacked folder with `PD.EXE` | Ignition, Steel Wheel, Beat Box, Nightmare |
-| Pinball Dreams II (DOS) | the unpacked folder with `PD2.EXE` | Neptune, Safari, Revenge of the Robot Warriors, Stall Turn |
-| Pinball Dreams Deluxe | the GOG installation with `game.gog`, or the CD folder with `DELUXE`, `DREAMS1` and `DREAMS2` | all eight |
+| Pinball Dreams (DOS) | the folder with `PD.EXE` | Ignition, Steel Wheel, Beat Box, Nightmare |
+| Pinball Dreams II (DOS) | the folder with `PD2.EXE` | Neptune, Safari, Revenge of the Robot Warriors, Stall Turn |
+| Pinball Dreams Deluxe | the GOG installer `setup_….exe` (no need to run it), the GOG installation with `game.gog`, a CD image or the CD folder with `DELUXE`, `DREAMS1` and `DREAMS2` | all eight |
 
-Other revisions of `PD.EXE` and `PD2.EXE` are refused with a message instead of being loaded wrong. See [DOS editions](docs/standalone.md) for the exact versions.
+A folder above the game works too. What counts is the game data, not the release: the table data inside `PD.EXE` and `PD2.EXE` is checked, the rest of the program may differ. See [DOS editions](docs/standalone.md).
 
 ## Features
 

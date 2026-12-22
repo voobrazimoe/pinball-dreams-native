@@ -9,18 +9,18 @@
 ## Быстрый старт
 
 1. Скачайте сборку для своей системы на [странице релизов](https://github.com/voobrazimoe/pinball-dreams-native/releases).
-2. Запустите её и выберите папку со своей копией игры.
+2. Запустите её и выберите папку со своей копией игры или установщик GOG.
 3. Файлы будут проверены и скопированы в хранилище приложения. Оригиналы не меняются, а вопрос больше не появится.
 
 Поддерживаются три издания:
 
-| Издание | Какую папку выбрать | Столы |
+| Издание | Что выбрать | Столы |
 |---|---|---|
-| Pinball Dreams (DOS) | распакованную папку с `PD.EXE` | Ignition, Steel Wheel, Beat Box, Nightmare |
-| Pinball Dreams II (DOS) | распакованную папку с `PD2.EXE` | Neptune, Safari, Revenge of the Robot Warriors, Stall Turn |
-| Pinball Dreams Deluxe | установленную версию GOG с `game.gog` или папку CD с `DELUXE`, `DREAMS1` и `DREAMS2` | все восемь |
+| Pinball Dreams (DOS) | папку с `PD.EXE` | Ignition, Steel Wheel, Beat Box, Nightmare |
+| Pinball Dreams II (DOS) | папку с `PD2.EXE` | Neptune, Safari, Revenge of the Robot Warriors, Stall Turn |
+| Pinball Dreams Deluxe | установщик GOG `setup_….exe` (запускать его не нужно), установленную версию GOG с `game.gog`, образ CD или папку CD с `DELUXE`, `DREAMS1` и `DREAMS2` | все восемь |
 
-Другие версии `PD.EXE` и `PD2.EXE` игра не загрузит и сообщит об этом. Какие именно версии подходят, описано в [документе о DOS-изданиях](docs/standalone.md).
+Можно указать и папку выше. Важны данные игры, а не издание: внутри `PD.EXE` и `PD2.EXE` проверяются только данные столов, остальное в программе может отличаться. Подробнее в [документе о DOS-изданиях](docs/standalone.md).
 
 ## Возможности
 

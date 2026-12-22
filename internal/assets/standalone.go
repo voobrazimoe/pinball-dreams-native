@@ -13,45 +13,55 @@ import (
 // score defaults, score positions,
 // and the edition's music data, selector alphabet and captions. No DOS startup or driver code is retained.
 type standaloneLayout struct {
-	source, packed, legacy string
-	spans                  []span
+	packed, legacy string
+	spans          []span
 }
 
 var standalone = map[string]standaloneLayout{
 	"PD.EXE": {
-		source: "ccd3fb6c3f42c45f694b339c5ab6a894c1aa151523e0a2479969978e905b26be",
 		packed: "ed7d47c46aec1113d78f07c5173b7a01b1b38c814ce1c0a15010e700e885d5eb",
 		legacy: "f38d1bbbf9dee1914889d42e1455edba53cda49960865ab0e5455949067d72f2",
 		spans:  []span{{0x70c0, 0xa590}, {0xa5f9, 0x10b71}, {0x10b71, 0x12596}, {0x1259f, 0x125ab}, {0x125db, 0x12693}, {0x12863, 0x12888}, {0x128da, 0x1296a}, {0x128ca, 0x128da}, {0x1c3e8, 0x1c46a}, {0x1c47e, 0x1c48e}, {0x20c77, 0x20cd4}, {0x128a3, 0x128ca}, {0x1296a, 0x12c64}},
 	},
 	"PD2.EXE": {
-		source: "90725e7c7f2500b982b381a29bfb9c41c3a2d468f689bf78074e1395fdbb8a5e",
 		packed: "460f1948bf6833ec8fe677ec30ecaa9b9da58241ee60c22b3f542cfb1f2a3325",
 		legacy: "ddbc1fe858df60997c19f95ee1ce2e47a48f2df445db60469dfdf7dd71d2ed75",
 		spans:  []span{{0x6250, 0x9690}, {0x9738, 0xfd82}, {0xfd82, 0x11707}, {0x11710, 0x1171c}, {0x117f5, 0x1188b}, {0x11a6d, 0x11a92}, {0x11ae5, 0x11b75}, {0x11ad5, 0x11ae5}, {0x141a0, 0x14562}, {0x11aae, 0x11ad5}, {0x11b79, 0x11ead}},
 	},
 }
 
-// StandaloneRecords validates the exact source before touching any offsets.
-// Only the MZ header size matters here. Far pointers are rebound at load.
+// StandaloneRecords takes the game data out of the program. Only that data
+// has to match: the code around it, a loader or a crack does not matter.
 func StandaloneRecords(path, name string) ([]byte, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
 	l, ok := standalone[name]
-	if !ok || digest(b) != l.source {
-		return nil, fmt.Errorf("unsupported standalone %s revision", filepath.Base(path))
+	if !ok {
+		return nil, fmt.Errorf("unknown program %s", name)
 	}
-	img := b[16*int(binary.LittleEndian.Uint16(b[8:])):]
-	var records []byte
-	for _, s := range l.spans {
-		records = append(records, img[s.begin:s.end]...)
-	}
-	if digest(records) != l.packed {
-		return nil, fmt.Errorf("unexpected standalone %s data", name)
+	records, err := cut(b, l.spans)
+	if err != nil || digest(records) != l.packed {
+		return nil, fmt.Errorf("%s does not hold the expected game data", filepath.Base(path))
 	}
 	return records, nil
+}
+
+// cut joins spans of a program's load image, before relocation.
+func cut(program []byte, spans []span) ([]byte, error) {
+	if len(program) < 28 || string(program[:2]) != "MZ" {
+		return nil, fmt.Errorf("not an MZ executable")
+	}
+	start := 16 * int(binary.LittleEndian.Uint16(program[8:]))
+	var out []byte
+	for _, s := range spans {
+		if start+s.end > len(program) {
+			return nil, fmt.Errorf("the program is too short")
+		}
+		out = append(out, program[start+s.begin:start+s.end]...)
+	}
+	return out, nil
 }
 
 // Selector contains the original DOS menu resources for this edition.

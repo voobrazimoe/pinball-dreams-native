@@ -4,10 +4,15 @@ A single episode contains everything needed to play its four tables. No
 Deluxe folder is consulted. Keep the local data, saves, screenshots and
 any extracted records out of the repository.
 
-| Episode | Input program SHA-256 | Imported records | Selector |
+| Episode | Program | Imported records | Selector |
 | --- | --- | --- | --- |
-| Dreams I | `ccd3fb6c3f42c45f694b339c5ab6a894c1aa151523e0a2479969978e905b26be` | `DREAMS1/PD.PDA` | `PDTIT.VGA` |
-| Dreams II | `90725e7c7f2500b982b381a29bfb9c41c3a2d468f689bf78074e1395fdbb8a5e` | `DREAMS2/PD2.PDA` | `SELECT.VGA` |
+| Dreams I | `PD.EXE` | `DREAMS1/PD.PDA` | `PDTIT.VGA` |
+| Dreams II | `PD2.EXE` | `DREAMS2/PD2.PDA` | `SELECT.VGA` |
+
+The table data (rules, physics records, panel texts, fonts) exists only
+inside the program, so the import reads it from there once. The program
+is never run, and only that data is checked: a loader, a crack or other
+code around it makes no difference.
 
 ## Where to make changes
 
@@ -15,10 +20,10 @@ any extracted records out of the repository.
   episode's table layers and copies only resources the player uses. The
   first 144 bytes of an optional 144- or 148-byte HISCORES seed contain
   sixteen entries. A missing seed falls back to the program's defaults.
-- `internal/assets/standalone.go` checks the whole source before slicing the
-  MZ load image, then checks the packed data. The reader identifies the
-  layout from its packed digest. A new revision needs its own validated
-  ranges. A matching filename is insufficient.
+- `internal/assets/standalone.go` cuts the data out of the MZ load
+  image and checks its digest, not the program's. The reader identifies
+  the layout from the same digest. A program that keeps this data at other
+  offsets needs its own ranges.
 - `internal/assets/standalone_sites.go` lists word locations in the common
   address space. The native handlers expect the same table offsets across
   editions. The loader adjusts object links, handler references, text

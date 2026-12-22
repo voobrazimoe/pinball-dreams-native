@@ -40,10 +40,11 @@ var app = storage.App{Folder: "pinballdreams", WindowsFolder: "PinballDreams"}
 var importDialog = launch.Game{
 	Title: "Pinball Dreams",
 	Text: "Pinball Dreams needs the original files.\n\n" +
-		"Choose an unpacked DOS folder with PD.EXE or PD2.EXE,\n" +
-		"a GOG installation with game.gog or a Deluxe CD folder.\n" +
+		"Choose the game's DOS or CD folder, a GOG installation\n" +
+		"or the GOG installer (the file or the folder it is in).\n" +
 		"The originals stay unchanged.",
-	PickTitle: "Choose the Pinball Dreams folder",
+	PickTitle: "Choose the Pinball Dreams folder, a GOG installation or the GOG installer",
+	Has:       install.HasSource,
 	Copy:      install.Copy,
 	Validate:  install.CheckSource,
 }
@@ -61,11 +62,11 @@ func gameDir(explicit, storageDir string) (string, error) {
 			return dir, nil
 		}
 		// Keep each episode separate even if Deluxe is already installed.
-		imported := filepath.Join(storageDir, "Data")
-		if id := install.SourceID(dir); id != 0 {
-			imported += fmt.Sprintf("-DOS%d", id)
+		if err := os.MkdirAll(storageDir, 0700); err != nil {
+			return "", err
 		}
-		if err := install.EnsureImport(dir, imported); err != nil {
+		imported, err := install.ImportChosen(dir, storageDir)
+		if err != nil {
 			return "", fmt.Errorf("%s: %w", explicit, err)
 		}
 		return imported, nil
@@ -86,7 +87,7 @@ func gameDir(explicit, storageDir string) (string, error) {
 }
 
 func run() error {
-	dataFlag := flag.String("data-dir", "", "unpacked DOS, Deluxe CD, GOG or imported game folder")
+	dataFlag := flag.String("data-dir", "", "DOS, Deluxe CD, GOG or imported game folder, or a GOG installer")
 	game := flag.String("game", "", "same as -data-dir")
 	configDir := flag.String("config-dir", "", "folder for settings, high scores and the imported game (default: userdata beside the program)")
 	duration := flag.Duration("duration", 0, "close after this long (smoke tests)")

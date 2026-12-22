@@ -1,10 +1,9 @@
 #import <AppKit/AppKit.h>
 #import "storage.h"
 
-// The importer returns an allocated error message or NULL on success.
-extern char *pd_import_new(const char *source, const char *destination);
-
-extern int pd_dos_source(const char *folder);
+// Imports what the player chose into a folder below root. Returns an
+// allocated error message, or NULL and that folder's allocated path.
+extern char *pd_import(char *chosen, char *root, char **imported);
 extern int pd_game_ready(const char *folder);
 
 static NSString *const folderPreference=@"GameFolder";
@@ -33,8 +32,8 @@ BOOL pf_storage_prepare(NSString **data,NSString **state,NSError **error) {
     while (YES) {
         if (!folder) {
             NSOpenPanel *panel=[NSOpenPanel openPanel];
-            panel.canChooseDirectories=YES; panel.canChooseFiles=NO; panel.allowsMultipleSelection=NO;
-            panel.message=@"Choose an unpacked DOS game, Deluxe CD, GOG installation or imported data.";
+            panel.canChooseDirectories=YES; panel.canChooseFiles=YES; panel.allowsMultipleSelection=NO;
+            panel.message=@"Choose the game's DOS or CD folder, a GOG installation or the GOG installer.";
             panel.prompt=@"Choose";
             if ([panel runModal]!=NSModalResponseOK) return NO;
             folder=panel.URL.path;
@@ -44,10 +43,11 @@ BOOL pf_storage_prepare(NSString **data,NSString **state,NSError **error) {
             *data=folder;
             return YES;
         }
-        int idNumber=pd_dos_source(folder.fileSystemRepresentation);
-        NSString *imported=idNumber ? [standard stringByAppendingFormat:@"-DOS%d",idNumber] : standard;
-        char *failure=pd_import_new(folder.fileSystemRepresentation,imported.fileSystemRepresentation);
+        char *path=NULL;
+        char *failure=pd_import((char *)folder.fileSystemRepresentation,(char *)root.fileSystemRepresentation,&path);
         if (!failure) {
+            NSString *imported=[fm stringWithFileSystemRepresentation:path length:strlen(path)];
+            free(path);
             if (!env.length) [NSUserDefaults.standardUserDefaults setObject:imported forKey:folderPreference];
             *data=imported;
             return YES;

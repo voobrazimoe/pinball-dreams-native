@@ -16,28 +16,25 @@ const LoadSegment = 0x110
 
 type span struct{ begin, end int }
 type layout struct {
-	source, packed string
-	SS, SP, Extra  uint16
-	spans          []span
+	packed        string
+	SS, SP, Extra uint16
+	spans         []span
 }
 
 // Deluxe CD, offsets relative to the load image. Small initialized
 // records in the code segment precede the main data segment. Omit
 // instruction ranges, uninitialized scratch space and the MZ header.
-// Both digests are pinned: a different release needs its own layout.
+// The digest covers this data only, never the whole program.
 var layouts = map[string]layout{
 	"PD.EXE": {
-		source: "84cc7432d5d45c381c4555abfc04827224a201d79a1b87c308c511810785f6e1",
 		packed: "f3fee3f4f64ca5ac08881ea22186aa6b9184ce7dde870a13db0b451da6fd03cf",
 		SS:     0x550, SP: 0x200, Extra: 0x6f0,
 		spans: []span{{0x27d5, 0x27e5}, {0x302c, 0x302e}, {0x4f11, 0x4f39}, {0x4f71, 0x509b}, {0x52f6, 0x52f8}, {0x54fa, 0x12a52}}},
 	"PD2.EXE": {
-		source: "7ed99d1efeffd9a429e161d581a492dd64314649c23068a8d8dfbec2490e3c1d",
 		packed: "3bc0dec0b7af3676b7ee94f773fed5fd31a1c2079d0ec56bfdb8cfc0c0c13971",
 		SS:     0x1968, SP: 0x200, Extra: 0x710,
 		spans: []span{{0x301a, 0x301e}, {0x4ec0, 0x4ee8}, {0x4f21, 0x504b}, {0x52a6, 0x52a8}, {0x54aa, 0x12782}}},
 	"DDPCMAIN.EXE": {
-		source: "c5f5945b95766deaa6c4df1fd5ef8c05f6b80912a84d4dbbc968b694a3003b83",
 		packed: "3aa684d298f7106049899e383f94f69eb80b17f4f7e42ec9f1dd9e780bb45346",
 		SS:     0xe41, SP: 0x800, Extra: 0x81,
 		spans: []span{{0x193, 0x195}, {0x63e, 0x642}, {0x19ca, 0x2bca}, {0x2e45, 0x2e46}, {0x30fc, 0x3119}, {0x344a, 0x344c}, {0x3593, 0x3599}, {0x38f1, 0x38f4}, {0x3edf, 0x3ee1}, {0x413e, 0x4150}, {0x4162, 0x41e5}, {0x421b, 0x4345}, {0x4474, 0xe40d}}},
@@ -155,8 +152,8 @@ func Import(dir, name string) error {
 	if err != nil {
 		return err
 	}
-	if !ok || digest(b) != l.source {
-		return fmt.Errorf("unsupported %s revision", name)
+	if !ok {
+		return fmt.Errorf("unknown program %s", name)
 	}
 	img, err := original(b)
 	if err != nil {
@@ -164,10 +161,13 @@ func Import(dir, name string) error {
 	}
 	var packed []byte
 	for _, s := range l.spans {
+		if s.end > len(img.Bytes) {
+			return fmt.Errorf("%s does not hold the expected game data", name)
+		}
 		packed = append(packed, img.Bytes[s.begin:s.end]...)
 	}
 	if digest(packed) != l.packed {
-		return fmt.Errorf("unexpected %s data", name)
+		return fmt.Errorf("%s does not hold the expected game data", name)
 	}
 	return os.WriteFile(filepath.Join(dir, recordName(name)), packed, 0600)
 }

@@ -6,18 +6,17 @@ import "C"
 
 import "pinballdreams/internal/install"
 
-//export pd_import_new
-func pd_import_new(source, destination *C.char) *C.char {
-	src, dst := C.GoString(source), C.GoString(destination)
-	if err := install.EnsureImport(src, dst); err != nil {
+// pd_import imports chosen below root. It returns an error message, or NULL
+// and the import's folder in imported; the caller frees both.
+//
+//export pd_import
+func pd_import(chosen, root *C.char, imported **C.char) *C.char {
+	dir, err := install.ImportChosen(C.GoString(chosen), C.GoString(root))
+	if err != nil {
 		return C.CString(err.Error())
 	}
+	*imported = C.CString(dir)
 	return nil
-}
-
-//export pd_dos_source
-func pd_dos_source(dir *C.char) C.int {
-	return C.int(install.SourceID(C.GoString(dir)))
 }
 
 //export pd_game_ready

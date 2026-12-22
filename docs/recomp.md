@@ -121,8 +121,8 @@ Dreams/Data. A selected imported folder works in place. `PD_GAME_DIR`
 still permits a direct path for development. The CLI refuses to replace
 an existing folder. Keep imports outside the source tree.
 
-`internal/assets` checks the source SHA-256, applies the data relocations
-and packs the initialized records from the supported Deluxe revision.
+`internal/assets` applies the data relocations, packs the initialized
+records and checks their digest; the rest of the program may differ.
 PD.PDA, PD2.PDA and DDPCMAIN.PDA contain concatenated data spans, with
 no MZ header or translated routines. On load their digests are checked
 and the spans are restored at the offsets still used by the port. The

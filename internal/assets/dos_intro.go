@@ -1,7 +1,6 @@
 package assets
 
 import (
-	"encoding/binary"
 	"fmt"
 	"os"
 )
@@ -69,17 +68,18 @@ func DOSIntroRecords(path, program string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	source, ok := standalone[program]
-	if !ok || digest(b) != source.source {
-		return nil, fmt.Errorf("unsupported standalone %s revision", program)
+	layout, ok := dosIntros[program]
+	if !ok {
+		return nil, fmt.Errorf("unknown DOS startup program %s", program)
 	}
-	image := b[16*int(binary.LittleEndian.Uint16(b[8:])):]
-	layout := dosIntros[program]
-	var data []byte
+	var spans []span
 	for _, offset := range layout.paletteOffsets {
-		data = append(data, image[offset:offset+layout.paletteSize]...)
+		spans = append(spans, span{offset, offset + layout.paletteSize})
 	}
-	data = append(data, image[layout.credits.begin:layout.credits.end]...)
+	data, err := cut(b, append(spans, layout.credits))
+	if err != nil {
+		return nil, err
+	}
 	if digest(data) != layout.packed {
 		return nil, fmt.Errorf("unexpected DOS startup records for %s", program)
 	}

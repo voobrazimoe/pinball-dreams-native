@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"pinballdreams/internal/assets"
 	"strings"
+
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/original"
 )
 
 // Folders the port reads, from the root of the CD.
@@ -78,7 +80,7 @@ func Image(dir string) string {
 	ents, _ := os.ReadDir(dir)
 	for _, e := range ents {
 		n := strings.ToLower(e.Name())
-		if !e.IsDir() && (n == "game.gog" || strings.HasSuffix(n, ".iso")) {
+		if !e.IsDir() && (strings.HasSuffix(n, ".gog") || strings.HasSuffix(n, ".iso")) {
 			return filepath.Join(dir, e.Name())
 		}
 	}
@@ -99,19 +101,36 @@ func CheckSource(dir string) error {
 		return nil
 	}
 	if img := Image(dir); img != "" {
-		iso, err := OpenISO(img)
+		iso, err := original.OpenImage(img)
 		if err != nil {
 			return fmt.Errorf("%s: %w", filepath.Base(img), err)
 		}
 		defer iso.Close()
 		for _, r := range required {
-			if _, err := iso.Find(r); err != nil {
+			if !iso.Has(r) {
 				return fmt.Errorf("%s holds no Pinball Dreams Deluxe (%s missing)", filepath.Base(img), r)
 			}
 		}
 		return nil
 	}
 	return Validate(dir)
+}
+
+// HasSource tells whether Copy can import dir.
+func HasSource(dir string) bool { return CheckSource(dir) == nil }
+
+// Find returns the folder to import from what the player chose: the game's
+// folder or one above it, a CD image, a GOG installation or a GOG
+// installer. Packed files go to a new folder below temp, which cleanup
+// removes.
+func Find(chosen, temp string) (dir string, cleanup func(), err error) {
+	dir, cleanup, err = original.Find(chosen, temp, HasSource)
+	if errors.Is(err, original.ErrNotFound) {
+		if e := CheckSource(chosen); e != nil {
+			err = e // says what is missing
+		}
+	}
+	return dir, cleanup, err
 }
 
 // Copy copies Folders from source (a game folder or a GOG installation)
@@ -213,7 +232,7 @@ func stageFiles(source, stage string) error {
 			}
 		}
 	} else if img := Image(source); img != "" {
-		iso, err := OpenISO(img)
+		iso, err := original.OpenImage(img)
 		if err != nil {
 			return err
 		}

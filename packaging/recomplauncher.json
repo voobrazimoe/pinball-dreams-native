@@ -7,8 +7,8 @@
     {
       "id": "game",
       "role": "game",
-      "label": "Your Pinball Dreams Deluxe (GOG installation or CD folder)",
-      "help": "The GOG installation (the folder with game.gog) or the CD folder with DELUXE, DREAMS1 and DREAMS2. It is imported once into the launcher's data folder and never changed.",
+      "label": "Your Pinball Dreams, Dreams II or Dreams Deluxe",
+      "help": "The folder with the DOS game (PD.EXE or PD2.EXE), the Deluxe CD, the GOG installation or the GOG installer (setup_....exe). The game is imported once into the launcher's data folder and never changed.",
       "formats": [
         {
           "type": "folder"
