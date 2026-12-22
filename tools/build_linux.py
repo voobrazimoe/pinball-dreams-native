@@ -22,7 +22,7 @@ set -eu
 appdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 bin="$appdir/usr/bin/{NAME}"
 # Settings go beside this script (or beside the AppImage).
-export PF_PORTABLE_EXECUTABLE="$appdir/usr/lib/{LOADER}"
+export PF_PORTABLE_EXECUTABLE="$appdir/AppRun"
 if [ "${{PF_APPIMAGE_BUNDLED:-0}}" != 1 ]; then
  for host_ld in /lib64/{LOADER} /lib/x86_64-linux-gnu/{LOADER} /usr/lib/{LOADER}; do
   if [ -x "$host_ld" ] && listed=$("$host_ld" --list "$bin" 2>&1) && ! printf '%s' "$listed" | grep -q 'not found'; then
