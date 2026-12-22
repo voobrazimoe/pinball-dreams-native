@@ -26,7 +26,7 @@ any extracted records out of the repository.
   an address range. Valid scores and coordinates overlap those ranges.
 - `internal/dos/standalone.go` binds native state and collision handlers
   by name. Both the headless runner and the interactive engine use it.
-- `internal/engine/standalone.go` uses each edition's images, palettes,
+- `internal/engine/dos_selector.go` uses each edition's images, palettes,
   glyphs, captions and score block positions. The selector shares the
   host clock, audio device and child lifecycle with the rest of Dreams.
   It reloads scores after returning from a table. With `PD_MENU=off`,

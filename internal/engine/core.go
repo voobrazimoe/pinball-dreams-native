@@ -113,43 +113,16 @@ func (c *Core) Resume(ns int64) error {
 	return nil
 }
 func (c *Core) SetAction(a uint32, down bool) error { return c.e.SetAction(Action(a), down) }
-func (c *Core) Key(code uint8) {
-	if code == 0x1F && c.crt.Supported && c.e.Playing() {
-		next := (c.crt.Profile + 1) % uint32(len(options.CRTNames))
-		if err := c.crt.Save(next); err != nil {
-			c.notice.Show("COULD NOT SAVE CRT", c.now)
-		} else {
-			c.notice.Show("CRT "+options.CRTNames[next], c.now)
-		}
-		return
-	}
-	if code == 0x32 && c.e.Playing() {
-		// M cycles music and jingles, jingles only, effects only, as in
-		// Fantasies (in the high score entry it stays a letter)
-		m := c.e.Music().Next()
-		c.e.SetMusic(m)
-		if c.state != "" {
-			options.SaveMusic(c.state, c.seed, m)
-		}
-		c.notice.Show(m.Notice(), c.now)
-		return
-	}
-	before := c.e.Table()
-	c.e.Key(code)
-	if t := c.e.Table(); t != before {
-		saveTable(c.state, t)
-	}
-}
-func (c *Core) Release()             {}
-func (c *Core) PlungerDelta(d int32) { c.e.MouseMove(0, int(d)) }
+func (c *Core) Release()                            {}
+func (c *Core) PlungerDelta(d int32)                { c.e.MouseMove(0, int(d)) }
 
 // MouseDelta moves the menu's pointer; hosts that have both axes call it
 // instead of PlungerDelta.
 func (c *Core) MouseDelta(dx, dy int32) { c.e.MouseMove(int(dx), int(dy)) }
 func (c *Core) PlungerTarget(int32)     {}
 func (c *Core) PlungerFire()            { c.e.Click() }
-func (c *Core) SetCRTSupport(ok bool)   { c.crt.Supported = ok }
-func (c *Core) SetPresentation(bool)    {}
+
+func (c *Core) SetPresentation(bool) {}
 func (c *Core) Frame() *image.RGBA {
 	return c.notice.Over(&c.noticeFrame, c.e.Frame(), c.now)
 }
@@ -161,47 +134,4 @@ func (c *Core) Advance(ns int64, pcm func([]byte) error) error {
 func (c *Core) State() hostabi.State {
 	t, m, tb, quit := c.e.State()
 	return hostabi.State{Tick: t, Mode: m, Table: tb, Suspended: c.e.Suspended, Done: quit, MouseActive: c.e.InMenu() || c.e.MousePlunger(), CRT: c.displayCRT()}
-}
-
-// Gamepad: shoulders and triggers are the flippers, A or Down the plunger,
-// B or Y a nudge, Start the first player's game, Back Esc.
-func (c *Core) Gamepad(kind, a, b int) error {
-	if kind == 1 {
-		act := Left
-		if a == 5 {
-			act = Right
-		}
-		return c.e.SetAction(act, b > 8000)
-	}
-	if kind != 0 {
-		return nil
-	}
-	down := b != 0
-	switch a {
-	case 9, 15:
-		c.e.SetAction(Left, down)
-	case 10, 16:
-		c.e.SetAction(Right, down)
-	case 0, 12:
-		c.e.SetAction(Spring, down)
-	case 1, 3:
-		c.e.SetAction(Tilt, down)
-	case 6:
-		if down {
-			c.e.Key(0x3B)
-		}
-	case 4:
-		if down {
-			c.e.Key(0x01)
-		}
-	}
-	return nil
-}
-
-// displayCRT is the saved profile where the host draws CRT, else off.
-func (c *Core) displayCRT() uint32 {
-	if !c.crt.Supported {
-		return 0
-	}
-	return c.crt.Profile
 }

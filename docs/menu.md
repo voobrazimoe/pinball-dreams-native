@@ -14,8 +14,10 @@ The game directory stays read-only. See [runtime data](recomp.md#runtime-data-an
 | `internal/deluxe/selector.go` | Hotspots, high scores, ticker and idle display |
 | `internal/deluxe/options.go` | F10, key definitions, OK and cancel, 13-byte save and launcher callback |
 | `internal/deluxe/history.go` | F9, five languages, four indexes, list and article rendering |
-| `internal/engine/menu.go` | Clip playback, table launch, return to selector and host mouse input |
-| `internal/engine/intro.go` | Opening slide show and CD audio |
+| `internal/engine/deluxe.go` | Table launch and return to selector |
+| `internal/engine/clips.go` | Clip playback |
+| `internal/engine/input.go` | Host keys, mouse and gamepad |
+| `internal/engine/deluxe_intro.go` | Opening slide show and CD audio |
 
 The engine accepts DOS program names as dispatch keys. The selector
 passes the same digits as the original and never starts a DOS process.

@@ -331,7 +331,7 @@ exec of DDFLIPLY.EXE with 1-8 shows that table's FLI (internal/fli decodes
 it into the menu's mode 13h screen at the clip's own speed), and with 0 the
 intro (SPIN21ST, INTRO_P1..P3). A key or a click skips the rest.
 
-`internal/engine/intro.go` replaces DDPCINTR entirely. It displays the
+`internal/engine/deluxe_intro.go` replaces DDPCINTR entirely. It displays the
 four VGA pictures with 32-step fades, holds the first three for 216,
 216 and 144 ticks and waits on the last for CD track 2 or 3. A key or
 click ends the show with a fade. Without OGG tracks it runs silently.

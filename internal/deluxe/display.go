@@ -18,10 +18,7 @@ func (m *menu) modeX() {
 }
 
 func (m *menu) blit(start int, pixels []byte) {
-	for i, b := range pixels {
-		a := start + i
-		m.VGA.Planes[a&3][a>>2] = b
-	}
+	m.VGA.Draw(start, pixels)
 }
 
 // A fade updates the DAC after each host tick. The last visible step

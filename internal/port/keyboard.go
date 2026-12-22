@@ -46,3 +46,53 @@ func (b *Ball) keyboardInterrupt() {
 		b.wb(off, b.rb(off)&^mask)
 	}
 }
+
+// keyDown reports a key_state bit through xlat, as the original tests do.
+func (b *Ball) keyBit(k uint16) bool {
+	c := b.c
+	c.BX = b.v.keyState
+	c.AX = k
+	c.SetAL(b.rb(c.BX + uint16(c.AL())))
+	return c.AH()&c.AL() != 0
+}
+
+// clearKeyboardState waits until no key is down. The original waits in a
+// loop without frames for the keyboard interrupt to see the keys go up;
+// here a frame runs in each turn, so the host can release them.
+func (b *Ball) clearKeyboardState() {
+	c, v := b.c, &b.v
+	for {
+		up := true
+		for i := uint16(0); i < 0x20; i++ {
+			if b.rb(v.keyState+i) != 0 {
+				up = false
+				break
+			}
+		}
+		if up {
+			c.ZF = true
+			return
+		}
+		b.call("wait_vsync")
+	}
+}
+
+// keyDown reports whether the key of key table entry at kv (scan index
+// in the low byte, mask in the high byte) is down, like xlat and test.
+func (b *Ball) keyDown(kv uint16) bool {
+	c, v := b.c, &b.v
+	c.BX = v.keyState
+	c.AX = b.rw(kv)
+	c.SetAL(b.rb(c.BX + uint16(c.AL())))
+	return c.AH()&c.AL() != 0
+}
+
+// escPressed is the Esc test of the play loops (key_state bit 1 of the
+// first byte, through xlat).
+func (b *Ball) escPressed() bool {
+	c := b.c
+	c.BX = b.v.keyState
+	c.AX = 0x200
+	c.SetAL(b.rb(c.BX + uint16(c.AL())))
+	return c.AH()&c.AL() != 0
+}

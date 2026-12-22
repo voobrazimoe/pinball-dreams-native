@@ -152,3 +152,8 @@ func (b *Ball) drawPanelGlyph() {
 		}
 	}
 }
+
+func (b *Ball) waitFrames(n uint16) {
+	b.c.AX = n
+	b.call("wait_frames")
+}

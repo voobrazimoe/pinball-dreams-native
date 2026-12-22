@@ -9,11 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"pinballdreams/build/gen/pd"
-	"pinballdreams/build/gen/pd2"
 	"pinballdreams/internal/deluxe"
-	"pinballdreams/internal/dos"
-	"pinballdreams/internal/x86"
+	"pinballdreams/internal/tables"
 )
 
 const (
@@ -33,8 +30,8 @@ func gameDir(t *testing.T) string {
 
 func tablePrograms() Programs {
 	return Programs{
-		PD:  dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup},
-		PD2: dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup},
+		PD:  tables.PD(),
+		PD2: tables.PD2(),
 	}
 }
 

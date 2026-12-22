@@ -97,9 +97,7 @@ func (e *Engine) selectDOS(m *dos.Machine, path, song string, id int, pages [2][
 		if page == 1 {
 			drawScores(s, pic, dosScores(m, id))
 		}
-		for i, b := range pic {
-			v.Planes[i&3][i>>2] = b
-		}
+		v.Draw(0, pic)
 		palette := s.Palette[page*768:]
 		level := func(n int) {
 			for i, x := range palette[:720] {
@@ -117,25 +115,23 @@ func (e *Engine) selectDOS(m *dos.Machine, path, song string, id int, pages [2][
 			if tick >= 32 && (tick-32)%258 == 0 {
 				drawCaption(s, pic, captions[line])
 				line = (line + 1) % len(captions)
-				for i, b := range pic[189*320 : 199*320] {
-					v.Planes[i&3][189*80+(i>>2)] = b
-				}
+				v.Draw(189*320, pic[189*320:199*320])
 			}
 			m.NextFrame()
-			if key(0x44) {
+			if key(keyF10) {
 				e.dosOptions(m, key)
 				settingsOpened = true
 				break
 			}
 			for i := range 4 {
-				if key(0x3b + byte(i)) {
+				if key(keyF1 + byte(i)) {
 					selected = i
 				}
 			}
-			if key(1) {
+			if key(keyEsc) {
 				return nil
 			}
-			if selected >= 0 || key(0x39) {
+			if selected >= 0 || key(keySpace) {
 				break
 			}
 		}

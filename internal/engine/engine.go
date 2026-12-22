@@ -7,23 +7,15 @@ package engine
 import (
 	"errors"
 	"fmt"
-	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/cdaudio"
-	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"image"
 	"os"
+
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/cdaudio"
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 
 	"pinballdreams/internal/assets"
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/port"
-)
-
-type Action uint32
-
-const (
-	Left Action = iota
-	Right
-	Spring
-	Tilt
 )
 
 // Modes reported to hosts, the same numbers as the Fantasies hosts use.
@@ -38,10 +30,6 @@ const (
 	TableCount  = 8
 	TickHz      = 70.086 // VGA 400-line refresh; the driver's timer follows it
 	SampleRate  = 48000
-	// keyPulseTick is how many frames a key press from Key stays down. The
-	// high score entry reads the keys every 6 frames, so a shorter press
-	// can be missed.
-	keyPulseTick = 8
 )
 
 // Programs are the two executables; a build provides them (the translated
@@ -235,37 +223,6 @@ func (e *Engine) step() {
 	e.samples = total
 }
 
-// render draws the frame with one row per line of video memory: the
-// tables' 200 lines doubled to 400 scanlines come out as 320x200, the
-// menu's 400 real lines as 320x400, the high resolution option as 320x350,
-// the history pages (VESA mode 101h) as 640x480.
-func (e *Engine) render() {
-	v := e.m.VGA
-	n := v.Scanlines()
-	if n <= 0 || n > 600 {
-		return
-	}
-	w := v.Width()
-	if e.scan == nil || e.scan.Rect.Dy() != n || e.scan.Rect.Dx() != w {
-		e.scan = image.NewRGBA(image.Rect(0, 0, w, n))
-	}
-	v.Render(e.scan)
-	if m := &e.m.Mouse; m.Present && m.Shown >= 0 && w == 640 {
-		drawPointer(e.scan, m.X, m.Y)
-	}
-	r := max(v.Repeat(), 1)
-	if r == 1 {
-		e.img = e.scan
-		return
-	}
-	if e.img == nil || e.img == e.scan || e.img.Rect.Dy() != n/r || e.img.Rect.Dx() != w {
-		e.img = image.NewRGBA(image.Rect(0, 0, w, n/r))
-	}
-	for y := 0; y < n/r; y++ {
-		copy(e.img.Pix[y*e.img.Stride:(y+1)*e.img.Stride], e.scan.Pix[y*r*e.scan.Stride:])
-	}
-}
-
 // Advance runs the frames due at ns and hands their sound to sink.
 func (e *Engine) Advance(ns int64, sink func([]byte)) {
 	e.now = ns
@@ -297,99 +254,6 @@ func (e *Engine) next() int64 {
 	return e.start + int64(float64(e.ticks+1)*1e9/TickHz)
 }
 
-// Frame is the last rendered frame; it is reused by the next Advance.
-func (e *Engine) Frame() *image.RGBA { return e.img }
-
-// SetAction holds or releases a logical control. The game tests the keys
-// its options name (DDPCOPTN.BIN, defaults Shift, Shift, Space, Down; the
-// shipped file sets both Ctrl keys for the flippers), so the action sets the
-// key_state bit of the binding the game has loaded, whatever key that is.
-func (e *Engine) SetAction(a Action, down bool) error {
-	if e.intro {
-		return nil
-	}
-	var binding string
-	if e.InMenu() {
-		// the menu moves its pointer with the cursor keys: the left
-		// flipper up, the right flipper and the spring down; at the top
-		// or bottom edge the menu scrolls
-		switch a {
-		case Left:
-			e.m.SetKey(0xC8, down)
-		case Right, Spring:
-			e.m.SetKey(0xD0, down)
-		case Tilt:
-			// Space: a key for the options' key definition
-			e.m.SetKey(0x39, down)
-		}
-		return nil
-	}
-	switch a {
-	case Left:
-		binding = "key_left_flipper"
-	case Right:
-		binding = "key_right_flipper"
-	case Spring:
-		binding = "key_plunger"
-	case Tilt:
-		binding = "key_nudge"
-		if e.ended {
-			return nil
-		}
-		if down {
-			e.nudgeDown, e.nudgeUp, e.nudgeHeld = e.ticks, 0, true
-		} else if e.nudgeHeld && e.ticks < e.nudgeDown+keyPulseTick {
-			e.nudgeUp = e.nudgeDown + keyPulseTick
-			return nil
-		} else {
-			e.nudgeHeld = false
-		}
-	default:
-		return errors.New("unknown action")
-	}
-	if !e.ended {
-		e.m.SetBinding(binding, down)
-	}
-	return nil
-}
-
-// Key presses a DOS make code for a few frames (F1-F4, Esc, letters).
-// Tab switches to the next table, on the host's clock of the last Advance.
-func (e *Engine) Key(code uint8) {
-	if code == 0x0F && e.menu == nil {
-		next := (e.table + 1) % TableCount
-		if e.m.Selector != nil {
-			next = (e.table/4)*4 + (e.table+1)%4
-		}
-		e.SetTable(next, e.now)
-		return
-	}
-	if code == 0x1C && !e.ended && e.m != e.menu {
-		// Enter, as in Fantasies: starts a game for one player in the
-		// attract mode (F1) and takes the letter in the high score entry
-		// (the nudge key)
-		switch e.m.DataByte("game_state") & 0x0F {
-		case 2:
-			code = 0x3B
-		case 7:
-			code = e.m.BindingCode("key_nudge")
-		}
-	}
-	if e.ended {
-		return
-	}
-	if e.intro {
-		e.skipIntro = true
-		return
-	}
-	if e.clip {
-		e.skipClip = true
-		return
-	}
-	e.m.SetKey(code, true)
-	e.pulses[code] = keyPulseTick
-}
-
 // State reports the tick, a host mode and the table.
 func (e *Engine) State() (tick uint64, mode uint32, table uint32, quit bool) {
 	if e.ended {
@@ -418,43 +282,6 @@ func (e *Engine) State() (tick uint64, mode uint32, table uint32, quit bool) {
 	return e.ticks, mode, uint32(e.table), false
 }
 
-// pointer is the mouse driver's own cursor, drawn over the 640-pixel
-// screens (the history lists show it with int 33h AX=1): '#' white,
-// '.' black.
-var pointer = []string{
-	".",
-	"..",
-	".#.",
-	".##.",
-	".###.",
-	".####.",
-	".#####.",
-	".######.",
-	".#######.",
-	".####....",
-	".#..#.",
-	"..  .#.",
-	"     .#.",
-	"      ..",
-}
-
-func drawPointer(img *image.RGBA, px, py int) {
-	for dy, row := range pointer {
-		for dx, ch := range row {
-			x, y := px+dx, py+dy
-			if ch == ' ' || !(image.Point{x, y}.In(img.Rect)) {
-				continue
-			}
-			v := uint8(0)
-			if ch == '#' {
-				v = 0xFF
-			}
-			i := img.PixOffset(x, y)
-			img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = v, v, v, 0xFF
-		}
-	}
-}
-
 // Playing reports whether a table is in play: not the menu, the attract
 // mode or the high score entry, where S is a letter.
 func (e *Engine) Playing() bool {
@@ -466,44 +293,4 @@ func (e *Engine) Playing() bool {
 	}
 	st := e.m.DataByte("game_state") & 0x0F
 	return st != 2 && st != 7
-}
-
-// Music is the M mode.
-func (e *Engine) Music() music.Mode { return e.music }
-
-// SetMusic sets the M mode.
-func (e *Engine) SetMusic(m music.Mode) { e.music = m }
-
-// applyMusic hands the M mode to the sound driver.
-func (e *Engine) applyMusic() {
-	e.m.Sound.MusicOff = !e.music.Background()
-	e.m.Sound.Mute = !e.music.JinglesOn()
-}
-
-// readOptions sees a table read DDPCOPTN.BIN. Its music option "off" would
-// stop PD.EXE from asking for any music, jingles too, so the table always
-// reads "on" and the option picks the M mode instead: off is effects only;
-// on brings the music back if it was.
-func (e *Engine) readOptions(name string, data []byte) {
-	if name != "DDPCOPTN.BIN" || len(data) < 2 {
-		return
-	}
-	switch data[1] {
-	case 2:
-		e.music = music.Effects
-	case 1:
-		if e.music == music.Effects {
-			e.music = music.All
-		}
-	}
-	data[1] = 1
-}
-
-// mix adds b's 16-bit samples onto a's, clipped.
-func mix(a, b []byte) {
-	for i := 0; i+1 < len(a) && i+1 < len(b); i += 2 {
-		v := int(int16(uint16(a[i])|uint16(a[i+1])<<8)) + int(int16(uint16(b[i])|uint16(b[i+1])<<8))
-		v = max(-32768, min(32767, v))
-		a[i], a[i+1] = byte(v), byte(v>>8)
-	}
 }

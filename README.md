@@ -91,6 +91,7 @@ Names and comments live in the hints (`name SEG:OFF label ; comment`,
 `var OFF name ; comment`; see the docstring of `tools/dis16.py`). The
 generated source uses them and still rebuilds byte for byte.
 
+- `docs/architecture.md`: where each feature lives in the code.
 - `docs/formats.md`: the game's data files (`tools/pdfiles.py`).
 - `docs/mechanics.md`: ball physics, flippers, special cells, objects.
 - `docs/oracle.md`: the original game run headless as the reference for the port.

@@ -18,11 +18,9 @@ import (
 	"strconv"
 	"strings"
 
-	"pinballdreams/build/gen/pd"
-	"pinballdreams/build/gen/pd2"
 	"pinballdreams/internal/dos"
 	"pinballdreams/internal/port"
-	"pinballdreams/internal/x86"
+	"pinballdreams/internal/tables"
 )
 
 type key struct {
@@ -41,9 +39,9 @@ func main() {
 	wav := flag.String("wav", "", "also play the sound driver and write it as a 48 kHz WAV")
 	ported := flag.Bool("port", false, "run the hand-written routines (internal/port) instead of the translated ones")
 	flag.Parse()
-	prog := dos.Program{New: func(c *x86.CPU) { pd.New(c) }, Names: pd.Names, Vars: pd.Vars, DataSeg: pd.DataSegment, Segs: pd.Segs, Setup: pd.Setup}
+	prog := tables.PD()
 	if strings.EqualFold(strings.TrimSuffix(filepath.Base(*exe), filepath.Ext(*exe)), "PD2") {
-		prog = dos.Program{New: func(c *x86.CPU) { pd2.New(c) }, Names: pd2.Names, Vars: pd2.Vars, DataSeg: pd2.DataSegment, Segs: pd2.Segs, Setup: pd2.Setup}
+		prog = tables.PD2()
 	}
 	var ks []key
 	for _, k := range strings.Split(*keys, ",") {

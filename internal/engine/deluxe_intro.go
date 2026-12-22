@@ -64,9 +64,7 @@ func (e *Engine) playIntro(menu *dos.Machine, dir, arg string) {
 		}
 	}
 	for i, s := range introSlides {
-		for j, px := range pictures[i] {
-			v.Planes[j&3][j>>2] = px
-		}
+		v.Draw(0, pictures[i])
 		pal := colors[i*assets.PaletteSize:][:assets.PaletteSize]
 		// Palette changes take effect after retrace. The brightest step
 		// of the original fade is 31/32, including during the hold.

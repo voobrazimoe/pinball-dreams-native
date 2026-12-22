@@ -1,88 +1,5 @@
 package port
 
-// Pause, the quit question and the high score entry. In PD.EXE the pause
-// and the quit question wait for keys in a loop without frames, and the
-// high score entry waits the same way for the sound driver to take its
-// jingle. On DOS the timer interrupt and the keyboard interrupt end those
-// loops; here nothing would, and the host would hang. As in the Fantasies
-// frontend, the game keeps running frames while it waits: these ports
-// wait a frame (wait_vsync) in each turn of those loops and otherwise do
-// what the original does.
-
-// keyDown reports a key_state bit through xlat, as the original tests do.
-func (b *Ball) keyBit(k uint16) bool {
-	c := b.c
-	c.BX = b.v.keyState
-	c.AX = k
-	c.SetAL(b.rb(c.BX + uint16(c.AL())))
-	return c.AH()&c.AL() != 0
-}
-
-func (b *Ball) soundVolume(cx uint16) {
-	c := b.c
-	c.SetAL(6)
-	c.CX = cx
-	c.Int(0x66)
-}
-
-// statePause (game state 8, entered by ball_frame on P): the music goes
-// quiet and the pause text stays until a key is pressed; Esc asks to
-// quit.
-func (b *Ball) statePause() {
-	c, v := b.c, &b.v
-	b.call("clear_keyboard_state")
-	b.soundVolume(1)
-	for {
-		c.DI = v.pauseText
-		b.call("show_text")
-		if b.keyBit(0x200) {
-			b.call("confirm_quit")
-			if c.CF {
-				b.call("sound_driver_unload")
-				b.ww(v.gameState, 0)
-				return
-			}
-		}
-		any := false
-		for i := uint16(0); i < 16; i += 2 {
-			if b.rw(v.keyState+i) != 0 {
-				any = true
-			}
-		}
-		if any {
-			break
-		}
-		b.call("wait_vsync")
-	}
-	b.call("clear_keyboard_state")
-	b.ww(v.gameState, 5)
-	b.soundVolume(0x100)
-}
-
-// confirmQuit shows the quit question and waits for Y (CF set) or N (CF
-// clear, the text is cleared and the quit request dropped).
-func (b *Ball) confirmQuit() {
-	c, v := b.c, &b.v
-	c.DI = v.quitText
-	b.call("show_text")
-	for {
-		if b.keyBit(0x2002) {
-			b.call("clear_keyboard_state")
-			c.CF = true
-			return
-		}
-		if b.keyBit(0x206) {
-			b.call("clear_keyboard_state")
-			c.DI = v.blankText
-			b.call("show_text")
-			b.wb(v.quitRequest, 0)
-			c.CF = false
-			return
-		}
-		b.call("wait_vsync")
-	}
-}
-
 // enterHighScore takes the score of player record SI (6 BCD bytes, low
 // first) into entry_score (high first) and enters it in the high scores.
 func (b *Ball) enterHighScore() {
@@ -242,27 +159,6 @@ func (b *Ball) enterInitials() {
 	}
 }
 
-// clearKeyboardState waits until no key is down. The original waits in a
-// loop without frames for the keyboard interrupt to see the keys go up;
-// here a frame runs in each turn, so the host can release them.
-func (b *Ball) clearKeyboardState() {
-	c, v := b.c, &b.v
-	for {
-		up := true
-		for i := uint16(0); i < 0x20; i++ {
-			if b.rb(v.keyState+i) != 0 {
-				up = false
-				break
-			}
-		}
-		if up {
-			c.ZF = true
-			return
-		}
-		b.call("wait_vsync")
-	}
-}
-
 // scanLetters are the set 1 make codes of A-Z and 0-9.
 var scanLetters = map[uint8]byte{
 	0x1E: 'A', 0x30: 'B', 0x2E: 'C', 0x20: 'D', 0x12: 'E', 0x21: 'F', 0x22: 'G',
@@ -289,4 +185,72 @@ func (b *Ball) typedLetter() bool {
 		}
 	}
 	return false
+}
+
+// checkHighScores runs the high score entry for each player, first to
+// last.
+func (b *Ball) checkHighScores() {
+	c, v := b.c, &b.v
+	b.wb(v.newHighScore, 0)
+	c.BX = v.playerRecords
+	c.CX = uint16(b.rb(v.lastPlayer)) + 1
+	for {
+		c.DX = uint16(b.rb(v.lastPlayer)) + 1 - c.CX
+		c.SI = b.rw(c.BX + c.DX<<1)
+		c.Add16(c.SI, 0, false)
+		c.SetDL(c.Add8(c.DL(), 0x31, false))
+		b.wb(v.hiscoreDigit, c.DL())
+		b.call("enter_high_score")
+		if c.CX--; c.CX == 0 {
+			return
+		}
+	}
+}
+
+// hiscoreTexts writes the 4 high scores of this table (9-byte records:
+// 3 initials and a 6-byte BCD score, high byte first) into their panel
+// texts, leading zeros blank, a zero score as a single 0.
+func (b *Ball) hiscoreTexts() {
+	c, v := b.c, &b.v
+	c.AX = c.DS
+	c.ES = c.AX
+	c.SetAL(b.rb(v.tableNumber))
+	c.SetDL(0x24)
+	c.AX = uint16(c.AL()) * uint16(c.DL())
+	c.SI = v.hiscoreTable + c.AX
+	for i := uint16(0); i < 4; i++ {
+		c.DI = v.hiscoreText + i*0x15
+		for c.CX = 3; c.CX != 0; c.CX-- {
+			b.wb(c.DI, b.rb(c.SI))
+			c.SI++
+			c.DI++
+		}
+		c.DI += 2
+		c.SetAH(0)
+		for c.CX = 6; c.CX != 0; c.CX-- {
+			c.SetAL(b.rb(c.SI))
+			c.SetDL(c.AL() >> 4)
+			c.SetAL(c.AL() & 0x0F)
+			c.SetAH(c.AH() | c.DL())
+			if c.AH() == 0 {
+				c.SetDL(0x20)
+			} else {
+				c.SetDL(c.DL() + 0x30)
+			}
+			b.wb(c.DI, c.DL())
+			c.DI++
+			c.SetAH(c.AH() | c.AL())
+			if c.AH() == 0 {
+				c.SetAL(0x20)
+			} else {
+				c.SetAL(c.AL() + 0x30)
+			}
+			b.wb(c.DI, c.AL())
+			c.DI++
+			c.SI++
+		}
+		if b.rb(c.SI-1)&0x0F == 0 {
+			b.wb(c.DI-1, 0x30)
+		}
+	}
 }

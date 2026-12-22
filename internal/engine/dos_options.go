@@ -117,9 +117,7 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 			hint, ink = "COULD NOT SAVE", 4
 		}
 		drawOptionText(m, pixels[:], 16, dosHelpY+2*dosHelpSpacing, ink, hint)
-		for i, b := range pixels {
-			v.Planes[i&3][i>>2] = b
-		}
+		v.Draw(0, pixels[:])
 	}
 	save := func() error {
 		for j, r := range rows {
@@ -169,7 +167,7 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 				failed = true
 				break
 			}
-			m.SetKey(0x01, false)
+			m.SetKey(keyEsc, false)
 			saved = true
 			return
 		default:

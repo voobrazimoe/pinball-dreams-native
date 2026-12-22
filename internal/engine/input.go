@@ -1,0 +1,237 @@
+package engine
+
+import "errors"
+
+// Action is a logical control, whatever key or button works it.
+type Action uint32
+
+const (
+	Left Action = iota
+	Right
+	Spring
+	Tilt
+)
+
+// keyPulseTick is how many frames a key press from Key stays down. The
+// high score entry reads the keys every 6 frames, so a shorter press
+// can be missed.
+const keyPulseTick = 8
+
+// DOS make codes of the keys the engine itself uses.
+const (
+	keyEsc   = 0x01
+	keyTab   = 0x0F
+	keyEnter = 0x1C
+	keyS     = 0x1F
+	keyM     = 0x32
+	keySpace = 0x39
+	keyF1    = 0x3B
+	keyF10   = 0x44
+	keyUp    = 0xC8
+	keyDown  = 0xD0
+)
+
+// SetAction holds or releases a logical control. The game tests the keys
+// its options name (DDPCOPTN.BIN, defaults Shift, Shift, Space, Down; the
+// shipped file sets both Ctrl keys for the flippers), so the action sets the
+// key_state bit of the binding the game has loaded, whatever key that is.
+func (e *Engine) SetAction(a Action, down bool) error {
+	if e.intro {
+		return nil
+	}
+	var binding string
+	if e.InMenu() {
+		// the menu moves its pointer with the cursor keys: the left
+		// flipper up, the right flipper and the spring down; at the top
+		// or bottom edge the menu scrolls
+		switch a {
+		case Left:
+			e.m.SetKey(keyUp, down)
+		case Right, Spring:
+			e.m.SetKey(keyDown, down)
+		case Tilt:
+			// Space: a key for the options' key definition
+			e.m.SetKey(keySpace, down)
+		}
+		return nil
+	}
+	switch a {
+	case Left:
+		binding = "key_left_flipper"
+	case Right:
+		binding = "key_right_flipper"
+	case Spring:
+		binding = "key_plunger"
+	case Tilt:
+		binding = "key_nudge"
+		if e.ended {
+			return nil
+		}
+		if down {
+			e.nudgeDown, e.nudgeUp, e.nudgeHeld = e.ticks, 0, true
+		} else if e.nudgeHeld && e.ticks < e.nudgeDown+keyPulseTick {
+			e.nudgeUp = e.nudgeDown + keyPulseTick
+			return nil
+		} else {
+			e.nudgeHeld = false
+		}
+	default:
+		return errors.New("unknown action")
+	}
+	if !e.ended {
+		e.m.SetBinding(binding, down)
+	}
+	return nil
+}
+
+// Key presses a DOS make code for a few frames (F1-F4, Esc, letters).
+// Tab switches to the next table, on the host's clock of the last Advance.
+func (e *Engine) Key(code uint8) {
+	if code == keyTab && e.menu == nil {
+		next := (e.table + 1) % TableCount
+		if e.m.Selector != nil {
+			next = (e.table/4)*4 + (e.table+1)%4
+		}
+		e.SetTable(next, e.now)
+		return
+	}
+	if code == keyEnter && !e.ended && e.m != e.menu {
+		// Enter, as in Fantasies: starts a game for one player in the
+		// attract mode (F1) and takes the letter in the high score entry
+		// (the nudge key)
+		switch e.m.DataByte("game_state") & 0x0F {
+		case 2:
+			code = keyF1
+		case 7:
+			code = e.m.BindingCode("key_nudge")
+		}
+	}
+	if e.ended {
+		return
+	}
+	if e.intro {
+		e.skipIntro = true
+		return
+	}
+	if e.clip {
+		e.skipClip = true
+		return
+	}
+	e.m.SetKey(code, true)
+	e.pulses[code] = keyPulseTick
+}
+
+// Key is a key press from the host: S and M work during play, the rest goes
+// to the game.
+func (c *Core) Key(code uint8) {
+	switch {
+	case code == keyS && c.crt.Supported && c.e.Playing():
+		c.cycleCRT()
+		return
+	case code == keyM && c.e.Playing():
+		c.cycleMusic()
+		return
+	}
+	before := c.e.Table()
+	c.e.Key(code)
+	if t := c.e.Table(); t != before {
+		saveTable(c.state, t)
+	}
+}
+
+// Gamepad: shoulders and triggers are the flippers, A or Down the plunger,
+// B or Y a nudge, Start the first player's game, Back Esc.
+func (c *Core) Gamepad(kind, a, b int) error {
+	if kind == 1 {
+		act := Left
+		if a == 5 {
+			act = Right
+		}
+		return c.e.SetAction(act, b > 8000)
+	}
+	if kind != 0 {
+		return nil
+	}
+	down := b != 0
+	switch a {
+	case 9, 15:
+		c.e.SetAction(Left, down)
+	case 10, 16:
+		c.e.SetAction(Right, down)
+	case 0, 12:
+		c.e.SetAction(Spring, down)
+	case 1, 3:
+		c.e.SetAction(Tilt, down)
+	case 6:
+		if down {
+			c.e.Key(keyF1)
+		}
+	case 4:
+		if down {
+			c.e.Key(keyEsc)
+		}
+	}
+	return nil
+}
+
+// MouseMove moves the menu's pointer on both axes; the menu
+// scrolls when the pointer reaches the top or bottom edge.
+func (e *Engine) MouseMove(dx, dy int) {
+	switch {
+	case e.InMenu():
+		e.m.Mouse.Move(dx, dy)
+	case dy != 0 && e.MousePlunger():
+		// pulling the mouse back pulls the plunger, as in Fantasies
+		e.mousePull = max(0, min(mousePullMax, e.mousePull+dy))
+		e.mouseHeld = true
+	}
+}
+
+// Click presses the menu's left mouse button for a few frames.
+func (e *Engine) Click() {
+	if e.clip {
+		e.skipClip = true
+		return
+	}
+	if e.intro {
+		e.Key(keySpace) // the intro ends on any key
+		return
+	}
+	switch {
+	case e.InMenu():
+		e.m.Mouse.Buttons |= 1
+		e.clickFrames = keyPulseTick
+	case e.MousePlunger():
+		// a click lets the plunger go
+		e.mousePull = 0
+	}
+}
+
+// mousePullMax caps how far back the mouse counts (host counts), so that
+// a short move forward lets the plunger go.
+const mousePullMax = 64
+
+// MousePlunger tells whether the mouse works the plunger now: a ball
+// waits in the plunger lane (game state 3).
+func (e *Engine) MousePlunger() bool {
+	return !e.ended && e.m != e.menu && e.m.DataByte("game_state")&0x0F == 3
+}
+
+// mousePlunger holds the plunger key while the mouse is pulled back, as
+// Fantasies does: the game pulls a step a frame while the key is down (the
+// mouse cannot pull faster) and shoots when it goes up, on a click or when
+// the mouse goes forward again.
+func (e *Engine) mousePlunger() {
+	if !e.mouseHeld {
+		return
+	}
+	if !e.MousePlunger() {
+		e.mouseHeld, e.mousePull = false, 0
+		return
+	}
+	down := e.mousePull > 0
+	e.m.SetBinding("key_plunger", down)
+	if !down {
+		e.mouseHeld = false
+	}
+}

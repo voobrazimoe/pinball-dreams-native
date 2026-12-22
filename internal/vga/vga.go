@@ -363,3 +363,12 @@ func (v *VGA) render12(img *image.RGBA) {
 		}
 	}
 }
+
+// Draw writes linear 8-bit pixels at screen offset start in the unchained
+// 320-pixel modes, where the four planes hold neighbouring pixels.
+func (v *VGA) Draw(start int, pixels []byte) {
+	for i, c := range pixels {
+		a := start + i
+		v.Planes[a&3][a>>2] = c
+	}
+}

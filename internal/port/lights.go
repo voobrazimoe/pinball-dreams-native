@@ -152,3 +152,23 @@ func (b *Ball) randomLightFlash() {
 	}
 	b.wb(v.randomFlash, 0)
 }
+
+// lightGroupsClearAll switches every light of the light groups off for
+// all players and stops their flashing.
+func (b *Ball) lightGroupsClearAll() {
+	c, v := b.c, &b.v
+	for c.BX = b.rw(v.lightGroups); ; {
+		c.AX = b.rw(c.BX)
+		c.BX += 2
+		if int16(c.AX) < 0 {
+			return
+		}
+		for c.SI = b.rw(c.AX); ; c.SI = b.rw(c.SI + 6) {
+			b.wb(c.SI, b.rb(c.SI)&0xFD)
+			b.wb(c.SI+1, 0)
+			if b.rw(c.SI+6) == 0 {
+				break
+			}
+		}
+	}
+}

@@ -115,9 +115,7 @@ func (e *Engine) playDOSIntro(m *dos.Machine, intro *dosIntro, id int) {
 		return true
 	}
 	for i, slide := range intro.slides {
-		for j, px := range intro.pictures[i] {
-			v.Planes[j&3][j>>2] = px
-		}
+		v.Draw(0, intro.pictures[i])
 		level := func(step int) bool {
 			for j, x := range intro.palettes[i] {
 				v.DAC[j/3][j%3] = byte(int(x)*step/16) & 63

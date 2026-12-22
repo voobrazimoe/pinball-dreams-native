@@ -226,3 +226,15 @@ func (b *Ball) drawRuns(slot uint16, dst, stride int) {
 		}
 	}
 }
+
+// ballSprite shows (on) or hides the ball sprite.
+func (b *Ball) ballSpriteOn(on bool) {
+	v := &b.v
+	if on {
+		b.ww(v.ballSprite, b.rw(v.ballSprite)|1)
+		b.wb(v.spriteFlags, b.rb(v.spriteFlags)|3)
+		return
+	}
+	b.ww(v.ballSprite, b.rw(v.ballSprite)&0xFFFE)
+	b.wb(v.spriteFlags, b.rb(v.spriteFlags)&0xFE|2)
+}

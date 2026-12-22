@@ -11,8 +11,9 @@ import (
 	"pinballdreams/internal/x86"
 )
 
-// Ball is the physics state of one program, read and written in place in
-// the game's data segment.
+// Ball is the state of one table program, read and written in place in the
+// game's data segment. Every ported routine is a method of it; the names in
+// Routines tie them to the hints.
 type Ball struct {
 	extendedKey bool
 	dreams2     bool // PD2 uses a full palette and two detail layers on every table
@@ -595,3 +596,9 @@ func (b *Ball) rb(a uint16) uint8     { return b.c.RB(b.ds, a) }
 func (b *Ball) rw(a uint16) uint16    { return b.c.RW(b.ds, a) }
 func (b *Ball) wb(a uint16, v uint8)  { b.c.WB(b.ds, a, v) }
 func (b *Ball) ww(a uint16, v uint16) { b.c.WW(b.ds, a, v) }
+
+func (b *Ball) copy8(dst, src uint16) {
+	for i := uint16(0); i < 8; i += 2 {
+		b.ww(dst+i, b.rw(src+i))
+	}
+}
