@@ -99,3 +99,12 @@ generated source uses them and still rebuilds byte for byte.
 - `docs/menu.md`: the Deluxe menu, intro and FLI player programs.
 - `docs/table-scripts.md`: how the tables' rules are stored and run
   (`tools/pdtables.py` prints them from your copy into `build/`).
+
+## License and game data
+
+Native code and project-authored material are released under the
+[MIT License](LICENSE), copyright (c) 2026 voobrazimoe.
+
+Pinball Dreams itself is not relicensed. The original game's data, artwork,
+music and trademarks are not covered by the MIT license, and this project
+claims no ownership of them.
