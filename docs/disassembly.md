@@ -1,0 +1,29 @@
+# Disassembly
+
+How the original programs were taken apart. The assembly source is made from
+your own copy each time, into `build/`, and never goes into the repository.
+
+`tools/dis16.py` turns a 16-bit DOS program into NASM source that
+assembles back to the same bytes; `tools/build16.py` assembles it, puts the
+MZ header back and compares the result with the original.
+
+    python3 tools/dis16.py game/DREAMS1/PD.EXE build
+    python3 tools/build16.py build/PD game/DREAMS1/PD.EXE
+    python3 tools/dis16.py game/DREAMS2/PD2.EXE build
+    python3 tools/build16.py build/PD2 game/DREAMS2/PD2.EXE
+
+Needs Python 3 with `capstone` (`pip install capstone`) and NASM.
+
+`game/` is the unpacked CD (`python3 tools/isox.py game.gog game`): the
+GOG release's `game.gog` is an ISO 9660
+image (MODE2/2352).
+
+State: PD.EXE and PD2.EXE rebuild byte for byte. Code is found by following
+control flow from the entry point, through jump tables and from the entry
+points in `hints/` (`tools/gaps.py` lists what is not reached and suggests
+entries). All code of the code segment is reached; what is left there is
+data: strings, small tables and padding.
+
+Names and comments live in the hints (`name SEG:OFF label ; comment`,
+`var OFF name ; comment`; see the docstring of `tools/dis16.py`). The
+generated source uses them and still rebuilds byte for byte.

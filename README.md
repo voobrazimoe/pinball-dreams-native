@@ -1,110 +1,135 @@
-# pinball-dreams-native
+# Pinball Dreams Native
 
-Pinball Dreams Deluxe (DOS, CD-ROM 1994) taken apart, with the aim of a
-native reimplementation that runs with the game files of the player's own
-copy, in the same way as
-[pinball-fantasies-native](https://github.com/voobrazimoe/pinball-fantasies-native).
+**English** | [Русский](README.ru.md)
 
-No game files go into this repository, and no bytes of them. The assembly
-source is made from the player's own copy each time, into `build/`.
+Native beta reimplementation of the DOS versions of **Pinball Dreams** for modern Windows, Linux and macOS. A sister project of [Pinball Fantasies Native](https://github.com/voobrazimoe/pinball-fantasies-native).
 
-## Play from a local import
+> **Important:** no game files are included. You need your own legally obtained DOS copy: Pinball Dreams, Pinball Dreams II or Pinball Dreams Deluxe (the GOG release works).
 
-The Deluxe importer accepts the supported GOG installation (with
-`game.gog`) or an unpacked CD. Pick it once on macOS, or create a new
-folder from the command line.
+## Quick start
 
-    go run ./cmd/pdimport "/path/to/Deluxe" "/path/to/imported-game"
+1. Download the build for your system from the [releases page](https://github.com/voobrazimoe/pinball-dreams-native/releases).
+2. Start it and choose the folder with your copy of the game.
+3. The files are checked and copied into the app's own storage. Your originals are never changed, and the question does not come back.
 
-The new folder has the menu, eight tables, original intro and any available
-OGG tracks. It does not need the DOS executables. The selector, both table programs and
-the playfield viewer use the imported records. Building the macOS app
-requires Go, Python 3 and the Xcode command line tools. The game files
-are needed for the one-time import and optional reference comparisons.
+Three editions are supported:
 
-    tools/build_macos.sh universal
+| Edition | Folder to choose | Tables |
+|---|---|---|
+| Pinball Dreams (DOS) | the unpacked folder with `PD.EXE` | Ignition, Steel Wheel, Beat Box, Nightmare |
+| Pinball Dreams II (DOS) | the unpacked folder with `PD2.EXE` | Neptune, Safari, Revenge of the Robot Warriors, Stall Turn |
+| Pinball Dreams Deluxe | the GOG installation with `game.gog`, or the CD folder with `DELUXE`, `DREAMS1` and `DREAMS2` | all eight |
 
-See [build and verification](docs/recomp.md).
+Other revisions of `PD.EXE` and `PD2.EXE` are refused with a message instead of being loaded wrong. See [DOS editions](docs/standalone.md) for the exact versions.
 
-### Standalone DOS editions
+## Features
 
-Pinball Dreams and Pinball Dreams II each work on their own. Extract the
-archive first. Pick the folder containing `PD.EXE` or `PD2.EXE`, the tables
-and the music. Each supported revision imports its own selector, score
-screen, fonts, messages, rules, four tables and MODs. The original program
-is needed once. Keep the two imports in different folders.
+- All eight tables with their original rules, physics, music and high scores.
+- The original table selectors and openings, plus the Deluxe menu with its options screen and pinball history browser.
+- Native builds for Windows, Linux and macOS, no emulator.
+- Gamepads and mouse plunger.
+- CRT profiles (`LOTTES`, `HYLLIAN`, `PI`) and remembered fullscreen.
+- 320×200 view or the taller 320×350 view, on every edition.
+- 1 to 4 players, as in the original.
 
-    go run ./cmd/pdimport "/path/to/Dreams" "/path/to/imported-dos1"
-    go run ./cmd/pdimport "/path/to/Dreams2" "/path/to/imported-dos2"
+## Controls
 
-Hold Option while starting the macOS app to choose another edition. It
-keeps the previous imports. `PD_GAME_DIR` selects a folder for one launch.
-On Windows and Linux use `-data-dir`. Scores and game options are separate
-for each DOS edition. F1–F4 select a table, Space switches between the
-selector and high scores, and Esc leaves the selector. During play Esc
-returns to attract mode, where Esc and Y return to the selector.
+In the table selector:
 
-F10 opens the native settings panel from the standalone selector. Use
-Up, Down or Tab to select a setting. Enter or Space changes the value.
-Choose Save and Exit or press Esc to save and leave. CRT previews
-each profile as you cycle through them. Choose 320×200 or 320×350, three or five balls,
-table angle, CRT filter, and the music mode. Deluxe also offers CRT
-in its F10 settings. The 350-line
-view uses the Deluxe display mode with the standalone table data.
-Alt+Enter toggles fullscreen on Windows and Linux.
+| Key | Action |
+|---|---|
+| `F1`–`F4` (`F1`–`F8` in Deluxe) | Select a table |
+| `Space` | Switch between the tables and the high scores (DOS editions) |
+| `F9` | Pinball history (Deluxe) |
+| `F10` | Options |
+| `Esc` | Quit |
 
-With the original startup files present, the standalone editions play
-the opening slides, MOD music and scrolling credits. Press a key to skip.
-For an older import, hold Option on macOS and choose the original folder
-again, or pass that folder with `-data-dir` on Windows and Linux. This adds
-the opening files to your existing import and keeps the scores.
+The Deluxe menu also works with the mouse: move the pointer to the top or bottom edge to scroll, click to choose.
 
-The separate [Amiga media importer](docs/amiga-import.md) exports playable
-tracker modules and the four tables' playfields, sprites, lamp masks and
-collision layers from the original Dreams ADF or IPF images.
-See [DOS layouts and tests](docs/standalone.md).
+On a table:
 
-## Stage 1: source from the programs
+| Key | Action |
+|---|---|
+| `F1`–`F4` | Start a game with 1–4 players |
+| `Enter` | Start a one-player game |
+| `Down Arrow` | Hold to pull the plunger, release to launch |
+| Left/right `Shift`, `Ctrl`, `Alt` (`Option` on macOS) | Left/right flippers |
+| `Space` | Nudge; repeated nudges can tilt |
+| `P` | Pause |
+| `M` | Cycle music modes: music and jingles, jingles, effects only |
+| `S` | Cycle CRT profiles |
+| `Alt+Enter` (Windows/Linux) | Toggle borderless fullscreen |
+| `Option+Return`, `Command+F` or View → Toggle Full Screen (macOS) | Toggle native fullscreen |
+| `Esc` | Back to the attract mode; there `Esc` and `Y` return to the selector |
 
-`tools/dis16.py` turns a 16-bit DOS program into NASM source that
-assembles back to the same bytes; `tools/build16.py` assembles it, puts the
-MZ header back and compares the result with the original.
+While a ball waits in the lane, pull the mouse back to pull the plunger; click or push it forward to launch.
 
-    python3 tools/dis16.py game/DREAMS1/PD.EXE build
-    python3 tools/build16.py build/PD game/DREAMS1/PD.EXE
-    python3 tools/dis16.py game/DREAMS2/PD2.EXE build
-    python3 tools/build16.py build/PD2 game/DREAMS2/PD2.EXE
+On macOS, `F1`–`F10` control brightness and volume unless `Fn` is held, so the digit keys `1`–`9` and `0` do the same as `F1`–`F10`. `Z` / `/` and Left / Right Arrow are alternate flipper keys. If your Mac reports the Shift sides reversed, enable **View → Swap Left/Right Shift**.
 
-Needs Python 3 with `capstone` (`pip install capstone`) and NASM.
+On a gamepad, shoulders and triggers work the flippers, A or D-pad down the plunger, B or Y nudges, Start begins a one-player game and Back is `Esc`.
 
-`game/` is the unpacked CD (`python3 tools/isox.py game.gog game`): the
-GOG release's `game.gog` is an ISO 9660
-image (MODE2/2352).
+## Options
 
-State: PD.EXE and PD2.EXE rebuild byte for byte. Code is found by following
-control flow from the entry point, through jump tables and from the entry
-points in `hints/` (`tools/gaps.py` lists what is not reached and suggests
-entries). All code of the code segment is reached; what is left there is
-data: strings, small tables and padding.
+`F10` in the selector opens the options: 3 or 5 balls, table angle, music, resolution and CRT profile. `HIGH` angle makes the ball fall faster; `LOW` is the original default. Deluxe keeps its own options screen, with color or mono and its key bindings, and adds the CRT profile.
 
-Names and comments live in the hints (`name SEG:OFF label ; comment`,
-`var OFF name ; comment`; see the docstring of `tools/dis16.py`). The
-generated source uses them and still rebuilds byte for byte.
+CRT runs on the GPU: OpenGL on Windows and Linux, Metal on macOS. Where it is not available, the picture is shown plain.
 
-- `docs/architecture.md`: where each feature lives in the code.
-- `docs/formats.md`: the game's data files (`tools/pdfiles.py`).
-- `docs/mechanics.md`: ball physics, flippers, special cells, objects.
-- `docs/oracle.md`: the original game run headless as the reference for the port.
-- `docs/recomp.md`: the game translated into Go from your copy, the scaffold the hand-written port replaces.
-- `docs/menu.md`: the Deluxe menu, intro and FLI player programs.
-- `docs/table-scripts.md`: how the tables' rules are stored and run
-  (`tools/pdtables.py` prints them from your copy into `build/`).
+Each DOS edition keeps its own scores and options.
+
+## More than one edition
+
+**macOS:** hold `Option` while the app starts to choose another edition. Earlier imports stay.
+
+**Windows and Linux:** the start dialog imports one edition. For another one, pass its folder on each launch:
+
+```text
+pinballdreams.exe -data-dir "D:\Games\Pinball Dreams 2"
+```
+
+```sh
+./pinballdreams -data-dir "/path/to/Pinball Dreams 2"
+```
+
+The game files can also stay in a `game` folder beside the program.
+
+## Where files go
+
+- **Windows and Linux:** imported files, settings and high scores go to `userdata/` beside the program, or to your user configuration folder if that place is not writable.
+- **macOS:** `~/Library/Application Support/Pinball Dreams/`, with the imported game in `Data` (`Data-DOS1`, `Data-DOS2` for the DOS editions) and scores and settings in `State`.
+
+macOS 13 or later is required. The Mac app is ad-hoc signed and not notarized. The Linux build needs SDL2.
+
+## What is implemented
+
+The table rules, ball physics, flippers, lamps, score panel, attract mode, pause and high score entry are written by hand in Go, and so are the selectors, the Deluxe menu and the openings. They were checked against the original programs routine by routine and frame by frame.
+
+This is not DOSBox and not a wrapper around the original executable. The original files are read as data; their x86 code is never executed.
+
+Four things differ from the PC original on purpose: a new ball comes without the long pause, `M` switches the music, `Enter` starts a game, and the mouse works the plunger. See [changes from the original](docs/changes-from-original.md).
+
+Tracker music and effects are mixed as 48 kHz stereo, with voices 0 and 3 on the left and 1 and 2 on the right, following the Amiga channel layout.
+
+## Beta limitations
+
+- The Windows build has had little testing on physical Windows machines so far.
+- There is no Android build yet.
+- The Amiga version is not playable. The [Amiga importer](docs/amiga-import.md) only exports its music and graphics for viewing.
+
+## Build and documentation
+
+Building needs Go and Python 3, plus the Xcode command line tools on macOS or the SDL2 development files on Linux. No game files are needed.
+
+- [Build and verification](docs/recomp.md)
+- [Architecture](docs/architecture.md)
+- [DOS editions and tests](docs/standalone.md)
+- [Changes from the original](docs/changes-from-original.md)
+- [Table mechanics](docs/mechanics.md) and [table rules](docs/table-scripts.md)
+- [Data file formats](docs/formats.md)
+- [Deluxe menu](docs/menu.md)
+- [Disassembly](docs/disassembly.md) and the [reference oracle](docs/oracle.md)
 
 ## License and game data
 
-Native code and project-authored material are released under the
-[MIT License](LICENSE), copyright (c) 2026 voobrazimoe.
+Native code and project-authored material are released under the [MIT License](LICENSE), copyright (c) 2026 voobrazimoe.
 
-Pinball Dreams itself is not relicensed. The original game's data, artwork,
-music and trademarks are not covered by the MIT license, and this project
-claims no ownership of them.
+Pinball Dreams itself is not relicensed. The original game's data, artwork, music and trademarks are not covered by the MIT license, and this project claims no ownership of them.
