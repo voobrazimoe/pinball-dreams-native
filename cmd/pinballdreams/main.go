@@ -148,7 +148,7 @@ func run() error {
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		report(err)
 		os.Exit(1)
 	}
 }

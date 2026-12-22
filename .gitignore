@@ -1,6 +1,7 @@
 # the player's game files and everything made from them stay local
 game/
 build/
+release/
 *.EXE
 *.exe
 *.gog

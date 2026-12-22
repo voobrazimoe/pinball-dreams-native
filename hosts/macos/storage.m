@@ -4,12 +4,15 @@
 // Imports what the player chose into a folder below root. Returns an
 // allocated error message, or NULL and that folder's allocated path.
 extern char *pd_import(char *chosen, char *root, char **imported);
-extern int pd_game_ready(const char *folder);
+extern int pd_game_ready(char *folder);
+extern char *pd_launcher_prepare(char *source, char *state, char **data);
+extern int pd_launcher_fullscreen(char *state);
+extern int pd_launcher_save_fullscreen(char *state, int on);
 
 static NSString *const folderPreference=@"GameFolder";
 
 static BOOL pd_valid_game_folder(NSString *folder) {
-    return folder.length && pd_game_ready(folder.fileSystemRepresentation);
+    return folder.length && pd_game_ready((char *)folder.fileSystemRepresentation);
 }
 BOOL pf_storage_prepare(NSString **data,NSString **state,NSError **error) {
     NSFileManager *fm=NSFileManager.defaultManager;
@@ -60,11 +63,35 @@ BOOL pf_storage_prepare(NSString **data,NSString **state,NSError **error) {
         [alert runModal];
     }
 }
-NSString *pf_launcher_directory(void) { return nil; }
+NSString *pf_launcher_directory(void) {
+    const char *value=getenv("RECOMPLAUNCHER_DATA");
+    return value && *value ? [NSString stringWithUTF8String:value] : nil;
+}
+// Under the launcher the imported game, saves and settings.ini all live in
+// its folder.
 BOOL pf_storage_prepare_launcher(NSString *root,NSString *source,NSString *resources,
                                  NSString **data,NSString **state,NSError **error) {
-    (void)root; (void)source; (void)resources; (void)data; (void)state; (void)error;
-    return NO;
+    (void)resources;
+    char *path=NULL;
+    char *failure=pd_launcher_prepare((char *)(source.length ? source.fileSystemRepresentation : ""),
+                                      (char *)root.fileSystemRepresentation,&path);
+    if (failure) {
+        if (error) *error=[NSError errorWithDomain:@"PinballDreams" code:1
+            userInfo:@{NSLocalizedDescriptionKey:[NSString stringWithUTF8String:failure] ?: @"The game could not be imported"}];
+        free(failure);
+        return NO;
+    }
+    *data=[NSFileManager.defaultManager stringWithFileSystemRepresentation:path length:strlen(path)];
+    free(path);
+    *state=root;
+    return YES;
 }
-BOOL pf_launcher_fullscreen(NSString *state,BOOL *fullscreen) { (void)state; (void)fullscreen; return NO; }
-BOOL pf_launcher_save_fullscreen(NSString *state,BOOL fullscreen) { (void)state; (void)fullscreen; return NO; }
+BOOL pf_launcher_fullscreen(NSString *state,BOOL *fullscreen) {
+    int on=pd_launcher_fullscreen((char *)state.fileSystemRepresentation);
+    if (on<0) return NO;
+    *fullscreen=on!=0;
+    return YES;
+}
+BOOL pf_launcher_save_fullscreen(NSString *state,BOOL fullscreen) {
+    return pd_launcher_save_fullscreen((char *)state.fileSystemRepresentation,fullscreen)!=0;
+}

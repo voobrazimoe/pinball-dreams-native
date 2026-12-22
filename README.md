@@ -97,7 +97,7 @@ The game files can also stay in a `game` folder beside the program.
 - **Windows and Linux:** imported files, settings and high scores go to `userdata/` beside the program, or to your user configuration folder if that place is not writable.
 - **macOS:** `~/Library/Application Support/Pinball Dreams/`, with the imported game in `Data` (`Data-DOS1`, `Data-DOS2` for the DOS editions) and scores and settings in `State`.
 
-macOS 13 or later is required. The Mac app is ad-hoc signed and not notarized. The Linux build needs SDL2.
+macOS 13 or later is required. The Mac app is ad-hoc signed and not notarized. The Linux package brings its own SDL2: unpack it and run `./AppRun`.
 
 ## What is implemented
 

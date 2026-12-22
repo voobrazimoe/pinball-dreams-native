@@ -9,7 +9,7 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  windows-and-tests:
+  windows-linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -25,20 +25,30 @@ jobs:
             python3 tools/x86go.py --bindings "$pkg" "build/gen/$pkg" "$ports"
           done
       # Tests that need the original game skip: it is never in CI.
-      - name: Tests and the Linux build
+      - name: Tests
         env:
           CGO_LDFLAGS_ALLOW: '-l:.*'
         run: |
           export CGO_CFLAGS="$(pkg-config --cflags sdl2)"
           go test ./...
           go test -tags recomp,pdnative ./...
-          go build -tags recomp,pdnative -o /dev/null ./cmd/pinballdreams
+      - name: Linux package
+        run: |
+          python3 tools/build_linux.py
+          mkdir /tmp/linux && tar -xf release/PinballDreams-Linux-x64.tar.xz -C /tmp/linux
+          /tmp/linux/AppRun -h
+          PF_APPIMAGE_BUNDLED=1 /tmp/linux/AppRun -h
       - name: Windows build
         run: CGO_ENABLED=0 GOOS=windows go build -tags recomp,pdnative -trimpath -ldflags=-H=windowsgui -o pinballdreams.exe ./cmd/pinballdreams
       - uses: actions/upload-artifact@v4
         with:
           name: PinballDreams-Windows-x64
           path: pinballdreams.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PinballDreams-Linux-x64
+          path: release/PinballDreams-Linux-x64.tar.xz
           if-no-files-found: error
   macos:
     runs-on: macos-15
