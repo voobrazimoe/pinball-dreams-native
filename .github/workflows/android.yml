@@ -57,14 +57,6 @@ jobs:
             # 16 KB pages: every loadable segment aligned to at least 0x4000.
             "$readelf" -lW "$so" | awk -v so="$so" '$1=="LOAD" && strtonum($NF)<16384 {print so, $NF; bad=1} END {exit bad}'
           done
-      - name: Start it on an emulator
-        run: |
-          sudo chown "$USER" /dev/kvm
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name pd --package "$IMAGE" --device pixel_6
-          nohup emulator -avd pd -no-window -no-snapshot -no-boot-anim -no-metrics -noaudio -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
-          timeout 240 adb wait-for-device
-          timeout 240 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
-          tools/smoke_android.sh hosts/android/app/build/outputs/apk/debug/app-debug.apk
       # The project's key makes a new APK install over the old one. Without the
       # secrets the APK is the debug build, signed with this runner's own key.
       - name: Public APK
@@ -91,3 +83,16 @@ jobs:
           name: PinballDreams-Android
           path: release/PinballDreams-android.apk
           if-no-files-found: error
+      - name: Start it on an emulator
+        run: |
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          sudo chown "$USER" /dev/kvm
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force --name pd --package "$IMAGE" --device pixel_6
+          nohup env QEMU_AUDIO_DRV=none "$ANDROID_HOME/emulator/emulator" -avd pd -no-window -no-snapshot -no-boot-anim -no-metrics -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 180 adb wait-for-device
+          timeout 240 sh -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ] && adb shell pm path android && adb shell wm size; do sleep 2; done'
+          tools/smoke_android.sh hosts/android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Emulator log
+        if: failure()
+        run: tail -100 "$RUNNER_TEMP/emulator.log" || true

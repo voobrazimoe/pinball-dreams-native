@@ -9,6 +9,8 @@ adb shell settings put system accelerometer_rotation 0
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell wm user-rotation lock 0
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 
 log() { adb logcat -d -v brief -s PinballDreams:I AndroidRuntime:E libc:F DEBUG:F '*:S'; }
 wait_for() {
