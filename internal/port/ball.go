@@ -37,6 +37,19 @@ type Ball struct {
 	// lane, instead of a pause of about 6 seconds with no control. Off,
 	// the serve is the original's (the checks against the translation).
 	QuickServe bool
+
+	// Host is what a touch host sees and works beyond the keys, or nil.
+	Host *Host
+}
+
+// Host connects a table to a host without a keyboard.
+type Host struct {
+	// Question and Initials tell which prompt the table waits in.
+	Question, Initials bool
+	// Pulling holds the plunger at Pull (0 to 20h) instead of its key;
+	// letting go of it shoots like the key.
+	Pulling bool
+	Pull    uint16
 }
 
 // call dispatches by the name recorded in the table layout.

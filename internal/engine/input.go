@@ -29,6 +29,10 @@ const (
 	keyF10   = 0x44
 	keyUp    = 0xC8
 	keyDown  = 0xD0
+	keyLeft  = 0xCB
+	keyRight = 0xCD
+	keyY     = 0x15
+	keyN     = 0x31
 )
 
 // SetAction holds or releases a logical control. The game tests the keys
@@ -140,7 +144,8 @@ func (c *Core) Key(code uint8) {
 }
 
 // Gamepad: shoulders and triggers are the flippers, A or Down the plunger,
-// B or Y a nudge, Start the first player's game, Back Esc.
+// B or Y a nudge, Start the first player's game, Back Esc. padMenu has the
+// buttons of the menus and prompts.
 func (c *Core) Gamepad(kind, a, b int) error {
 	if kind == 1 {
 		act := Left
@@ -153,6 +158,9 @@ func (c *Core) Gamepad(kind, a, b int) error {
 		return nil
 	}
 	down := b != 0
+	if c.e.padMenu(a, down) {
+		return nil
+	}
 	switch a {
 	case 9, 15:
 		c.e.SetAction(Left, down)
@@ -172,6 +180,66 @@ func (c *Core) Gamepad(kind, a, b int) error {
 		}
 	}
 	return nil
+}
+
+// padMenu works everything but a table with a pad: A skips the intro and
+// presses what the pointer or the settings row is on, the D-pad moves. The
+// DOS selector has no cursor, so A, B, X and Y are its four tables and Start
+// its settings. A and B answer the quit question. False leaves the button to
+// the table.
+func (e *Engine) padMenu(button int, down bool) bool {
+	press := func(code uint8) {
+		if down {
+			e.Key(code)
+		}
+	}
+	const back = 4
+	switch {
+	case e.ended || button == back:
+		return false
+	case e.intro || e.clip:
+		press(keySpace)
+	case e.host.Question:
+		switch button {
+		case 0:
+			press(keyY)
+		case 1:
+			press(keyN)
+		}
+	case !e.InMenu():
+		return false
+	case !e.m.Mouse.Present && !e.inOptions:
+		switch button {
+		case 0, 1, 2, 3:
+			press(keyF1 + uint8(button))
+		case 6:
+			press(keyF10)
+		case 11, 12, 13, 14:
+			press(keySpace) // the other page: tables or high scores
+		}
+	default:
+		// the pointer follows the held extended key, the settings screens
+		// count presses of the plain one
+		arrow := func(held, plain uint8) {
+			e.m.SetKey(held, down)
+			if plain != 0 {
+				press(plain)
+			}
+		}
+		switch button {
+		case 0:
+			press(keyEnter)
+		case 11:
+			arrow(keyUp, 0x48)
+		case 12:
+			arrow(keyDown, 0x50)
+		case 13:
+			arrow(keyLeft, 0)
+		case 14:
+			arrow(keyRight, 0)
+		}
+	}
+	return true
 }
 
 // MouseMove moves the menu's pointer on both axes; the menu
@@ -201,6 +269,8 @@ func (e *Engine) Click() {
 	case e.InMenu():
 		e.m.Mouse.Buttons |= 1
 		e.clickFrames = keyPulseTick
+	case e.host.Pulling:
+		e.host.Pulling = false
 	case e.MousePlunger():
 		// a click lets the plunger go
 		e.mousePull = 0

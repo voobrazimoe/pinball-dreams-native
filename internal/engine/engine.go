@@ -20,16 +20,19 @@ import (
 
 // Modes reported to hosts, the same numbers as the Fantasies hosts use.
 const (
-	ModeStartup = 0
-	ModeAttract = 4
-	ModePlaying = 5
-	ModePaused  = 6
-	ModeGameEnd = 8
-	ModeQuit    = 11
-	ModeMenu    = 12 // table selector
-	TableCount  = 8
-	TickHz      = 70.086 // VGA 400-line refresh; the driver's timer follows it
-	SampleRate  = 48000
+	ModeStartup  = 0
+	ModeMenu     = 1 // table selector
+	ModeOptions  = 3
+	ModeAttract  = 4
+	ModePlaying  = 5
+	ModePaused   = 6
+	ModeQuestion = 7
+	ModeGameEnd  = 8
+	ModeInitials = 9
+	ModeQuit     = 11
+	TableCount   = 8
+	TickHz       = 70.086 // VGA 400-line refresh; the driver's timer follows it
+	SampleRate   = 48000
 )
 
 // Programs are the two executables; a build provides them (the translated
@@ -61,6 +64,7 @@ type Engine struct {
 	ended  bool
 	img    *image.RGBA
 	scan   *image.RGBA // the visible scanlines
+	full   *image.RGBA // the whole table
 	start  int64
 	ticks  uint64
 	pulses map[uint8]int
@@ -76,6 +80,10 @@ type Engine struct {
 	mousePull          int             // the plunger pull the mouse asks for (host counts)
 	mouseHeld          bool            // the mouse works the plunger
 	clickFrames        int             // frames the menu's mouse button stays down
+	touch              touch           // a finger on the menu's picture
+	host               port.Host       // the running table's prompts and touch plunger
+	inOptions          bool            // the DOS selector shows its settings
+	fullTable          bool            // draw the whole table instead of the scrolled part
 	samples            uint64          // sample frames handed to the sink
 	now                int64           // the host's clock at the last Advance
 
@@ -166,6 +174,8 @@ func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Mac
 		}
 		// a new ball comes at once, as in Fantasies (mess, 2026-12-10)
 		b.QuickServe = true
+		e.host = port.Host{}
+		b.Host = &e.host
 	}
 	return m, nil
 }
@@ -198,6 +208,9 @@ func (e *Engine) step() {
 	if e.clickFrames > 0 {
 		if e.clickFrames--; e.clickFrames == 0 {
 			e.m.Mouse.Buttons &^= 1
+			if e.touch.tapped {
+				e.touch.lift(&e.m.Mouse)
+			}
 		}
 	}
 	for code, n := range e.pulses {
@@ -259,11 +272,20 @@ func (e *Engine) State() (tick uint64, mode uint32, table uint32, quit bool) {
 	if e.ended {
 		return e.ticks, ModeQuit, uint32(e.table), true
 	}
-	if e.intro {
+	if e.intro || e.clip {
 		return e.ticks, ModeStartup, uint32(e.table), false
+	}
+	if e.inOptions {
+		return e.ticks, ModeOptions, uint32(e.table), false
 	}
 	if e.m == e.menu {
 		return e.ticks, ModeMenu, uint32(e.table), false
+	}
+	if e.host.Question {
+		return e.ticks, ModeQuestion, uint32(e.table), false
+	}
+	if e.host.Initials {
+		return e.ticks, ModeInitials, uint32(e.table), false
 	}
 	switch e.m.DataByte("game_state") & 0x0F {
 	case 0, 0x0A:

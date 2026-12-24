@@ -119,10 +119,15 @@ func (c *Core) PlungerDelta(d int32)                { c.e.MouseMove(0, int(d)) }
 // MouseDelta moves the menu's pointer; hosts that have both axes call it
 // instead of PlungerDelta.
 func (c *Core) MouseDelta(dx, dy int32) { c.e.MouseMove(int(dx), int(dy)) }
-func (c *Core) PlungerTarget(int32)     {}
+func (c *Core) PlungerTarget(t int32)   { c.e.PullPlunger(int(t)) }
 func (c *Core) PlungerFire()            { c.e.Click() }
 
-func (c *Core) SetPresentation(bool) {}
+// Pointer is a finger on the frame, at a pixel of it.
+func (c *Core) Pointer(phase, x, y int32) { c.e.Touch(int(phase), int(x), int(y)) }
+
+// SetPresentation picks the whole table (portrait screens) or the
+// original's scrolled part of it.
+func (c *Core) SetPresentation(full bool) { c.e.SetFullTable(full) }
 func (c *Core) Frame() *image.RGBA {
 	return c.notice.Over(&c.noticeFrame, c.e.Frame(), c.now)
 }
@@ -133,5 +138,5 @@ func (c *Core) Advance(ns int64, pcm func([]byte) error) error {
 }
 func (c *Core) State() hostabi.State {
 	t, m, tb, quit := c.e.State()
-	return hostabi.State{Tick: t, Mode: m, Table: tb, Suspended: c.e.Suspended, Done: quit, MouseActive: c.e.InMenu() || c.e.MousePlunger(), CRT: c.displayCRT()}
+	return hostabi.State{Tick: t, Mode: m, Table: tb, Suspended: c.e.Suspended, Done: quit, MouseActive: c.e.InMenu() || c.e.MousePlunger(), Pointer: c.e.PointerMenu(), CRT: c.displayCRT()}
 }

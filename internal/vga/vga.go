@@ -326,6 +326,18 @@ func (v *VGA) Render(img *image.RGBA) {
 	}
 }
 
+// RenderRows draws rows lines of an unchained 320 pixel screen from video
+// memory address start on, whatever part of it the CRTC shows, at line y.
+func (v *VGA) RenderRows(img *image.RGBA, y, start, rows int) {
+	pal := v.palette()
+	for i := range rows {
+		row := img.Pix[(y+i)*img.Stride:]
+		for x := range 320 {
+			copy(row[x*4:x*4+4], pal[v.Planes[x&3][uint16(start+i*80+x>>2)]][:])
+		}
+	}
+}
+
 func (v *VGA) palette() [256][4]uint8 {
 	var pal [256][4]uint8
 	for i, e := range v.DAC {

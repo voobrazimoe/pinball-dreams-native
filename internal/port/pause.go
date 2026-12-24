@@ -54,6 +54,10 @@ func (b *Ball) statePause() {
 // clear, the text is cleared and the quit request dropped).
 func (b *Ball) confirmQuit() {
 	c, v := b.c, &b.v
+	if b.Host != nil {
+		b.Host.Question = true
+		defer func() { b.Host.Question = false }()
+	}
 	c.DI = v.quitText
 	b.call("show_text")
 	for {

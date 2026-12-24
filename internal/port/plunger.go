@@ -7,7 +7,9 @@ package port
 func (b *Ball) plungerUpdate() {
 	c, v := b.c, &b.v
 	c.SI, c.DI = v.plungerSprite, v.ballSprite
-	if b.keyDown(v.keyPlunger) {
+	if b.Host != nil && b.Host.Pulling {
+		b.holdPlunger(b.Host.Pull)
+	} else if b.keyDown(v.keyPlunger) {
 		if int16(b.rw(v.plungerPull)) < 0x20 {
 			lo := uint32(b.rw(c.SI+6)) + 0x1000
 			b.ww(c.SI+6, uint16(lo))
@@ -41,6 +43,18 @@ func (b *Ball) plungerUpdate() {
 	c.AX, c.BX = pixels(b.rw(c.SI+4), b.rw(c.SI+2))
 	b.ww(v.plungerDraw+2, c.AX)
 	b.wb(v.plungerDraw, b.rb(v.plungerDraw)|3)
+}
+
+// holdPlunger puts the plunger where a finger holds it, as many frames'
+// pull of the key as target.
+func (b *Ball) holdPlunger(target uint16) {
+	v := &b.v
+	target = min(target, 0x20)
+	at := uint32(b.rb(v.plungerSprite+8))<<16 | uint32(b.rw(v.plungerSprite+6))
+	at += (uint32(target) - uint32(b.rw(v.plungerPull))) * 0x1000
+	b.ww(v.plungerSprite+6, uint16(at))
+	b.wb(v.plungerSprite+8, uint8(at>>16))
+	b.ww(v.plungerPull, target)
 }
 
 // pixels turns a sprite coordinate (hi word, and the fraction in the lo

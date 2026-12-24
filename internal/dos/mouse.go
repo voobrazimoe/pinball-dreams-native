@@ -60,3 +60,6 @@ func (m *Machine) mouse() {
 		o.Move(0, 0)
 	}
 }
+
+// Range is where the program lets the pointer go.
+func (o *Mouse) Range() (minX, maxX, minY, maxY int) { return o.minX, o.maxX, o.minY, o.maxY }

@@ -8,6 +8,9 @@ import "image"
 // the history pages (VESA mode 101h) as 640x480.
 func (e *Engine) render() {
 	v := e.m.VGA
+	if e.renderTable() {
+		return
+	}
 	n := v.Scanlines()
 	if n <= 0 || n > 600 {
 		return
@@ -25,12 +28,54 @@ func (e *Engine) render() {
 		e.img = e.scan
 		return
 	}
-	if e.img == nil || e.img == e.scan || e.img.Rect.Dy() != n/r || e.img.Rect.Dx() != w {
+	if e.img == nil || e.img == e.scan || e.img == e.full || e.img.Rect.Dy() != n/r || e.img.Rect.Dx() != w {
 		e.img = image.NewRGBA(image.Rect(0, 0, w, n/r))
 	}
 	for y := 0; y < n/r; y++ {
 		copy(e.img.Pix[y*e.img.Stride:(y+1)*e.img.Stride], e.scan.Pix[y*r*e.scan.Stride:])
 	}
+}
+
+const (
+	tableRows  = 512
+	panelRows  = 24             // the score panel, at the start of video memory
+	tableStart = panelRows * 80 // the table follows it
+)
+
+// SetFullTable draws whole tables, 320x536 with the panel on top, instead
+// of the 200 or 350 lines the VGA shows. The game does not notice.
+func (e *Engine) SetFullTable(on bool) {
+	if e.fullTable != on {
+		e.fullTable = on
+		if !e.ended {
+			e.render()
+		}
+	}
+}
+
+// renderTable draws the whole table when it is asked for and one runs.
+func (e *Engine) renderTable() bool {
+	v := e.m.VGA
+	if !e.fullTable || e.m == e.menu || e.clip || e.intro || v.SVGA || v.Mode12 || e.m.Prog.Vars["nudge_phase"] == 0 {
+		return false
+	}
+	const rows = panelRows + tableRows
+	if e.full == nil {
+		e.full = image.NewRGBA(image.Rect(0, 0, 320, rows))
+	}
+	// a nudge shakes the table by a row, as the original's scroll does
+	shift := 0
+	switch e.m.DataByte("nudge_phase") {
+	case 1:
+		shift = 1
+	case 2:
+		shift = -1
+	}
+	v.RenderRows(e.full, 0, 0, panelRows)
+	from := max(0, shift)
+	v.RenderRows(e.full, panelRows+from-shift, tableStart+80*from, tableRows-max(shift, -shift))
+	e.img = e.full
+	return true
 }
 
 // Frame is the last rendered frame; it is reused by the next Advance.

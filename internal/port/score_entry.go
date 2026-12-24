@@ -113,6 +113,10 @@ func (b *Ball) enterInitials() {
 	c, v := b.c, &b.v
 	ax, bx, cx, ds, es, di, si := c.AX, c.BX, c.CX, c.DS, c.ES, c.DI, c.SI
 	defer func() { c.AX, c.BX, c.CX, c.DS, c.ES, c.DI, c.SI = ax, bx, cx, ds, es, di, si }()
+	if b.Host != nil {
+		b.Host.Initials = true
+		defer func() { b.Host.Initials = false }()
+	}
 	c.DI = v.entryText
 	b.call("show_text")
 	b.wb(v.entryLetter, 0)

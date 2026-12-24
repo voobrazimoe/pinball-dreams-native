@@ -59,10 +59,8 @@ func launcherGame(source, state string) (string, error) {
 		return "", err
 	}
 	if source == "" {
-		for _, name := range []string{"Data", "Data-DOS1", "Data-DOS2"} {
-			if dir := filepath.Join(state, name); install.Imported(dir) {
-				return dir, nil
-			}
+		if dir := imported(state); dir != "" {
+			return dir, nil
 		}
 		return "", errors.New("choose your Pinball Dreams folder in RecompLauncher")
 	}

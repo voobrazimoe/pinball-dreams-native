@@ -11,3 +11,8 @@ __pycache__/
 INTRO.PAL
 *.adf
 *.ipf
+hosts/android/.gradle/
+hosts/android/app/build/
+hosts/android/app/.cxx/
+hosts/android/local.properties
+hosts/android/build/

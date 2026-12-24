@@ -81,6 +81,7 @@ func loadStandalone(p Programs, data string, id int, ns int64) (*Engine, error) 
 
 func (e *Engine) selectDOS(m *dos.Machine, path, song string, id int, pages [2][]byte, prog dos.Program) error {
 	v, s := m.VGA, m.Selector
+	e.table = (id - 1) * 4 // the edition, for the host's table names
 	v.Mode13()
 	clear(v.DAC[:])
 	for i, x := range s.Palette[720:768] {
@@ -119,7 +120,9 @@ func (e *Engine) selectDOS(m *dos.Machine, path, song string, id int, pages [2][
 			}
 			m.NextFrame()
 			if key(keyF10) {
+				e.inOptions = true
 				e.dosOptions(m, key)
+				e.inOptions = false
 				settingsOpened = true
 				break
 			}
