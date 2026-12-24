@@ -2,7 +2,5 @@ github.com/jfreymuth/oggvorbis v1.0.6 h1:tDsGSDyyvonacsvge6mUP9lN4T+7PZZ/CnTUcEt
 github.com/jfreymuth/oggvorbis v1.0.6/go.mod h1:B7bS+pWCtjSqks+24YBvmwTL6YbMWx15/Jx2lXlXFfc=
 github.com/ulikunitz/xz v0.5.15 h1:9DNdB5s+SgV3bQ2ApL10xRc35ck0DuIX/isZvIk+ubY=
 github.com/ulikunitz/xz v0.5.15/go.mod h1:nbz6k7qbPmH4IRqmfOplQw/tblSgqTqBwxkY0oWt/14=
-github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261222055955-44b5741a50ba h1:eJY8q9p5M+yZUt8XQjlMXZ7ksx3u0RFyGKoLw0oEpHo=
-github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261222055955-44b5741a50ba/go.mod h1:L2TRVAt/1Ek5Ac3tolY8UdWigGK9iqmxfBHKI6+q6fk=
-github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261224231112-81ca9b3c6558 h1:dBMU4ODIzyxpj1nzJnZK9GcajXGElDXJFfgrjdHO6QY=
-github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261224231112-81ca9b3c6558/go.mod h1:L2TRVAt/1Ek5Ac3tolY8UdWigGK9iqmxfBHKI6+q6fk=
+github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261224232425-680870d52c09 h1:RfScayWbA4n68cgsAAxLMTVayKYvsDZ5SIHH7DnX4lo=
+github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261224232425-680870d52c09/go.mod h1:L2TRVAt/1Ek5Ac3tolY8UdWigGK9iqmxfBHKI6+q6fk=

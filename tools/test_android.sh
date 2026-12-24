@@ -9,5 +9,5 @@ own=hosts/android/app/src/main/java/io/github/voobrazimoe/trilogy
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 javac -d "$scratch" "$shared/Game.java" "$shared/SemanticUi.java" "$shared/Controls.java" "$shared/InteractionGeometry.java" \
-    "$own/DreamsGame.java" "$own/PickedGame.java" hosts/android/tests/PickedGameTest.java
-java -cp "$scratch" io.github.voobrazimoe.trilogy.PickedGameTest
+    "$own/DreamsGame.java" hosts/android/tests/DreamsGameTest.java
+java -cp "$scratch" io.github.voobrazimoe.trilogy.DreamsGameTest

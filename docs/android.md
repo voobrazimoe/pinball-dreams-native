@@ -1,10 +1,10 @@
 # Android
 
 `hosts/android` is the app: Android 8.1 or later, arm64-v8a and x86_64. The
-activity, OpenGL and audio host, touch controls and settings are the ones of
-Pinball Fantasies and come from `trilogy/hosts/android` of the pinned
-`trilogy` module. The app's own files are Dreams' names and colors
-(`DreamsGame`), its import (`DreamsData`, `PickedGame`), the icon and the
+activity, OpenGL and audio host, touch controls, settings and import are
+shared with the other games and come from `trilogy/hosts/android` of the
+pinned `trilogy` module. The app's own files are Dreams' names and colors
+(`DreamsGame`), the names of its files (`DreamsHost`), the icon and the
 manifest.
 
 ## Import
