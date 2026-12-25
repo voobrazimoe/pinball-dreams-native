@@ -78,6 +78,13 @@ type Machine struct {
 	// returns when it ends; without it every exec reports success at once.
 	// path is the resolved file, tail the command tail without the CR.
 	Exec func(m *Machine, path, tail string) error
+	// Resume, when set, runs the game the last process left, before the menu
+	// opens; false without one.
+	Resume func() bool
+
+	// Start, when set, takes the entry point's place: a restored machine
+	// goes on in its main loop.
+	Start func()
 
 	entry      uint16
 	files      map[uint16]*file
@@ -179,7 +186,11 @@ func (m *Machine) Run() (why string, err error) {
 		}
 		return "exit 0", nil
 	}
-	m.C.Call(m.entry)
+	if m.Start != nil {
+		m.Start()
+	} else {
+		m.C.Call(m.entry)
+	}
 	return "returned", nil
 }
 

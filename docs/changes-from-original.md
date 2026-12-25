@@ -61,6 +61,18 @@ such as the right Ctrl and Down, which are a flipper and the plunger by
 default; the port's does. While the ball waits in the plunger
 lane there is no pause to enter, as in the original.
 
+## A game survives the end of the app
+
+As in Fantasies, a game in progress when the system ends the app in the
+background, or when its window is closed without the focus, is there at the
+next launch: paused, or with the ball in the lane. It works once and is not
+a save. See [architecture.md](architecture.md#suspended-game).
+
+## High scores are written at once
+
+The original writes the high scores when the table quits. The port writes
+them as soon as they are entered, so closing the app does not lose them.
+
 ## The mouse works the plunger
 
 As in the Amiga version and in Fantasies, while a ball waits in the

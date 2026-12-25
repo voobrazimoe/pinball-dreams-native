@@ -10,6 +10,15 @@ func (b *Ball) stateGameOver() {
 	c, v := b.c, &b.v
 	b.call("check_high_scores")
 	b.call("hiscore_texts")
+	if b.QuickServe && b.rb(v.newHighScore) != 0 {
+		// the original writes the scores only when the table quits; the host
+		// can end sooner
+		b.call("save_hiscores")
+	}
+	if b.Host != nil {
+		b.Host.Scored = true
+		defer func() { b.Host.Scored = false }()
+	}
 	if b.rb(v.newHighScore) == 0 {
 		b.wb(v.musicRequest, 5)
 	}

@@ -31,7 +31,7 @@ func LoadMenu(progs Programs, data string, ns int64) (*Engine, error) {
 	m.Sound = dos.NewSound()
 	m.Saves, m.OnSave = progs.Saves, progs.OnSave
 	m.Mouse.Present = true
-	e := &Engine{progs: progs, data: data, pulses: map[uint8]int{}, menu: m}
+	e := &Engine{progs: progs, data: data, pulses: map[uint8]int{}, menu: m, resume: progs.resume}
 	// the CD's audio tracks (the intro's music), from the GOG install's
 	// MUSIC folder; none without it
 	if dir, err := assets.FindFile(data, "MUSIC"); err == nil {
@@ -40,6 +40,7 @@ func LoadMenu(progs Programs, data string, ns int64) (*Engine, error) {
 		}
 	}
 	m.Exec = e.exec
+	m.Resume = func() bool { return e.resumeChild(m) }
 	e.launch(m, ns)
 	return e, nil
 }
@@ -73,12 +74,13 @@ func (e *Engine) exec(menu *dos.Machine, path, tail string) error {
 	if err != nil {
 		return err
 	}
-	m, err := e.loadTable(path, prog, tail)
+	n, _ := strconv.Atoi(strings.TrimSpace(tail))
+	table := base + n%4
+	m, err := e.loadTable(path, prog, tail, table)
 	if err != nil {
 		return err
 	}
-	n, _ := strconv.Atoi(strings.TrimSpace(tail))
-	e.table = base + n%4
+	e.table = table
 	e.runChild(menu, m)
 	return nil
 }
@@ -92,7 +94,7 @@ func (e *Engine) runChild(menu, m *dos.Machine) {
 	if why, err := m.Run(); err != nil || os.Getenv("PD_DEBUG") != "" {
 		fmt.Fprintf(os.Stderr, "%s stopped at frame %d: %s %v\n", "child", m.Frame, why, err)
 	}
-	e.m = menu
+	e.m, e.last, e.pauseDue = menu, nil, false
 	clear(e.pulses)
 	e.nudgeHeld, e.nudgeUp = false, 0
 	if e.quit {

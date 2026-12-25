@@ -49,6 +49,11 @@ type Programs struct {
 	Saves string
 	// OnSave hears of each file a program saved.
 	OnSave func(path string)
+
+	// suspends keeps copies of the game in progress for a suspended game,
+	// resume is the one the last process left.
+	suspends bool
+	resume   *suspended
 }
 
 type Engine struct {
@@ -84,6 +89,8 @@ type Engine struct {
 	host               port.Host       // the running table's prompts and touch plunger
 	pauseDue           bool            // the focus was lost in play: pause as soon as the game can
 	dropPull           bool            // the touch plunger is at rest: hand it back after a frame
+	last               *suspended      // the game at the start of its current state
+	resume             *suspended      // the game to go on with, until its table loads
 	inOptions          bool            // the DOS selector shows its settings
 	fullTable          bool            // draw the whole table instead of the scrolled part
 	samples            uint64          // sample frames handed to the sink
@@ -95,7 +102,7 @@ type Engine struct {
 
 // Load starts table (0-7) of the game in data.
 func Load(progs Programs, data string, table int, ns int64) (*Engine, error) {
-	e := &Engine{progs: progs, data: data, pulses: map[uint8]int{}}
+	e := &Engine{progs: progs, data: data, pulses: map[uint8]int{}, resume: progs.resume}
 	if err := e.SetTable(table, ns); err != nil {
 		return nil, err
 	}
@@ -125,7 +132,7 @@ func (e *Engine) SetTable(table int, ns int64) error {
 	if err != nil {
 		return err
 	}
-	m, err := e.loadTable(path, prog, fmt.Sprintf(" %d", table%4))
+	m, err := e.loadTable(path, prog, fmt.Sprintf(" %d", table%4), table)
 	if err != nil {
 		return err
 	}
@@ -158,8 +165,10 @@ func (e *Engine) handshake(*dos.Machine) bool {
 	return <-e.run
 }
 
-// table loads table (0-7) as a machine ready to run.
-func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Machine, error) {
+// loadTable loads table (0-7) as a machine ready to run, with the suspended
+// game in it if that is the one.
+func (e *Engine) loadTable(path string, prog dos.Program, args string, table int) (*dos.Machine, error) {
+	e.last, e.pauseDue = nil, false
 	m, err := dos.LoadArgs(path, prog, args)
 	if err != nil {
 		return nil, err
@@ -178,6 +187,21 @@ func (e *Engine) loadTable(path string, prog dos.Program, args string) (*dos.Mac
 		b.QuickServe = true
 		e.host = port.Host{}
 		b.Host = &e.host
+		if e.progs.suspends {
+			e.watch(m, b, table)
+		}
+		if s := e.resume; s != nil {
+			e.resume = nil
+			if s.Table != table {
+				err = errors.New("it is of another table")
+			} else {
+				err = e.resumeTable(m, b, s)
+			}
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "the suspended game is not restored:", err)
+				return e.loadTable(path, prog, args, table)
+			}
+		}
 	}
 	return m, nil
 }

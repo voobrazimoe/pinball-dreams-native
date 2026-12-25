@@ -40,6 +40,9 @@ type Ball struct {
 
 	// Host is what a touch host sees and works beyond the keys, or nil.
 	Host *Host
+
+	// OnState, when set, hears of each game state before it runs.
+	OnState func(state uint16)
 }
 
 // Host connects a table to a host without a keyboard.
@@ -50,6 +53,9 @@ type Host struct {
 	// letting go of it shoots like the key.
 	Pulling bool
 	Pull    uint16
+	// Scored is set once a game's high scores are entered and saved: only
+	// the final scores still show.
+	Scored bool
 }
 
 // call dispatches by the name recorded in the table layout.

@@ -16,7 +16,7 @@ import (
 // DOS releases select one of four tables locally. Use the same child
 // lifecycle as Deluxe, but no Deluxe executable, clips or other episode.
 func loadStandalone(p Programs, data string, id int, ns int64) (*Engine, error) {
-	e := &Engine{progs: p, data: data, table: (id - 1) * 4, pulses: map[uint8]int{}}
+	e := &Engine{progs: p, data: data, table: (id - 1) * 4, pulses: map[uint8]int{}, resume: p.resume}
 	path, prog, err := e.exe(e.table)
 	if err != nil {
 		return nil, err
@@ -53,8 +53,11 @@ func loadStandalone(p Programs, data string, id int, ns int64) (*Engine, error) 
 	}
 	menu := dos.Program{Vars: prog.Vars, DataSeg: prog.DataSeg}
 	menu.Run = func(m *dos.Machine) error {
-		if intro != nil {
+		resumed := e.resumeChild(m)
+		if intro != nil && !resumed {
 			e.playDOSIntro(m, intro, id)
+		}
+		if intro != nil || resumed {
 			if err := m.Sound.PlayModule(song); err != nil {
 				return err
 			}
@@ -151,7 +154,7 @@ func (e *Engine) selectDOS(m *dos.Machine, path, song string, id int, pages [2][
 			page ^= 1
 			continue
 		}
-		child, err := e.loadTable(path, prog, strconv.Itoa(selected))
+		child, err := e.loadTable(path, prog, strconv.Itoa(selected), (id-1)*4+selected)
 		if err != nil {
 			return err
 		}

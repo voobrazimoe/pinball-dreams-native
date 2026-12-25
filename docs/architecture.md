@@ -26,6 +26,8 @@ program at a time, a selector or a table, and hands frames and sound back.
 | Music modes, M key, options music byte | `internal/engine/sound.go` |
 | Sound driver calls, music and effects | `internal/dos/sound.go`; table requests in `internal/port/audio.go` |
 | Picture from video memory, whole tables, mouse pointer | `internal/engine/render.go`, `internal/vga` |
+| Pause on focus loss | `internal/engine/input.go` |
+| Keeping the game when the system ends the app | `internal/engine/suspended.go`, `internal/dos/saved.go` |
 | Frame clock, starting and stopping a program | `internal/engine/engine.go` |
 | Host interface, last table, state folder | `internal/engine/core.go` |
 | Balls, angle, resolution and other settings | `internal/options` |
@@ -56,3 +58,17 @@ The screens of a table are the same in every edition, in `internal/port`:
 program. `check.go` compares the routines with the translated original.
 See [recomp.md](recomp.md) for that check and
 [changes-from-original.md](changes-from-original.md) for deliberate changes.
+
+## Suspended game
+
+`Core.Suspend` writes the game in progress to `suspended-game.pfs` in the
+state folder, for a standalone DOS edition in its own folder below it (`DOS1`
+or `DOS2`). `Core.Resume` removes it, and so does `Core.Close` of a game that
+is not suspended. `LoadCore` reads and removes it and starts its table, from
+the selector's place, so quitting the table opens the selector as usual.
+
+The file is a copy of the table's machine (memory, video memory, registers,
+music position) at the start of its current game state: only the main loop is
+on the stack then, and a fresh machine can begin that state again. The file
+holds data of the player's game, so it must not leave the device. A file of
+another version or other game data is dropped.

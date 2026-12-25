@@ -79,12 +79,14 @@ func run(machine *dos.Machine) error {
 	m.fonts = m.segment(0x876)
 	m.ticker.init(m.data)
 	m.centerPointer(199)
-	// Port 41h in the host timer selects track 2.
-	if err := m.exec(m.Dir, "DDPCINTR.EXE", 2); err != nil {
-		return err
-	}
-	if err := m.exec(m.Dir, "DDFLIPLY.EXE", 0); err != nil {
-		return err
+	if m.Resume == nil || !m.Resume() {
+		// Port 41h in the host timer selects track 2.
+		if err := m.exec(m.Dir, "DDPCINTR.EXE", 2); err != nil {
+			return err
+		}
+		if err := m.exec(m.Dir, "DDFLIPLY.EXE", 0); err != nil {
+			return err
+		}
 	}
 	m.fadeCurrent()
 	m.remaining = 2160

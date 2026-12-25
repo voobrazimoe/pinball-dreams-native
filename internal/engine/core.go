@@ -73,6 +73,11 @@ func LoadCore(progs Programs, data, state string, ns int64) (*Core, error) {
 		}
 	}
 	table := savedTable(state)
+	first, tables := 0, TableCount
+	if id != 0 {
+		first, tables = (id-1)*4, 4
+	}
+	progs.suspends, progs.resume = state != "", takeSuspended(state, first, tables)
 	if id != 0 {
 		if os.Getenv("PD_MENU") != "off" {
 			e, err := loadStandalone(progs, data, id, ns)
@@ -86,6 +91,9 @@ func LoadCore(progs Programs, data, state string, ns int64) (*Core, error) {
 		if e, err := LoadMenu(progs, data, ns); err == nil {
 			return newCore(e, data, state, ns), nil
 		}
+	}
+	if progs.resume != nil {
+		table = progs.resume.Table
 	}
 	e, err := Load(progs, data, table, ns)
 	if err != nil {
@@ -106,7 +114,15 @@ func newCore(e *Engine, data, state string, ns int64) *Core {
 // Next is the host clock of the next frame, for hosts that sleep until it.
 func (c *Core) Next() int64 { return c.e.next() }
 
-func (c *Core) Close() error { c.e.Destroy(); return nil }
+// Close of a running game quits it; of a suspended one, when the system ends
+// the app in the background, keeps it for the next launch.
+func (c *Core) Close() error {
+	if !c.e.Suspended {
+		removeSuspended(c.state)
+	}
+	c.e.Destroy()
+	return nil
+}
 func (c *Core) Suspend() error {
 	if c.e.Suspended {
 		return nil
@@ -114,11 +130,15 @@ func (c *Core) Suspend() error {
 	c.e.releaseInput()
 	c.pad = 0
 	c.e.pauseForFocus()
+	saveSuspended(c.state, c.e.suspendedGame())
 	c.e.Suspended = true
 	return nil
 }
 func (c *Core) Resume(ns int64) error {
 	c.e.Advance(ns, nil) // re-anchors the clock while suspended
+	if c.e.Suspended {
+		removeSuspended(c.state) // the game goes on in this process
+	}
 	c.e.Suspended = false
 	return nil
 }

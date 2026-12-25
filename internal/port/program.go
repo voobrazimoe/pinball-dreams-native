@@ -67,9 +67,15 @@ func (b *Ball) parseTable() {
 	}
 }
 
+// Continue runs the table from its current state, in a restored machine.
+func (b *Ball) Continue() { b.mainLoop() }
+
 func (b *Ball) mainLoop() {
 	for {
 		state := b.rw(b.v.gameState) & 15
+		if b.OnState != nil {
+			b.OnState(state)
+		}
 		b.c.BX = b.rw(b.v.stateTable + 2*state)
 		b.callAt(b.c.BX)
 	}

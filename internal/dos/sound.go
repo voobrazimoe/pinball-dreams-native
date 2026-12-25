@@ -26,6 +26,7 @@ type Sound struct {
 	Log    bool
 
 	mods map[string]*modplayer.Module
+	path string // the module Player plays
 
 	// the game's far callback (function 13h), which the driver calls at
 	// every position jump (Bxx) of the module
@@ -127,7 +128,7 @@ func (s *Sound) PlayModule(path string) error {
 	if err != nil {
 		return err
 	}
-	s.Player = modplayer.New(mod)
+	s.Player, s.path = modplayer.New(mod), path
 	s.Player.Jump = s.jump
 	return nil
 }
