@@ -77,11 +77,13 @@ jobs:
           gradle -p hosts/android :app:assembleRelease
           rm -f "$PF_SIGNING_STORE_FILE"
           cp hosts/android/app/build/outputs/apk/release/app-release.apk release/PinballDreams-android.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/PinballDreams-android.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/PinballDreams-android.apk | tee release/signer.txt
       - uses: actions/upload-artifact@v4
         with:
           name: PinballDreams-Android
-          path: release/PinballDreams-android.apk
+          path: |
+            release/PinballDreams-android.apk
+            release/signer.txt
           if-no-files-found: error
       - name: Start it on an emulator
         run: |

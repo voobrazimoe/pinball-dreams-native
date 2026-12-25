@@ -2,13 +2,17 @@
 
 **English** | [Русский](README.ru.md)
 
-Native beta reimplementation of the DOS versions of **Pinball Dreams** for modern Windows, Linux and macOS. A sister project of [Pinball Fantasies Native](https://github.com/voobrazimoe/pinball-fantasies-native).
+Native beta reimplementation of the DOS versions of **Pinball Dreams** for modern Windows, Linux, macOS and Android. A sister project of [Pinball Fantasies Native](https://github.com/voobrazimoe/pinball-fantasies-native).
 
 > **Important:** no game files are included. You need your own legally obtained DOS copy: Pinball Dreams, Pinball Dreams II or Pinball Dreams Deluxe (the GOG release works).
 
 ## Quick start
 
-1. Download the build for your system from the [releases page](https://github.com/voobrazimoe/pinball-dreams-native/releases).
+1. Download the build for your system from the [releases page](https://github.com/voobrazimoe/pinball-dreams-native/releases):
+   - **Windows:** `PinballDreams-Windows-x64.zip`, or the single `pinballdreams.exe`
+   - **Linux:** `PinballDreams-x86_64.AppImage` or `PinballDreams-Linux-x64.tar.xz`
+   - **macOS** (Apple Silicon and Intel): `PinballDreams-macOS-universal.zip`
+   - **Android** 8.1 or later: `PinballDreams-android.apk`
 2. Start it and choose the folder with your copy of the game, or the GOG installer.
 3. The files are checked and copied into the app's own storage. Your originals are never changed, and the question does not come back.
 
@@ -26,8 +30,10 @@ A folder above the game works too. What counts is the game data, not the release
 
 - All eight tables with their original rules, physics, music and high scores.
 - The original table selectors and openings, plus the Deluxe menu with its options screen and pinball history browser.
-- Native builds for Windows, Linux and macOS, no emulator.
-- Gamepads and mouse plunger.
+- Native builds for Windows, Linux, macOS and Android, no emulator.
+- Gamepads, mouse plunger and touch controls.
+- The whole table at once, or the original's scrolling view.
+- The game pauses when you switch away. If the system closes the app meanwhile, the game is there at the next launch.
 - CRT profiles (`LOTTES`, `HYLLIAN`, `PI`) and remembered fullscreen.
 - 320×200 view or the taller 320×350 view, on every edition.
 - 1 to 4 players, as in the original.
@@ -58,6 +64,7 @@ On a table:
 | `P` | Pause |
 | `M` | Cycle music modes: music and jingles, jingles, effects only |
 | `S` | Cycle CRT profiles |
+| `V` | Whole table or scrolling view |
 | `Alt+Enter` (Windows/Linux) | Toggle borderless fullscreen |
 | `Option+Return`, `Command+F` or View → Toggle Full Screen (macOS) | Toggle native fullscreen |
 | `Esc` | Back to the attract mode; there `Esc` and `Y` return to the selector |
@@ -75,6 +82,12 @@ On a gamepad, shoulders and triggers work the flippers, A or D-pad down the plun
 CRT runs on the GPU: OpenGL on Windows and Linux, Metal on macOS. Where it is not available, the picture is shown plain.
 
 Each DOS edition keeps its own scores and options.
+
+## Android
+
+The app asks for a folder with the game or the GOG installer, copies what it needs to its own storage and leaves the originals alone. It holds one edition at a time.
+
+An upright screen shows the whole table; on its side the table scrolls as in the original. The flippers are the left and right sides of the screen, and the plunger strip pulls while a finger holds it. Touch controls hide while a gamepad or keyboard is in use.
 
 ## More than one edition
 
@@ -95,6 +108,7 @@ The game files can also stay in a `game` folder beside the program.
 ## Where files go
 
 - **Windows and Linux:** imported files, settings and high scores go to `userdata/` beside the program, or to your user configuration folder if that place is not writable.
+- **Android:** the app's private storage. Uninstalling the app removes the game and the scores.
 - **macOS:** `~/Library/Application Support/Pinball Dreams/`, with the imported game in `Data` (`Data-DOS1`, `Data-DOS2` for the DOS editions) and scores and settings in `State`.
 
 macOS 13 or later is required. The Mac app is ad-hoc signed and not notarized. The Linux package brings its own SDL2: make the AppImage executable and run it, or unpack the `tar.xz` and run `./AppRun`.
@@ -105,14 +119,14 @@ The table rules, ball physics, flippers, lamps, score panel, attract mode, pause
 
 This is not DOSBox and not a wrapper around the original executable. The original files are read as data; their x86 code is never executed.
 
-Four things differ from the PC original on purpose: a new ball comes without the long pause, `M` switches the music, `Enter` starts a game, and the mouse works the plunger. See [changes from the original](docs/changes-from-original.md).
+Some things differ from the PC original on purpose: a new ball comes without the long pause, `M` switches the music, `V` shows the whole table, `Enter` starts a game, and the mouse works the plunger. See [changes from the original](docs/changes-from-original.md).
 
 Tracker music and effects are mixed as 48 kHz stereo, with voices 0 and 3 on the left and 1 and 2 on the right, following the Amiga channel layout.
 
 ## Beta limitations
 
 - The Windows build has had little testing on physical Windows machines so far.
-- There is no Android build yet.
+- The Android app is new and has had little testing on real phones.
 - The Amiga version is not playable. The [Amiga importer](docs/amiga-import.md) only exports its music and graphics for viewing.
 
 ## Build and documentation
@@ -120,7 +134,7 @@ Tracker music and effects are mixed as 48 kHz stereo, with voices 0 and 3 on the
 Building needs Go and Python 3, plus the Xcode command line tools on macOS or the SDL2 development files on Linux. No game files are needed.
 
 - [Build and verification](docs/recomp.md)
-- [Architecture](docs/architecture.md)
+- [Architecture](docs/architecture.md) and [Android](docs/android.md)
 - [DOS editions and tests](docs/standalone.md)
 - [Changes from the original](docs/changes-from-original.md)
 - [Table mechanics](docs/mechanics.md) and [table rules](docs/table-scripts.md)

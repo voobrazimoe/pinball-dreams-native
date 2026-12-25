@@ -1,5 +1,5 @@
 name: Draft release
-# Collects what the Build workflow made for the same commit into a DRAFT
+# Collects what the Build and Android workflows made for the same commit into a DRAFT
 # prerelease. Nothing is public until the owner presses Publish.
 on:
   workflow_dispatch:
@@ -30,13 +30,21 @@ jobs:
             if [ "$draft" != true ]; then echo "release ${TAG} exists"; exit 1; fi
             gh release delete "${TAG}" --yes
           fi
-      - name: Package the build of this commit
+      - name: Package the builds of this commit
         run: |
-          run=$(gh run list --workflow build.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          test -n "$run"
-          gh run download "$run" --dir dl
+          for workflow in build.yml android.yml; do
+            run=$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            if [ -z "$run" ] || [ "$run" = null ]; then echo "no successful $workflow run for $GITHUB_SHA"; exit 1; fi
+            gh run download "$run" --dir dl
+          done
           python3 tools/package_release.py dl/PinballDreams-Windows-x64/pinballdreams.exe "dl/PinballDreams-macOS-universal/Pinball Dreams.zip"
           cp dl/PinballDreams-Linux-x64/* release/
+          # The program alone, for a direct download.
+          cp dl/PinballDreams-Windows-x64/pinballdreams.exe release/
+          # Only an APK signed with the project's key goes out: every version
+          # must install over the one before.
+          test -s dl/PinballDreams-Android/signer.txt || { echo 'the APK is not signed with the project key'; exit 1; }
+          cp dl/PinballDreams-Android/PinballDreams-android.apk release/
           cd release && sha256sum * > /tmp/SHA256SUMS.txt && mv /tmp/SHA256SUMS.txt . && cat SHA256SUMS.txt
       - name: Create the draft
         run: |

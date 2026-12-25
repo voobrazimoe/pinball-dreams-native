@@ -49,7 +49,8 @@
         "screen": "colour",
         "resolution": "low",
         "crt": "off",
-        "fullscreen": "off"
+        "fullscreen": "off",
+        "view": "scroll"
       }
     }
   ],
@@ -190,6 +191,29 @@
       ],
       "defaults": {
         "resolution": "low"
+      }
+    },
+    {
+      "id": "view",
+      "label": "View",
+      "help": "The original's scrolling view or the whole table at once; V changes it during play.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Scrolling",
+          "set": {
+            "view": "scroll"
+          }
+        },
+        {
+          "label": "Whole table",
+          "set": {
+            "view": "table"
+          }
+        }
+      ],
+      "defaults": {
+        "view": "scroll"
       }
     },
     {
