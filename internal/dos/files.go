@@ -14,7 +14,7 @@ type file struct {
 	r    io.ReadSeeker
 	w    io.Writer // nil: writes are dropped
 	c    io.Closer
-	keep bool
+	temp *os.File // what w writes until close renames it to name
 }
 
 func (m *Machine) path(seg, off uint16) string {
@@ -86,9 +86,11 @@ func (m *Machine) saved(p string) string {
 	return filepath.Join(m.Saves, strings.ToUpper(filepath.Base(p)))
 }
 
-// writable opens p's copy in Saves for reading and writing: emptied when
-// create, else copied from Root the first time.
-func (m *Machine) writable(p string, create bool) (*os.File, error) {
+// writable opens p's copy in Saves for reading and writing: empty when
+// create, else with what p holds now. The program works on a temporary
+// file that closing puts in place, so scores survive a crash or a phone
+// that ends the app in the middle of a save.
+func (m *Machine) writable(p string, create bool) (*file, error) {
 	s := m.saved(p)
 	if s == p {
 		return nil, os.ErrPermission
@@ -96,19 +98,60 @@ func (m *Machine) writable(p string, create bool) (*os.File, error) {
 	if err := os.MkdirAll(filepath.Dir(s), 0o700); err != nil {
 		return nil, err
 	}
-	if create {
-		return os.Create(s)
-	}
-	if _, err := os.Stat(s); err != nil {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(s, b, 0o600); err != nil {
-			return nil, err
+	var old []byte
+	if !create {
+		var err error
+		if old, err = os.ReadFile(s); err != nil {
+			if old, err = os.ReadFile(p); err != nil {
+				return nil, err
+			}
 		}
 	}
-	return os.OpenFile(s, os.O_RDWR, 0)
+	w, err := os.CreateTemp(filepath.Dir(s), ".save-*")
+	if err != nil {
+		return nil, err
+	}
+	f := &file{name: s, r: w, w: w, c: w, temp: w}
+	if _, err := w.Write(old); err != nil {
+		f.discard()
+		return nil, err
+	}
+	if _, err := w.Seek(0, io.SeekStart); err != nil {
+		f.discard()
+		return nil, err
+	}
+	return f, nil
+}
+
+// close ends the program's use of f and puts a written file in place.
+func (f *file) close() error {
+	if f.temp == nil {
+		if f.c != nil {
+			return f.c.Close()
+		}
+		return nil
+	}
+	err := f.temp.Sync()
+	if e := f.temp.Close(); err == nil {
+		err = e
+	}
+	if err == nil {
+		err = os.Rename(f.temp.Name(), f.name)
+	}
+	if err != nil {
+		os.Remove(f.temp.Name())
+	}
+	return err
+}
+
+// discard drops f as it is, for a program that stopped before closing it.
+func (f *file) discard() {
+	if f.c != nil {
+		f.c.Close()
+	}
+	if f.temp != nil {
+		os.Remove(f.temp.Name())
+	}
 }
 
 func (m *Machine) open(f *file) {

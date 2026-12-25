@@ -75,7 +75,7 @@ func (m *Machine) int21() {
 		if c.AL()&3 != 0 && m.Saves != "" {
 			// opened for writing: work on the copy in Saves
 			if w, err := m.writable(p, false); err == nil {
-				f = &file{name: w.Name(), r: w, w: w, c: w}
+				f = w
 			}
 		}
 		if f == nil {
@@ -97,7 +97,7 @@ func (m *Machine) int21() {
 			c.AX, c.CF = 3, true
 			return
 		}
-		m.open(&file{name: w.Name(), r: w, w: w, c: w})
+		m.open(w)
 	case 0x3F:
 		f := m.files[c.BX]
 		if f == nil {
@@ -127,10 +127,11 @@ func (m *Machine) int21() {
 		c.AX, c.CF = uint16(n), false
 	case 0x3E:
 		if f := m.files[c.BX]; f != nil {
-			if f.c != nil {
-				f.c.Close()
-			}
 			delete(m.files, c.BX)
+			if err := f.close(); err != nil && f.w != nil {
+				c.AX, c.CF = 0x1D, true // write fault
+				return
+			}
 			if f.w != nil && m.OnSave != nil {
 				m.OnSave(f.name)
 			}

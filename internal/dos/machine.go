@@ -156,6 +156,12 @@ func LoadArgs(exe string, prog Program, args string) (*Machine, error) {
 // Run runs the program until OnFrame says stop or the program exits.
 func (m *Machine) Run() (why string, err error) {
 	defer func() {
+		for h, f := range m.files {
+			f.discard()
+			delete(m.files, h)
+		}
+	}()
+	defer func() {
 		if r := recover(); r != nil {
 			if s, ok := r.(stop); ok {
 				why = s.why
