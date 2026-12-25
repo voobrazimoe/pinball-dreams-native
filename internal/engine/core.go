@@ -108,8 +108,12 @@ func (c *Core) Next() int64 { return c.e.next() }
 
 func (c *Core) Close() error { c.e.Destroy(); return nil }
 func (c *Core) Suspend() error {
+	if c.e.Suspended {
+		return nil
+	}
 	c.e.releaseInput()
 	c.pad = 0
+	c.e.pauseForFocus()
 	c.e.Suspended = true
 	return nil
 }

@@ -34,8 +34,14 @@ func (b *Ball) statePause() {
 				return
 			}
 		}
+		// the original misses the extended keys (80h up): the right Ctrl
+		// and Down, by default a flipper and the plunger
+		codes := uint16(16)
+		if b.QuickServe {
+			codes = 32
+		}
 		any := false
-		for i := uint16(0); i < 16; i += 2 {
+		for i := uint16(0); i < codes; i += 2 {
 			if b.rw(v.keyState+i) != 0 {
 				any = true
 			}

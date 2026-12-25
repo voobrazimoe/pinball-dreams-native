@@ -26,6 +26,7 @@ const (
 	keyEsc   = 0x01
 	keyTab   = 0x0F
 	keyEnter = 0x1C
+	keyP     = 0x19
 	keyS     = 0x1F
 	keyM     = 0x32
 	keySpace = 0x39
@@ -143,6 +144,37 @@ func (e *Engine) releaseInput() {
 	if e.MousePlunger() {
 		e.PullPlunger(0)
 	}
+}
+
+// pauseForFocus asks for the game's own pause, as Fantasies does when its
+// window loses the focus. The steps show the pause text in the window that
+// stays behind; their sound is dropped.
+func (e *Engine) pauseForFocus() {
+	if !e.Playing() || e.host.Question {
+		return
+	}
+	e.pauseDue = true
+	for i := 0; i < 3 && !e.ended; i++ {
+		e.step()
+	}
+	e.pcm = e.pcm[:0]
+	e.render()
+}
+
+// pressPause holds P until the game has paused. A held ball or a lost one
+// comes first; in the lane, where the ball waits anyway, and outside a game
+// there is nothing to pause.
+func (e *Engine) pressPause() {
+	if !e.pauseDue {
+		return
+	}
+	if !e.Playing() || e.host.Question {
+		e.pauseDue = false
+		return
+	}
+	state := e.m.DataByte("game_state") & 0x0F
+	e.m.SetKey(keyP, state == 5)
+	e.pauseDue = state == 4 || state == 5 || state == 6
 }
 
 // releaseKeys lets go of m's keys and mouse button. The menu and the high

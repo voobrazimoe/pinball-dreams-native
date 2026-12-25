@@ -132,3 +132,68 @@ func TestMenuKeyAcrossTable(t *testing.T) {
 		t.Error("the key is still down in the menu")
 	}
 }
+
+// Losing the focus with a ball in play pauses as P does; in the lane the
+// ball waits anyway, and P there must not take the mouse's plunger away.
+func TestSuspendPauses(t *testing.T) {
+	c, clock := loadCore(t)
+	mode := func(want uint32, when string) {
+		t.Helper()
+		if got := c.State().Mode; got != want {
+			t.Fatalf("%s: mode %d, want %d", when, got, want)
+		}
+	}
+	away := func() {
+		c.Suspend()
+		c.Suspend()
+		clock.now += 5 * sec
+		c.Resume(clock.now)
+	}
+	clock.run(2 * sec)
+	away()
+	clock.run(sec)
+	mode(ModeAttract, "focus lost in the attract mode")
+	c.Key(keyEnter)
+	clock.run(sec)
+	away()
+	c.Key(keyP)
+	clock.run(sec)
+	mode(ModePlaying, "focus lost and P in the lane")
+	if !c.e.MousePlunger() {
+		t.Fatal("the mouse has lost the plunger in the lane")
+	}
+	c.SetAction(uint32(Spring), true)
+	clock.run(sec)
+	c.SetAction(uint32(Spring), false)
+	for i := 0; i < 50 && c.e.m.DataByte("game_state") != 5; i++ {
+		clock.run(sec / 10)
+	}
+	mode(ModePlaying, "the ball left the lane")
+
+	c.SetAction(uint32(Left), true)
+	clock.run(sec / 20)
+	c.Suspend()
+	mode(ModePaused, "focus lost in play")
+	at := func() [2]uint16 {
+		return [2]uint16{c.e.m.C.RW(c.e.m.DataSeg, c.e.m.Prog.Vars["ball_x"]), c.e.m.C.RW(c.e.m.DataSeg, c.e.m.Prog.Vars["ball_y"])}
+	}
+	ball := at()
+	clock.now += 5 * sec
+	c.Resume(clock.now)
+	clock.run(3 * sec)
+	mode(ModePaused, "focus back")
+	if at() != ball {
+		t.Error("the ball moved during the pause")
+	}
+	away()
+	clock.run(sec)
+	mode(ModePaused, "focus lost again in the pause")
+	c.SetAction(uint32(Right), true) // an extended key
+	clock.run(sec / 10)
+	c.SetAction(uint32(Right), false)
+	clock.run(sec / 10)
+	mode(ModePlaying, "a flipper goes on")
+	if at() == ball {
+		t.Error("the ball stands still after the pause")
+	}
+}

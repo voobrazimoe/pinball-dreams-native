@@ -52,6 +52,15 @@ The high score entry reads the keys every 6 frames. A key press from the
 host lasts 8 frames, and a short tap of the nudge key stays down for 8
 frames, so typed letters and the confirmation are not missed.
 
+## Losing the focus pauses the game
+
+As in Fantasies, when the window loses the focus or the app goes to the
+background, a ball in play stops in the game's own pause (as P) and goes on
+with any key or control. The original's pause does not see the extended keys,
+such as the right Ctrl and Down, which are a flipper and the plunger by
+default; the port's does. While the ball waits in the plunger
+lane there is no pause to enter, as in the original.
+
 ## The mouse works the plunger
 
 As in the Amiga version and in Fantasies, while a ball waits in the

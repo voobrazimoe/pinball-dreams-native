@@ -1,10 +1,11 @@
 package port
 
 const (
-	statePaused = 8
-	scanPause   = 3 // key_state byte and bit of the pause key
-	pauseMask   = 2
-	lostBelow   = 0x40 // ball sprite y (in 2000h-pixel units) that means the ball has left the table
+	statePlaying = 5
+	statePaused  = 8
+	scanPause    = 3 // key_state byte and bit of the pause key
+	pauseMask    = 2
+	lostBelow    = 0x40 // ball sprite y (in 2000h-pixel units) that means the ball has left the table
 )
 
 // ballFrame is one frame of the ball: the pause key, three substeps, then
@@ -13,7 +14,10 @@ const (
 func (b *Ball) ballFrame() {
 	v := &b.v
 	c := b.c
-	if b.rb(v.keyState+scanPause)&pauseMask != 0 {
+	// In the original P sets the state everywhere, but only play acts on it:
+	// the plunger lane, the attract mode and a tilt run on and set their own
+	// next state. The host reads the state, so with QuickServe it stays true.
+	if b.rb(v.keyState+scanPause)&pauseMask != 0 && (!b.QuickServe || b.rw(v.gameState) == statePlaying) {
 		b.ww(v.gameState, statePaused)
 	}
 	b.ww(v.hitAward, 0)

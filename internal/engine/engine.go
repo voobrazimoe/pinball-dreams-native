@@ -82,6 +82,7 @@ type Engine struct {
 	clickFrames        int             // frames the menu's mouse button stays down
 	touch              touch           // a finger on the menu's picture
 	host               port.Host       // the running table's prompts and touch plunger
+	pauseDue           bool            // the focus was lost in play: pause as soon as the game can
 	dropPull           bool            // the touch plunger is at rest: hand it back after a frame
 	inOptions          bool            // the DOS selector shows its settings
 	fullTable          bool            // draw the whole table instead of the scrolled part
@@ -206,6 +207,7 @@ func (e *Engine) step() {
 		e.nudgeHeld, e.nudgeUp = false, 0
 	}
 	e.mousePlunger()
+	e.pressPause()
 	if e.clickFrames > 0 {
 		if e.clickFrames--; e.clickFrames == 0 {
 			e.m.Mouse.Buttons &^= 1
