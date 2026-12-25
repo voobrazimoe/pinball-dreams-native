@@ -40,6 +40,13 @@ effects only, and on brings the music back if it was off. M writes its mode
 back (off for effects only, on otherwise), and settings.ini keeps all three
 (`music` = on, jingles or off).
 
+## V shows the whole table
+
+V switches between the original's scrolling view and the whole table at once,
+320x536 with the score panel on top, as in Illusions. The choice is kept in
+settings.ini (`view` = scroll or table). An upright phone always shows the
+whole table. The game itself does not notice.
+
 ## Enter starts a game
 
 As in the Amiga version and in Fantasies, Enter starts a game for one player

@@ -1,6 +1,10 @@
 package engine
 
-import "image"
+import (
+	"image"
+
+	"pinballdreams/internal/options"
+)
 
 // render draws the frame with one row per line of video memory: the
 // tables' 200 lines doubled to 400 scanlines come out as 320x200, the
@@ -53,10 +57,36 @@ func (e *Engine) SetFullTable(on bool) {
 	}
 }
 
+// AtTable tells whether a table is on the screen: not a selector, a clip or
+// an opening.
+func (e *Engine) AtTable() bool {
+	v := e.m.VGA
+	return e.m != e.menu && !e.clip && !e.intro && !v.SVGA && !v.Mode12 && e.m.Prog.Vars["nudge_phase"] != 0
+}
+
+func (c *Core) showView() { c.e.SetFullTable(c.wholeTable || c.tallHost) }
+
+// cycleView is the V key: the whole table or the original's scrolled part
+// of it, saved in settings.ini.
+func (c *Core) cycleView() {
+	c.wholeTable = !c.wholeTable
+	c.showView()
+	text := "SCROLLING"
+	if c.wholeTable {
+		text = "FULL TABLE"
+	}
+	if c.state != "" {
+		if err := options.SaveView(c.state, c.wholeTable); err != nil {
+			text = "COULD NOT SAVE"
+		}
+	}
+	c.notice.Show(text, c.now)
+}
+
 // renderTable draws the whole table when it is asked for and one runs.
 func (e *Engine) renderTable() bool {
 	v := e.m.VGA
-	if !e.fullTable || e.m == e.menu || e.clip || e.intro || v.SVGA || v.Mode12 || e.m.Prog.Vars["nudge_phase"] == 0 {
+	if !e.fullTable || !e.AtTable() {
 		return false
 	}
 	const rows = panelRows + tableRows

@@ -166,6 +166,29 @@ func SaveCRT(state string, crt uint32) error {
 	return settings.SetText(state, [2]string{CRTKey, CRTNames[crt]})
 }
 
+// The whole-table view (V) in settings.ini, the key and values Illusions uses.
+const (
+	viewKey    = "view"
+	viewScroll = "scroll"
+	viewTable  = "table"
+)
+
+// LoadView tells whether settings.ini asks for the whole table (scrolling
+// when unset).
+func LoadView(state string) bool {
+	text, err := settings.ReadText(state)
+	return err == nil && text[viewKey] == viewTable
+}
+
+// SaveView writes the view into settings.ini.
+func SaveView(state string, whole bool) error {
+	name := viewScroll
+	if whole {
+		name = viewTable
+	}
+	return settings.SetText(state, [2]string{viewKey, name})
+}
+
 // LoadMusic is the M mode from settings.ini (music and jingles when unset).
 func LoadMusic(state string) music.Mode {
 	text, err := settings.ReadText(state)

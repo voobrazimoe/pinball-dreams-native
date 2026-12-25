@@ -25,7 +25,7 @@ program at a time, a selector or a table, and hands frames and sound back.
 | CRT filter, S key | `internal/engine/crt.go`; profiles and saving in `internal/options` |
 | Music modes, M key, options music byte | `internal/engine/sound.go` |
 | Sound driver calls, music and effects | `internal/dos/sound.go`; table requests in `internal/port/audio.go` |
-| Picture from video memory, whole tables, mouse pointer | `internal/engine/render.go`, `internal/vga` |
+| Picture from video memory, whole tables and the V key, mouse pointer | `internal/engine/render.go`, `internal/vga` |
 | Pause on focus loss | `internal/engine/input.go` |
 | Keeping the game when the system ends the app | `internal/engine/suspended.go`, `internal/dos/saved.go` |
 | Frame clock, starting and stopping a program | `internal/engine/engine.go` |

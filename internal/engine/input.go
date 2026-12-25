@@ -28,6 +28,7 @@ const (
 	keyEnter = 0x1C
 	keyP     = 0x19
 	keyS     = 0x1F
+	keyV     = 0x2F
 	keyM     = 0x32
 	keySpace = 0x39
 	keyF1    = 0x3B
@@ -186,7 +187,8 @@ func (e *Engine) releaseKeys(m *dos.Machine) {
 	clear(e.pulses)
 }
 
-// Key is a key press from the host: S and M work during play, the rest goes
+// Key is a key press from the host: S and M work during play, V at a table
+// but not where a name is typed, the rest goes
 // to the game.
 func (c *Core) Key(code uint8) {
 	switch {
@@ -195,6 +197,9 @@ func (c *Core) Key(code uint8) {
 		return
 	case code == keyM && c.e.Playing():
 		c.cycleMusic()
+		return
+	case code == keyV && !c.e.ended && c.e.AtTable() && !c.e.host.Initials:
+		c.cycleView()
 		return
 	}
 	before := c.e.Table()

@@ -47,6 +47,8 @@ type Core struct {
 	notice      overlay.Notice
 	noticeFrame *image.RGBA
 	now         int64
+	wholeTable  bool   // V: the whole table instead of the scrolled part
+	tallHost    bool   // the host's screen is upright: always the whole table
 	pad         uint32 // the gamepad buttons that are down
 	seed        string // the game's DELUXE folder, for the options record
 }
@@ -108,6 +110,8 @@ func newCore(e *Engine, data, state string, ns int64) *Core {
 	if e.menu != nil {
 		e.menu.CRT = &core.crt
 	}
+	core.wholeTable = state != "" && options.LoadView(state)
+	core.showView()
 	return core
 }
 
@@ -155,9 +159,12 @@ func (c *Core) PlungerFire()            { c.e.Click() }
 // Pointer is a finger on the frame, at a pixel of it.
 func (c *Core) Pointer(phase, x, y int32) { c.e.Touch(int(phase), int(x), int(y)) }
 
-// SetPresentation picks the whole table (portrait screens) or the
-// original's scrolled part of it.
-func (c *Core) SetPresentation(full bool) { c.e.SetFullTable(full) }
+// SetPresentation is for hosts with an upright screen: they always show the
+// whole table, whatever V has picked.
+func (c *Core) SetPresentation(full bool) {
+	c.tallHost = full
+	c.showView()
+}
 func (c *Core) Frame() *image.RGBA {
 	return c.notice.Over(&c.noticeFrame, c.e.Frame(), c.now)
 }
