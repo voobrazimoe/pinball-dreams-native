@@ -5,7 +5,10 @@
 // screen into RGBA pixels.
 package vga
 
-import "image"
+import (
+	"encoding/binary"
+	"image"
+)
 
 type VGA struct {
 	Planes [4][0x10000]byte
@@ -310,15 +313,17 @@ func (v *VGA) Render(img *image.RGBA) {
 	}
 	compare := int(c[0x18]) | int(c[7]>>4&1)<<8 | int(c[9]>>6&1)<<9
 	pal := v.palette()
-	addr := start
+	addr, drawn := start, -1
 	for y := 0; y < lines && y < img.Rect.Dy(); y++ {
 		if y == compare+1 || (y == 0 && compare == 0) {
 			addr = 0
 		}
-		row := img.Pix[y*img.Stride:]
-		for x := 0; x < 320 && x < img.Rect.Dx(); x++ {
-			a := uint16(addr + x>>2)
-			copy(row[x*4:x*4+4], pal[v.Planes[x&3][a]][:])
+		row := img.Pix[y*img.Stride:][:img.Stride]
+		if addr == drawn { // the same line of video memory again
+			copy(row, img.Pix[(y-1)*img.Stride:])
+		} else {
+			v.row(row, addr, &pal)
+			drawn = addr
 		}
 		if (y+1)%repeat == 0 {
 			addr += pitch
@@ -331,17 +336,28 @@ func (v *VGA) Render(img *image.RGBA) {
 func (v *VGA) RenderRows(img *image.RGBA, y, start, rows int) {
 	pal := v.palette()
 	for i := range rows {
-		row := img.Pix[(y+i)*img.Stride:]
-		for x := range 320 {
-			copy(row[x*4:x*4+4], pal[v.Planes[x&3][uint16(start+i*80+x>>2)]][:])
-		}
+		v.row(img.Pix[(y+i)*img.Stride:][:img.Stride], start+i*80, &pal)
 	}
 }
 
-func (v *VGA) palette() [256][4]uint8 {
-	var pal [256][4]uint8
+// row draws 320 pixels, or as many as dst holds, from address addr: each
+// address holds four neighbours, one in every plane.
+func (v *VGA) row(dst []byte, addr int, pal *[256]uint32) {
+	for i := 0; i < 80 && len(dst) >= 16; i++ {
+		a := uint16(addr + i)
+		binary.LittleEndian.PutUint32(dst, pal[v.Planes[0][a]])
+		binary.LittleEndian.PutUint32(dst[4:], pal[v.Planes[1][a]])
+		binary.LittleEndian.PutUint32(dst[8:], pal[v.Planes[2][a]])
+		binary.LittleEndian.PutUint32(dst[12:], pal[v.Planes[3][a]])
+		dst = dst[16:]
+	}
+}
+
+// palette is the DAC as RGBA pixels, red in the low byte.
+func (v *VGA) palette() [256]uint32 {
+	var pal [256]uint32
 	for i, e := range v.DAC {
-		pal[i] = [4]uint8{e[0]<<2 | e[0]>>4, e[1]<<2 | e[1]>>4, e[2]<<2 | e[2]>>4, 0xFF}
+		pal[i] = uint32(e[0]<<2|e[0]>>4) | uint32(e[1]<<2|e[1]>>4)<<8 | uint32(e[2]<<2|e[2]>>4)<<16 | 0xFF000000
 	}
 	return pal
 }
@@ -352,7 +368,7 @@ func (v *VGA) renderSVGA(img *image.RGBA) {
 		row := img.Pix[y*img.Stride:]
 		src := v.Linear[y*SVGAWidth:]
 		for x := 0; x < SVGAWidth && x < img.Rect.Dx(); x++ {
-			copy(row[x*4:x*4+4], pal[src[x]][:])
+			binary.LittleEndian.PutUint32(row[x*4:], pal[src[x]])
 		}
 	}
 }
@@ -371,7 +387,7 @@ func (v *VGA) render12(img *image.RGBA) {
 			for p := 0; p < 4; p++ {
 				c |= (v.Planes[p][a] >> bit & 1) << p
 			}
-			copy(row[x*4:x*4+4], pal[v.Attr[c]&0x3F][:])
+			binary.LittleEndian.PutUint32(row[x*4:], pal[v.Attr[c]&0x3F])
 		}
 	}
 }
