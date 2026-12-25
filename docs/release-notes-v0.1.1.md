@@ -21,5 +21,4 @@ The Mac app is ad-hoc signed and not notarized, so macOS asks before the first
 start. On Linux make the AppImage executable and run it, or unpack
 the `tar.xz` and run `./AppRun`.
 
-This is a beta. The Android app is new, and the Windows build has had little
-testing on physical machines.
+This is a beta.

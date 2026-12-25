@@ -125,8 +125,6 @@ Tracker music and effects are mixed as 48 kHz stereo, with voices 0 and 3 on the
 
 ## Beta limitations
 
-- The Windows build has had little testing on physical Windows machines so far.
-- The Android app is new and has had little testing on real phones.
 - The Amiga version is not playable. The [Amiga importer](docs/amiga-import.md) only exports its music and graphics for viewing.
 
 ## Build and documentation
