@@ -26,8 +26,8 @@ import (
 // again: the pause, the ball in the lane, the lost ball. Play itself needs
 // no copy, because losing the focus pauses it first.
 
-// suspendedName is the file in the state folder, the name Fantasies uses.
-const suspendedName = "suspended-game.pfs"
+// SuspendedName is the file in the state folder, the name Fantasies uses.
+const SuspendedName = "suspended-game.pfs"
 
 const suspendedVersion = 1
 
@@ -98,7 +98,7 @@ func (e *Engine) suspendedGame() *suspended {
 	return s
 }
 
-func suspendedPath(state string) string { return filepath.Join(state, suspendedName) }
+func suspendedPath(state string) string { return filepath.Join(state, SuspendedName) }
 
 func removeSuspended(state string) {
 	if state == "" {
