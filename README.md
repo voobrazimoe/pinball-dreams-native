@@ -6,6 +6,24 @@ Native beta reimplementation of the DOS versions of **Pinball Dreams** for moder
 
 > **Important:** no game files are included. You need your own legally obtained DOS copy: Pinball Dreams, Pinball Dreams II or Pinball Dreams Deluxe (the GOG release works).
 
+<p align="center">
+  <img src="docs/screenshots/ignition.png" alt="Ignition" width="24%">
+  <img src="docs/screenshots/steel-wheel.png" alt="Steel Wheel" width="24%">
+  <img src="docs/screenshots/beat-box.png" alt="Beat Box" width="24%">
+  <img src="docs/screenshots/nightmare.png" alt="Nightmare" width="24%">
+  <img src="docs/screenshots/neptune.png" alt="Neptune" width="24%">
+  <img src="docs/screenshots/safari.png" alt="Safari" width="24%">
+  <img src="docs/screenshots/robot-warriors.png" alt="Revenge of the Robot Warriors" width="24%">
+  <img src="docs/screenshots/stall-turn.png" alt="Stall Turn" width="24%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/deluxe-menu.png" alt="The Deluxe menu" width="62%">
+  <img src="docs/screenshots/scrolling-beat-box.png" alt="Beat Box in the scrolling view" width="35%">
+</p>
+
+<p align="center"><sub>All eight tables in the whole-table view, the Deluxe menu and the original scrolling view.</sub></p>
+
 ## Quick start
 
 1. Download the build for your system from the [releases page](https://github.com/voobrazimoe/pinball-dreams-native/releases):

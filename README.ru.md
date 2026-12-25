@@ -6,6 +6,24 @@
 
 > **Важно:** файлов игры в комплекте нет. Нужна собственная легально полученная DOS-версия: Pinball Dreams, Pinball Dreams II или Pinball Dreams Deluxe (издание GOG подходит).
 
+<p align="center">
+  <img src="docs/screenshots/ignition.png" alt="Ignition" width="24%">
+  <img src="docs/screenshots/steel-wheel.png" alt="Steel Wheel" width="24%">
+  <img src="docs/screenshots/beat-box.png" alt="Beat Box" width="24%">
+  <img src="docs/screenshots/nightmare.png" alt="Nightmare" width="24%">
+  <img src="docs/screenshots/neptune.png" alt="Neptune" width="24%">
+  <img src="docs/screenshots/safari.png" alt="Safari" width="24%">
+  <img src="docs/screenshots/robot-warriors.png" alt="Revenge of the Robot Warriors" width="24%">
+  <img src="docs/screenshots/stall-turn.png" alt="Stall Turn" width="24%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/deluxe-menu.png" alt="Меню Deluxe" width="62%">
+  <img src="docs/screenshots/scrolling-beat-box.png" alt="Beat Box с прокруткой" width="35%">
+</p>
+
+<p align="center"><sub>Все восемь столов целиком, меню Deluxe и вид с прокруткой, как в оригинале.</sub></p>
+
 ## Быстрый старт
 
 1. Скачайте сборку для своей системы на [странице релизов](https://github.com/voobrazimoe/pinball-dreams-native/releases):
