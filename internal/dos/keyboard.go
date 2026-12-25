@@ -18,6 +18,14 @@ func (m *Machine) SetKey(code uint8, down bool) {
 	}
 }
 
+// ReleaseKeys lets go of every key.
+func (m *Machine) ReleaseKeys() {
+	if v, ok := m.Prog.Vars["key_state"]; ok {
+		a := int(m.DataSeg)*16 + int(v)
+		clear(m.C.Mem[a : a+32])
+	}
+}
+
 // SetBinding holds or releases the key named by a binding variable: a word
 // with the key_state byte index in the low byte and the bit mask in the high.
 func (m *Machine) SetBinding(v string, down bool) {

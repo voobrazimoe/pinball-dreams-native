@@ -85,6 +85,8 @@ func (e *Engine) exec(menu *dos.Machine, path, tail string) error {
 
 // runChild runs m in the menu's place until it exits.
 func (e *Engine) runChild(menu, m *dos.Machine) {
+	// a key that goes up while the table runs would stay down in the menu
+	e.releaseKeys(menu)
 	m.OnFrame = e.handshake
 	e.m = m
 	if why, err := m.Run(); err != nil || os.Getenv("PD_DEBUG") != "" {

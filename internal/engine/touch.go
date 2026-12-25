@@ -97,4 +97,7 @@ func (e *Engine) PullPlunger(t int) {
 		return
 	}
 	e.host.Pulling, e.host.Pull = true, uint16(max(0, min(32, t)))
+	// A cancelled touch ends at 0 without a Click; the keys and the gamepad
+	// must be able to pull again.
+	e.dropPull = t <= 0
 }

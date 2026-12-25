@@ -1,6 +1,10 @@
 package engine
 
-import "errors"
+import (
+	"errors"
+
+	"pinballdreams/internal/dos"
+)
 
 // Action is a logical control, whatever key or button works it.
 type Action uint32
@@ -125,6 +129,31 @@ func (e *Engine) Key(code uint8) {
 	e.pulses[code] = keyPulseTick
 }
 
+// releaseInput lets go of everything the host holds, for when it will not
+// hear of the releases: it lost the focus. A pulled plunger goes back
+// without a shot, as in Fantasies.
+func (e *Engine) releaseInput() {
+	if e.ended {
+		return
+	}
+	e.releaseKeys(e.m)
+	e.nudgeHeld, e.nudgeUp = false, 0
+	e.mouseHeld, e.mousePull = false, 0
+	e.touch = touch{}
+	if e.MousePlunger() {
+		e.PullPlunger(0)
+	}
+}
+
+// releaseKeys lets go of m's keys and mouse button. The menu and the high
+// score entry wait until no key is down, so one left behind stops them.
+func (e *Engine) releaseKeys(m *dos.Machine) {
+	m.ReleaseKeys()
+	m.Mouse.Buttons = 0
+	e.clickFrames = 0
+	clear(e.pulses)
+}
+
 // Key is a key press from the host: S and M work during play, the rest goes
 // to the game.
 func (c *Core) Key(code uint8) {
@@ -152,12 +181,22 @@ func (c *Core) Gamepad(kind, a, b int) error {
 		if a == 5 {
 			act = Right
 		}
+		c.holdPad(11+a, b > 8000)
 		return c.e.SetAction(act, b > 8000)
 	}
-	if kind != 0 {
+	if kind == 3 { // the pad is gone: its buttons go up
+		for button := range 32 {
+			if c.pad&(1<<button) != 0 {
+				c.Gamepad(0, button, 0)
+			}
+		}
+		return nil
+	}
+	if kind != 0 || a < 0 || a > 31 {
 		return nil
 	}
 	down := b != 0
+	c.holdPad(a, down)
 	if c.e.padMenu(a, down) {
 		return nil
 	}
@@ -180,6 +219,14 @@ func (c *Core) Gamepad(kind, a, b int) error {
 		}
 	}
 	return nil
+}
+
+func (c *Core) holdPad(button int, down bool) {
+	if down {
+		c.pad |= 1 << button
+	} else {
+		c.pad &^= 1 << button
+	}
 }
 
 // padMenu works everything but a table with a pad: A skips the intro and

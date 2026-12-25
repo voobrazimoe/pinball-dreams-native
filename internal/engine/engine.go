@@ -82,6 +82,7 @@ type Engine struct {
 	clickFrames        int             // frames the menu's mouse button stays down
 	touch              touch           // a finger on the menu's picture
 	host               port.Host       // the running table's prompts and touch plunger
+	dropPull           bool            // the touch plunger is at rest: hand it back after a frame
 	inOptions          bool            // the DOS selector shows its settings
 	fullTable          bool            // draw the whole table instead of the scrolled part
 	samples            uint64          // sample frames handed to the sink
@@ -224,6 +225,9 @@ func (e *Engine) step() {
 	e.run <- true
 	if _, ok := <-e.done; !ok {
 		e.ended = true
+	}
+	if e.dropPull {
+		e.host.Pulling, e.dropPull = false, false
 	}
 	e.ticks++
 	e.applyMusic()

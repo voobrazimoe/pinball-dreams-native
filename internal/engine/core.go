@@ -47,6 +47,7 @@ type Core struct {
 	notice      overlay.Notice
 	noticeFrame *image.RGBA
 	now         int64
+	pad         uint32 // the gamepad buttons that are down
 	seed        string // the game's DELUXE folder, for the options record
 }
 
@@ -105,8 +106,13 @@ func newCore(e *Engine, data, state string, ns int64) *Core {
 // Next is the host clock of the next frame, for hosts that sleep until it.
 func (c *Core) Next() int64 { return c.e.next() }
 
-func (c *Core) Close() error   { c.e.Destroy(); return nil }
-func (c *Core) Suspend() error { c.e.Suspended = true; return nil }
+func (c *Core) Close() error { c.e.Destroy(); return nil }
+func (c *Core) Suspend() error {
+	c.e.releaseInput()
+	c.pad = 0
+	c.e.Suspended = true
+	return nil
+}
 func (c *Core) Resume(ns int64) error {
 	c.e.Advance(ns, nil) // re-anchors the clock while suspended
 	c.e.Suspended = false
