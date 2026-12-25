@@ -42,7 +42,9 @@ adb shell wm user-rotation lock 0
 wait_for 'A1_VIEWPORT.*orientation=portrait'
 adb shell input keyevent KEYCODE_F1 KEYCODE_ENTER KEYCODE_SHIFT_LEFT KEYCODE_SPACE
 adb shell input swipe 500 1200 500 600 200
+adb logcat -c
 adb shell input keyevent KEYCODE_HOME
+wait_for A1_ACTIVITY_PAUSED
 adb logcat -c
 adb shell am start -W -n "$package/.PinballActivity" --ez PF_DIAGNOSTICS true
 wait_for 'A3_INPUT_STATE resumed=1 focused=1'
