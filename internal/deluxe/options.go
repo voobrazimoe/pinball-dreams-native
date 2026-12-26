@@ -1,10 +1,14 @@
 package deluxe
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 
 	"pinballdreams/internal/options"
 )
@@ -13,6 +17,7 @@ const (
 	crtOption    = 2
 	saveOption   = 5
 	cancelOption = 6
+	turnOption   = 8 // the port's own, in the free corner
 )
 
 type panel struct {
@@ -20,6 +25,7 @@ type panel struct {
 	layout, icons, background, record []byte
 	pixels                            [320 * 200]byte
 	order                             [48 * 24]int
+	turnRect                          []byte // as the layout has them
 }
 
 func (m *menu) options() error {
@@ -37,6 +43,17 @@ func (m *menu) options() error {
 				p.CRT.Profile = original
 			}
 		}()
+	}
+	if p.turns() {
+		original := p.Turn.Turn
+		defer func() {
+			if !saved {
+				p.Turn.Turn = original
+			}
+		}()
+		p.turnRect = bytes.Clone(p.rect(7))
+		copy(p.turnRect[2:4], p.rect(saveOption)[2:4])
+		copy(p.turnRect[6:8], p.rect(saveOption)[6:8])
 	}
 	if len(p.background) != 64000 || len(p.icons) < 16474 {
 		return fmt.Errorf("invalid options artwork")
@@ -120,6 +137,12 @@ func (m *menu) options() error {
 			}
 			continue
 		}
+		if i == turnOption {
+			p.Turn.Turn = p.Turn.Turn.Next()
+			p.drawTurn()
+			p.show()
+			continue
+		}
 		switch i {
 		case 4:
 			p.defineKeys()
@@ -166,13 +189,25 @@ func (p *panel) save() error {
 			return err
 		}
 	}
+	if p.turns() {
+		if err := p.Turn.Save(); err != nil {
+			return err
+		}
+	}
 	if p.OnSave != nil {
 		p.OnSave(path)
 	}
 	return nil
 }
 
-func (p *panel) rect(i int) []byte { return p.layout[10+i*10:] }
+func (p *panel) turns() bool { return p.Turn != nil && p.Turn.Supported }
+
+func (p *panel) rect(i int) []byte {
+	if i == turnOption {
+		return p.turnRect
+	}
+	return p.layout[10+i*10:]
+}
 
 func (p *panel) button() int {
 	x, y := p.Mouse.X/2, p.Mouse.Y
@@ -187,12 +222,18 @@ func (p *panel) button() int {
 			return i
 		}
 	}
+	if p.turnRect != nil && contains(p.turnRect, x, y) {
+		return turnOption
+	}
 	return -1
 }
 
 // The keyboard follows the visual order and wraps through Save and Exit.
 func (p *panel) moveOption(step int) {
-	order := [...]int{0, 1, crtOption, 3, 4, 7, saveOption}
+	order := []int{0, 1, crtOption, 3, 4, 7, saveOption}
+	if p.turnRect != nil {
+		order = slices.Insert(order, 6, turnOption)
+	}
 	index := -1
 	current := p.button()
 	for i, button := range order {
@@ -260,6 +301,9 @@ func (p *panel) draw() {
 	if p.CRT != nil {
 		p.text(4, 182, []byte("Save and exit"))
 	}
+	if p.turnRect != nil {
+		p.drawTurn()
+	}
 	p.show()
 }
 
@@ -267,7 +311,7 @@ func (p *panel) draw() {
 // background, palette, typeface and mouse hitbox remain in use.
 func (p *panel) drawCRT() {
 	r := p.rect(crtOption)
-	x, y := word(r, 0), word(r, 2)
+	x := word(r, 0)
 	caption := p.layout[0x2dd+crtOption*6:]
 	captionX, captionY := word(caption, 0), word(caption, 2)
 	for j := 0; j < 8; j++ {
@@ -281,6 +325,14 @@ func (p *panel) drawCRT() {
 			icon = "OFF"
 		}
 	}
+	p.textIcon(crtOption, "CRT", icon)
+	p.text(captionX, captionY, []byte("CRT filter - "+name))
+}
+
+// textIcon is an icon of the port's own: two words in a frame.
+func (p *panel) textIcon(i int, title, value string) {
+	r := p.rect(i)
+	x, y := word(r, 0), word(r, 2)
 	for j := 0; j < 24; j++ {
 		for k := 0; k < 48; k++ {
 			color := byte(64)
@@ -290,9 +342,14 @@ func (p *panel) drawCRT() {
 			p.pixels[320*(y+j)+x+k] = color
 		}
 	}
-	p.text(x+12, y+2, []byte("CRT"))
-	p.text(x+(48-8*len(icon))/2, y+13, []byte(icon))
-	p.text(captionX, captionY, []byte("CRT filter - "+name))
+	p.text(x+(48-8*len(title))/2, y+2, []byte(title))
+	p.text(x+(48-8*len(value))/2, y+13, []byte(value))
+}
+
+func (p *panel) drawTurn() {
+	p.textIcon(turnOption, "Turn", map[hostabi.Turn]string{
+		hostabi.TurnNone: "OFF", hostabi.TurnRight: "right", hostabi.TurnLeft: "left",
+	}[p.Turn.Turn])
 }
 
 // The selector reveals each changed icon in 24 batches of 48 pixels.

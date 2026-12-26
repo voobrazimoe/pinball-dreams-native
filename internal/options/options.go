@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 )
@@ -164,6 +165,47 @@ func SaveCRT(state string, crt uint32) error {
 		crt = 0
 	}
 	return settings.SetText(state, [2]string{CRTKey, CRTNames[crt]})
+}
+
+// TurnKey is the turn of the picture in settings.ini.
+const TurnKey = "rotate"
+
+// TurnControl shares the host's turn of the picture with the menus. A menu
+// changes Turn, which shows at once, and calls Save or puts it back.
+type TurnControl struct {
+	State     string
+	Turn      hostabi.Turn
+	Supported bool
+	// Saved is told of a change that is kept.
+	Saved func(before, after hostabi.Turn)
+	saved hostabi.Turn
+}
+
+// NewTurnControl reads the turn from settings.ini.
+func NewTurnControl(state string) TurnControl {
+	c := TurnControl{State: state}
+	if text, err := settings.ReadText(state); err == nil {
+		c.Turn = hostabi.ParseTurn(text[TurnKey])
+	}
+	c.saved = c.Turn
+	return c
+}
+
+func (c *TurnControl) Save() error {
+	before := c.saved
+	if c.Turn == before {
+		return nil
+	}
+	if c.State != "" {
+		if err := settings.SetText(c.State, [2]string{TurnKey, c.Turn.String()}); err != nil {
+			return err
+		}
+	}
+	c.saved = c.Turn
+	if c.Saved != nil {
+		c.Saved(before, c.Turn)
+	}
+	return nil
 }
 
 // The whole-table view (V) in settings.ini, the key and values Illusions uses.

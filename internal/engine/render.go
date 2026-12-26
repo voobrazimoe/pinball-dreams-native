@@ -69,18 +69,23 @@ func (c *Core) showView() { c.e.SetFullTable(c.wholeTable || c.tallHost) }
 // cycleView is the V key: the whole table or the original's scrolled part
 // of it, saved in settings.ini.
 func (c *Core) cycleView() {
-	c.wholeTable = !c.wholeTable
-	c.showView()
 	text := "SCROLLING"
-	if c.wholeTable {
+	if !c.wholeTable {
 		text = "FULL TABLE"
 	}
-	if c.state != "" {
-		if err := options.SaveView(c.state, c.wholeTable); err != nil {
-			text = "COULD NOT SAVE"
-		}
+	if err := c.setView(!c.wholeTable); err != nil {
+		text = "COULD NOT SAVE"
 	}
 	c.notice.Show(text, c.now)
+}
+
+func (c *Core) setView(whole bool) error {
+	c.wholeTable = whole
+	c.showView()
+	if c.state == "" {
+		return nil
+	}
+	return options.SaveView(c.state, whole)
 }
 
 // renderTable draws the whole table when it is asked for and one runs.

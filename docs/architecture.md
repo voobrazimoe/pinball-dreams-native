@@ -23,6 +23,7 @@ program at a time, a selector or a table, and hands frames and sound back.
 | Keys, flippers, nudge, mouse plunger, gamepad buttons | `internal/engine/input.go` |
 | Touch on the menu and the plunger | `internal/engine/touch.go` |
 | CRT filter, S key | `internal/engine/crt.go`; profiles and saving in `internal/options` |
+| ROTATE, for a monitor on its side | `internal/engine/turn.go`; saving in `internal/options` |
 | Music modes, M key, options music byte | `internal/engine/sound.go` |
 | Sound driver calls, music and effects | `internal/dos/sound.go`; table requests in `internal/port/audio.go` |
 | Picture from video memory, whole tables and the V key, mouse pointer | `internal/engine/render.go`, `internal/vga` |
