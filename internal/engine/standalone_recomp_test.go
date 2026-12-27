@@ -325,7 +325,7 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 		frame := core.Frame()
 		bg := frame.RGBAAt(0, 0)
 		for row := 0; row <= len(dosOptionRows); row++ {
-			selected := frame.RGBAAt(0, dosOptionY(row)) != bg
+			selected := frame.RGBAAt(0, dosOptionY(row, len(dosOptionRows))) != bg
 			if selected != (row == want) {
 				t.Fatalf("Down selected wrong row: row %d selected %v, want %d", row, selected, want)
 			}

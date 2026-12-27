@@ -2,8 +2,10 @@ package engine
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/music"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/settings"
 
@@ -16,6 +18,7 @@ const (
 	dosOptionTop     = 33
 	dosOptionSpacing = 17
 	dosSaveY         = 124
+	dosTurnRow       = 5 // where the host can turn the picture
 	dosHelpY         = 153
 	dosHelpSpacing   = 13
 )
@@ -33,15 +36,15 @@ var dosOptionRows = [...]struct {
 	{options.MusicKey, "MUSIC", []optionChoice{{"on", "ON"}, {"jingles", "JINGLES"}, {"off", "EFFECTS ONLY"}}},
 }
 
-func dosOptionY(row int) int {
-	if row == len(dosOptionRows) {
+func dosOptionY(row, saveRow int) int {
+	if row == saveRow && saveRow <= dosTurnRow {
 		return dosSaveY
 	}
 	return dosOptionTop + row*dosOptionSpacing
 }
 
 func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
-	rows := dosOptionRows
+	rows := slices.Clone(dosOptionRows[:])
 	rows[dosCRTRow].choices = []optionChoice{{"off", "UNAVAILABLE"}}
 	crtActive := m.CRT != nil && m.CRT.Supported
 	saved := false
@@ -59,6 +62,23 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 			rows[dosCRTRow].choices[i] = optionChoice{name, strings.ToUpper(name)}
 		}
 	}
+	turnActive := m.Turn != nil && m.Turn.Supported
+	if turnActive {
+		original := m.Turn.Turn
+		defer func() {
+			if !saved {
+				m.Turn.Turn = original
+			}
+		}()
+		var choices []optionChoice
+		for t := range hostabi.TurnLeft + 1 {
+			choices = append(choices, optionChoice{t.String(), t.Label()})
+		}
+		rows = append(rows, struct {
+			key, title string
+			choices    []optionChoice
+		}{options.TurnKey, "ROTATE", choices})
+	}
 	record := options.Load(m.Saves, m.Dir)
 	values := make(map[string]string)
 	for _, pair := range options.Text(record, nil) {
@@ -68,6 +88,9 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 	values["screen"] = "colour"
 	if crtActive {
 		values[options.CRTKey] = options.CRTNames[m.CRT.Profile]
+	}
+	if turnActive {
+		values[options.TurnKey] = m.Turn.Turn.String()
 	}
 	choices := make([]int, len(rows))
 	for i, r := range rows {
@@ -95,7 +118,7 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 		}
 		drawOptionText(m, pixels[:], 16, 12, 4, "SETTINGS")
 		for i := 0; i <= len(rows); i++ {
-			y := dosOptionY(i)
+			y := dosOptionY(i, len(rows))
 			if i == row {
 				for j := 320 * (y - 4); j < 320*(y+14); j++ {
 					pixels[j] = 2
@@ -140,6 +163,11 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 				return err
 			}
 		}
+		if turnActive {
+			if err := m.Turn.Save(); err != nil {
+				return err
+			}
+		}
 		e.music = sound
 		return nil
 	}
@@ -158,6 +186,9 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 				choices[row] = (choices[row] + 1) % len(rows[row].choices)
 				if crtActive && row == dosCRTRow {
 					m.CRT.Profile = uint32(choices[row])
+				}
+				if turnActive && row == dosTurnRow {
+					m.Turn.Turn = hostabi.Turn(choices[row])
 				}
 				break
 			}

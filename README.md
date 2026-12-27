@@ -99,6 +99,8 @@ On a gamepad, shoulders and triggers work the flippers, A or D-pad down the plun
 
 CRT runs on the GPU: OpenGL on Windows and Linux, Metal on macOS. Where it is not available, the picture is shown plain.
 
+`ROTATE` (the `Turn` button in Deluxe) turns the picture by 90 degrees for a monitor on its side while the desktop stays wide, on Windows, Linux and macOS. Turning it on shows the whole table, and turning it off gives the earlier view back. If the system itself shows the desktop upright, leave it off.
+
 Each DOS edition keeps its own scores and options.
 
 ## Android

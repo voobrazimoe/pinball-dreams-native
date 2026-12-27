@@ -49,6 +49,7 @@
         "screen": "colour",
         "resolution": "low",
         "crt": "off",
+        "rotate": "off",
         "fullscreen": "off",
         "view": "scroll"
       }
@@ -214,6 +215,35 @@
       ],
       "defaults": {
         "view": "scroll"
+      }
+    },
+    {
+      "id": "rotate",
+      "label": "Rotate picture",
+      "help": "For a monitor on its side while the desktop stays wide. Choose the whole table as the view to fill it.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "rotate": "off"
+          }
+        },
+        {
+          "label": "90 right",
+          "set": {
+            "rotate": "right"
+          }
+        },
+        {
+          "label": "90 left",
+          "set": {
+            "rotate": "left"
+          }
+        }
+      ],
+      "defaults": {
+        "rotate": "off"
       }
     },
     {

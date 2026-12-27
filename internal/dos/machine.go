@@ -64,6 +64,8 @@ type Machine struct {
 
 	// CRT is the native presenter setting exposed in a selector.
 	CRT *options.CRTControl
+	// Turn is the presenter's turn of the picture, likewise.
+	Turn *options.TurnControl
 
 	// OnFrame runs after every game frame; returning false stops Run.
 	OnFrame func(m *Machine) bool

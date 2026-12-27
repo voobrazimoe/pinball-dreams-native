@@ -44,6 +44,8 @@ type Core struct {
 	// shader; S cycles it during play, as in Fantasies, and its name shows
 	// for a moment
 	crt         options.CRTControl
+	turn        options.TurnControl // for a monitor on its side
+	scrolls     bool                // the view before the turn
 	notice      overlay.Notice
 	noticeFrame *image.RGBA
 	now         int64
@@ -107,8 +109,11 @@ func LoadCore(progs Programs, data, state string, ns int64) (*Core, error) {
 func newCore(e *Engine, data, state string, ns int64) *Core {
 	e.SetMusic(options.LoadMusic(state))
 	core := &Core{e: e, state: state, crt: options.CRTControl{State: state, Profile: options.LoadCRT(state)}, now: ns, seed: filepath.Join(data, "DELUXE")}
+	core.turn = options.NewTurnControl(state)
+	core.turn.Saved = core.turned
 	if e.menu != nil {
 		e.menu.CRT = &core.crt
+		e.menu.Turn = &core.turn
 	}
 	core.wholeTable = state != "" && options.LoadView(state)
 	core.showView()
