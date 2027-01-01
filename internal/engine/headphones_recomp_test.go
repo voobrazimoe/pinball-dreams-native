@@ -49,6 +49,34 @@ func TestHeadphonesAtTable(t *testing.T) {
 	}
 }
 
+// H switches it during a game only, and keeps it.
+func TestHeadphonesKey(t *testing.T) {
+	t.Setenv("PD_MENU", "off")
+	state := t.TempDir()
+	c, err := LoadCore(tablePrograms(), gameDir(t), state, epoch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	clock := &testClock{now: epoch, step: func(now int64) { c.Advance(now, func([]byte) error { return nil }) }}
+	clock.run(5 * sec)
+	if c.Key(keyH); c.headphones.On {
+		t.Fatalf("H works in mode %d", c.State().Mode)
+	}
+	c.Key(0x3b) // F1
+	clock.run(5 * sec)
+	if c.State().Mode != ModePlaying {
+		t.Fatalf("mode %d, not playing", c.State().Mode)
+	}
+	c.Key(keyH)
+	if text, _ := settings.ReadText(state); !c.headphones.On || text["headphones"] != "on" {
+		t.Fatalf("H: %v, saved %q", c.headphones.On, text["headphones"])
+	}
+	if c.Key(keyH); c.headphones.On {
+		t.Fatal("H does not switch back")
+	}
+}
+
 // The Deluxe options have a button for it, by mouse and by keyboard.
 func TestHeadphonesInDeluxeOptions(t *testing.T) {
 	progs := menuPrograms(t)
