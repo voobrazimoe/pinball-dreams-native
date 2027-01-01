@@ -134,7 +134,8 @@ func TestOptionsScreen(t *testing.T) {
 	}
 	run(2 * sec)
 	tap(0x50) // Define keys -> Resolution
-	tap(0x50) // Resolution -> Save and Exit
+	tap(0x50) // Resolution -> Headphones
+	tap(0x50) // Headphones -> Save and Exit
 	tap(0x1c)
 	run(3 * sec)
 	if c.State().CRT != 1 || options.LoadCRT(progs.Saves) != 1 {

@@ -208,6 +208,33 @@ func (c *TurnControl) Save() error {
 	return nil
 }
 
+// headphonesKey is the softer stereo in settings.ini, off or on.
+const headphonesKey = "headphones"
+
+// HeadphonesControl shares the softer stereo with the menus. A menu changes
+// On, which is heard at once, and calls Save or puts it back.
+type HeadphonesControl struct {
+	State string
+	On    bool
+}
+
+// NewHeadphonesControl reads it from settings.ini.
+func NewHeadphonesControl(state string) HeadphonesControl {
+	text, err := settings.ReadText(state)
+	return HeadphonesControl{State: state, On: err == nil && text[headphonesKey] == "on"}
+}
+
+func (c *HeadphonesControl) Save() error {
+	if c.State == "" {
+		return nil
+	}
+	value := "off"
+	if c.On {
+		value = "on"
+	}
+	return settings.SetText(c.State, [2]string{headphonesKey, value})
+}
+
 // The whole-table view (V) in settings.ini, the key and values Illusions uses.
 const (
 	viewKey    = "view"

@@ -2,7 +2,7 @@ module pinballdreams
 
 go 1.24
 
-require github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20261227230331-fedbc83ff6a5
+require github.com/voobrazimoe/pinball-fantasies-native/trilogy v0.0.0-20270101132825-4c6b82d01f42
 
 require (
 	github.com/jfreymuth/oggvorbis v1.0.6 // indirect

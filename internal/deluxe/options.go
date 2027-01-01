@@ -17,7 +17,9 @@ const (
 	crtOption    = 2
 	saveOption   = 5
 	cancelOption = 6
-	turnOption   = 8 // the port's own, in the free corner
+	// the port's own, in the free corner
+	turnOption       = 8
+	headphonesOption = 9
 )
 
 type panel struct {
@@ -25,7 +27,7 @@ type panel struct {
 	layout, icons, background, record []byte
 	pixels                            [320 * 200]byte
 	order                             [48 * 24]int
-	turnRect                          []byte // as the layout has them
+	turnRect, headphonesRect          []byte // as the layout has them
 }
 
 func (m *menu) options() error {
@@ -54,6 +56,18 @@ func (m *menu) options() error {
 		p.turnRect = bytes.Clone(p.rect(7))
 		copy(p.turnRect[2:4], p.rect(saveOption)[2:4])
 		copy(p.turnRect[6:8], p.rect(saveOption)[6:8])
+	}
+	if p.Headphones != nil {
+		original := p.Headphones.On
+		defer func() {
+			if !saved {
+				p.Headphones.On = original
+			}
+		}()
+		p.headphonesRect = bytes.Clone(p.rect(saveOption))
+		left := (word(p.rect(cancelOption), 4) + word(p.rect(7), 0) - 48) / 2
+		binary.LittleEndian.PutUint16(p.headphonesRect, uint16(left))
+		binary.LittleEndian.PutUint16(p.headphonesRect[4:], uint16(left+48))
 	}
 	if len(p.background) != 64000 || len(p.icons) < 16474 {
 		return fmt.Errorf("invalid options artwork")
@@ -143,6 +157,12 @@ func (m *menu) options() error {
 			p.show()
 			continue
 		}
+		if i == headphonesOption {
+			p.Headphones.On = !p.Headphones.On
+			p.drawHeadphones()
+			p.show()
+			continue
+		}
 		switch i {
 		case 4:
 			p.defineKeys()
@@ -194,6 +214,11 @@ func (p *panel) save() error {
 			return err
 		}
 	}
+	if p.Headphones != nil {
+		if err := p.Headphones.Save(); err != nil {
+			return err
+		}
+	}
 	if p.OnSave != nil {
 		p.OnSave(path)
 	}
@@ -203,8 +228,11 @@ func (p *panel) save() error {
 func (p *panel) turns() bool { return p.Turn != nil && p.Turn.Supported }
 
 func (p *panel) rect(i int) []byte {
-	if i == turnOption {
+	switch i {
+	case turnOption:
 		return p.turnRect
+	case headphonesOption:
+		return p.headphonesRect
 	}
 	return p.layout[10+i*10:]
 }
@@ -225,6 +253,9 @@ func (p *panel) button() int {
 	if p.turnRect != nil && contains(p.turnRect, x, y) {
 		return turnOption
 	}
+	if p.headphonesRect != nil && contains(p.headphonesRect, x, y) {
+		return headphonesOption
+	}
 	return -1
 }
 
@@ -233,6 +264,9 @@ func (p *panel) moveOption(step int) {
 	order := []int{0, 1, crtOption, 3, 4, 7, saveOption}
 	if p.turnRect != nil {
 		order = slices.Insert(order, 6, turnOption)
+	}
+	if p.headphonesRect != nil {
+		order = slices.Insert(order, len(order)-1, headphonesOption)
 	}
 	index := -1
 	current := p.button()
@@ -304,6 +338,9 @@ func (p *panel) draw() {
 	if p.turnRect != nil {
 		p.drawTurn()
 	}
+	if p.headphonesRect != nil {
+		p.drawHeadphones()
+	}
 	p.show()
 }
 
@@ -350,6 +387,33 @@ func (p *panel) drawTurn() {
 	p.textIcon(turnOption, "Turn", map[hostabi.Turn]string{
 		hostabi.TurnNone: "OFF", hostabi.TurnRight: "right", hostabi.TurnLeft: "left",
 	}[p.Turn.Turn])
+}
+
+// drawHeadphones has a picture for the title, which is too long for the icon.
+func (p *panel) drawHeadphones() {
+	value := "OFF"
+	if p.Headphones.On {
+		value = "ON"
+	}
+	p.textIcon(headphonesOption, "", value)
+	r := p.rect(headphonesOption)
+	picture := [...]string{
+		"    #########    ",
+		"  ##         ##  ",
+		" #             # ",
+		" #             # ",
+		"###           ###",
+		"###           ###",
+		"###           ###",
+		" ##           ## ",
+	}
+	for y, line := range picture {
+		for x, c := range line {
+			if c == '#' {
+				p.pixels[320*(word(r, 2)+3+y)+word(r, 0)+(48-len(line))/2+x] = 251
+			}
+		}
+	}
 }
 
 // The selector reveals each changed icon in 24 batches of 48 pixels.

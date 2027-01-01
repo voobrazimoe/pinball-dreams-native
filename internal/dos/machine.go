@@ -66,6 +66,8 @@ type Machine struct {
 	CRT *options.CRTControl
 	// Turn is the presenter's turn of the picture, likewise.
 	Turn *options.TurnControl
+	// Headphones is the softer stereo, likewise.
+	Headphones *options.HeadphonesControl
 
 	// OnFrame runs after every game frame; returning false stops Run.
 	OnFrame func(m *Machine) bool

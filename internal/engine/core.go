@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/headphones"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/hostabi"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/overlay"
 	"github.com/voobrazimoe/pinball-fantasies-native/trilogy/storage"
@@ -46,6 +47,8 @@ type Core struct {
 	crt         options.CRTControl
 	turn        options.TurnControl // for a monitor on its side
 	scrolls     bool                // the view before the turn
+	headphones  options.HeadphonesControl
+	stereo      headphones.Mixer
 	notice      overlay.Notice
 	noticeFrame *image.RGBA
 	now         int64
@@ -111,9 +114,11 @@ func newCore(e *Engine, data, state string, ns int64) *Core {
 	core := &Core{e: e, state: state, crt: options.CRTControl{State: state, Profile: options.LoadCRT(state)}, now: ns, seed: filepath.Join(data, "DELUXE")}
 	core.turn = options.NewTurnControl(state)
 	core.turn.Saved = core.turned
+	core.headphones = options.NewHeadphonesControl(state)
 	if e.menu != nil {
 		e.menu.CRT = &core.crt
 		e.menu.Turn = &core.turn
+		e.menu.Headphones = &core.headphones
 	}
 	core.wholeTable = state != "" && options.LoadView(state)
 	core.showView()
@@ -175,7 +180,11 @@ func (c *Core) Frame() *image.RGBA {
 }
 func (c *Core) Advance(ns int64, pcm func([]byte) error) error {
 	c.now = ns
-	c.e.Advance(ns, func(p []byte) { pcm(p) })
+	c.e.Advance(ns, func(p []byte) {
+		c.stereo.On = c.headphones.On
+		c.stereo.Process(p)
+		pcm(p)
+	})
 	return nil
 }
 func (c *Core) State() hostabi.State {

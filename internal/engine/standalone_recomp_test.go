@@ -325,7 +325,7 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 		frame := core.Frame()
 		bg := frame.RGBAAt(0, 0)
 		for row := 0; row <= len(dosOptionRows); row++ {
-			selected := frame.RGBAAt(0, dosOptionY(row, len(dosOptionRows))) != bg
+			selected := frame.RGBAAt(0, dosOptionY(row)) != bg
 			if selected != (row == want) {
 				t.Fatalf("Down selected wrong row: row %d selected %v, want %d", row, selected, want)
 			}
@@ -346,6 +346,11 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 	}
 	down(4)
 	tap(0x1c) // jingles only
+	down(dosHeadphonesRow)
+	tap(0x1c)
+	if !core.headphones.On || options.NewHeadphonesControl(editionState).On {
+		t.Fatal("HEADPHONES did not work before saving")
+	}
 	down(len(dosOptionRows))
 	saveShot(t, core.e, fmt.Sprintf("dos-options-save-%d", id))
 	down(0)
@@ -363,6 +368,9 @@ func checkDOSOptions(t *testing.T, p Programs, data, state, editionState string,
 	}
 	if core.State().CRT != 1 || options.LoadCRT(editionState) != 1 {
 		t.Fatal("CRT profile wasn't applied and saved")
+	}
+	if !core.headphones.On || !options.NewHeadphonesControl(editionState).On {
+		t.Fatal("HEADPHONES is not saved")
 	}
 	tap(0x44)
 	for range dosCRTRow {

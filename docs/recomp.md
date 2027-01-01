@@ -358,10 +358,10 @@ DELUXE saves are kept) or from the CD folder, into `Data` in that folder.
 imports a GOG installation once.
 
 Under RecompLauncher `settings.ini` (packaging/recomplauncher.json) carries
-balls, angle, music, screen, resolution, crt and fullscreen: at start it is
-written into DDPCOPTN.BIN, and when the options screen saves, DDPCOPTN.BIN
-goes back into it. `crt` is the app's own key in any case; S during play
-cycles the CRT profiles (as in Fantasies) and the name shows for two
+balls, angle, music, screen, resolution, crt, headphones and fullscreen: at
+start it is written into DDPCOPTN.BIN, and when the options screen saves,
+DDPCOPTN.BIN goes back into it. `crt` and `headphones` are the app's own keys
+in any case; S during play cycles the CRT profiles (as in Fantasies) and the name shows for two
 seconds (`trilogy/overlay`).
 
 `cmd/pdmenu` runs the menu headless with keys and screenshots:

@@ -15,10 +15,10 @@ import (
 
 const (
 	dosCRTRow        = 3
+	dosHeadphonesRow = 5
+	dosTurnRow       = 6 // where the host can turn the picture
 	dosOptionTop     = 33
-	dosOptionSpacing = 17
-	dosSaveY         = 124
-	dosTurnRow       = 5 // where the host can turn the picture
+	dosOptionSpacing = 15
 	dosHelpY         = 153
 	dosHelpSpacing   = 13
 )
@@ -34,14 +34,10 @@ var dosOptionRows = [...]struct {
 	{"angle", "TABLE ANGLE", []optionChoice{{"low", "LOW"}, {"high", "HIGH"}}},
 	{options.CRTKey, "CRT FILTER", nil},
 	{options.MusicKey, "MUSIC", []optionChoice{{"on", "ON"}, {"jingles", "JINGLES"}, {"off", "EFFECTS ONLY"}}},
+	{"headphones", "HEADPHONES", []optionChoice{{"off", "OFF"}, {"on", "ON"}}},
 }
 
-func dosOptionY(row, saveRow int) int {
-	if row == saveRow && saveRow <= dosTurnRow {
-		return dosSaveY
-	}
-	return dosOptionTop + row*dosOptionSpacing
-}
+func dosOptionY(row int) int { return dosOptionTop + row*dosOptionSpacing }
 
 func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 	rows := slices.Clone(dosOptionRows[:])
@@ -79,6 +75,14 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 			choices    []optionChoice
 		}{options.TurnKey, "ROTATE", choices})
 	}
+	if h := m.Headphones; h != nil {
+		original := h.On
+		defer func() {
+			if !saved {
+				h.On = original
+			}
+		}()
+	}
 	record := options.Load(m.Saves, m.Dir)
 	values := make(map[string]string)
 	for _, pair := range options.Text(record, nil) {
@@ -91,6 +95,9 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 	}
 	if turnActive {
 		values[options.TurnKey] = m.Turn.Turn.String()
+	}
+	if m.Headphones != nil && m.Headphones.On {
+		values["headphones"] = "on"
 	}
 	choices := make([]int, len(rows))
 	for i, r := range rows {
@@ -118,7 +125,7 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 		}
 		drawOptionText(m, pixels[:], 16, 12, 4, "SETTINGS")
 		for i := 0; i <= len(rows); i++ {
-			y := dosOptionY(i, len(rows))
+			y := dosOptionY(i)
 			if i == row {
 				for j := 320 * (y - 4); j < 320*(y+14); j++ {
 					pixels[j] = 2
@@ -168,6 +175,11 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 				return err
 			}
 		}
+		if m.Headphones != nil {
+			if err := m.Headphones.Save(); err != nil {
+				return err
+			}
+		}
 		e.music = sound
 		return nil
 	}
@@ -186,6 +198,9 @@ func (e *Engine) dosOptions(m *dos.Machine, key func(uint8) bool) {
 				choices[row] = (choices[row] + 1) % len(rows[row].choices)
 				if crtActive && row == dosCRTRow {
 					m.CRT.Profile = uint32(choices[row])
+				}
+				if m.Headphones != nil && row == dosHeadphonesRow {
+					m.Headphones.On = choices[row] != 0
 				}
 				if turnActive && row == dosTurnRow {
 					m.Turn.Turn = hostabi.Turn(choices[row])
