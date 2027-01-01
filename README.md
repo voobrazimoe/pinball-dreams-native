@@ -83,6 +83,7 @@ On a table:
 | `M` | Cycle music modes: music and jingles, jingles, effects only |
 | `S` | Cycle CRT profiles |
 | `V` | Whole table or scrolling view |
+| `H` | Softer stereo for headphones, on or off |
 | `Alt+Enter` (Windows/Linux) | Toggle borderless fullscreen |
 | `Option+Return`, `Command+F` or View → Toggle Full Screen (macOS) | Toggle native fullscreen |
 | `Esc` | Back to the attract mode; there `Esc` and `Y` return to the selector |
@@ -98,6 +99,10 @@ On a gamepad, shoulders and triggers work the flippers, A or D-pad down the plun
 `F10` in the selector opens the options: 3 or 5 balls, table angle, music, resolution and CRT profile. `HIGH` angle makes the ball fall faster; `LOW` is the original default. Deluxe keeps its own options screen, with color or mono and its key bindings, and adds the CRT profile.
 
 CRT runs on the GPU: OpenGL on Windows and Linux, Metal on macOS. Where it is not available, the picture is shown plain.
+
+`ROTATE` (the `Turn` button in Deluxe) turns the picture by 90 degrees for a monitor on its side while the desktop stays wide, on Windows, Linux and macOS. Turning it on shows the whole table, and turning it off gives the earlier view back. If the system itself shows the desktop upright, leave it off.
+
+`HEADPHONES` (the button with the headphones in Deluxe) softens the stereo for headphones: some of the low tones of each side also reach the other ear, as with speakers. It is off by default, and `H` switches it during a game.
 
 Each DOS edition keeps its own scores and options.
 
